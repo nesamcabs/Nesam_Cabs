@@ -31,7 +31,7 @@ export const HUBS: HubDef[] = [
       },
       {
         id: "topic-area", label: "Service area", icon: "map-pinned",
-        parts: [{ id: "updates-area", label: "Area" }, { id: "updates-pause", label: "Pause New Work" }, { id: "area-hills", label: "Hill stations" }, { id: "locations", label: "Places" }],
+        parts: [{ id: "area-services", label: "Services open" }, { id: "updates-area", label: "Area" }, { id: "updates-pause", label: "Pause New Work" }, { id: "area-hills", label: "Hill stations" }, { id: "locations", label: "Places" }],
       },
       // 7 Dec: Inbox Settings moved in from its own menu row.
       { id: "updates-inbox", label: "Inbox Settings", icon: "inbox" },

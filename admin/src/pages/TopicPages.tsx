@@ -10,6 +10,7 @@ import DispatchRulesCard from "../components/DispatchRulesCard";
 import DriverSelfieSettings from "../components/DriverSelfieSettings";
 import DutyVisibility from "../components/DutyVisibility";
 import HillStationRulesCard from "../components/HillStationRulesCard";
+import ServiceAvailabilityCard from "../components/ServiceAvailabilityCard";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import RuleGroupsCard from "../components/RuleGroupsCard";
 import PriorityDispatchSettings from "../components/priority/PriorityDispatchSettings";
@@ -96,6 +97,7 @@ export function VerificationTopic() {
 export function AreaTopic() {
   return (
     <div className={TOPIC}>
+      <Topic parts={[{ id: "area-services", node: <ServiceAvailabilityCard /> }]} />
       <Switches ids={["updates-area", "updates-pause"]} />
       <Topic parts={[{ id: "area-hills", node: <HillStationRulesCard /> }, { id: "locations", node: <Locations /> }]} />
     </div>

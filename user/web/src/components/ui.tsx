@@ -314,7 +314,7 @@ export function Segmented<T extends string>({
   label,
   className = '',
 }: {
-  options: { value: T; label: string; icon?: string }[];
+  options: { value: T; label: string; icon?: string; /** Greyed out and not pressable; `hint` says why. */ disabled?: boolean; hint?: string }[];
   value: T;
   onChange: (v: T) => void;
   label?: string;
@@ -329,6 +329,10 @@ export function Segmented<T extends string>({
           type="button"
           role="tab"
           aria-selected={opt.value === value}
+          aria-disabled={opt.disabled || undefined}
+          disabled={opt.disabled}
+          title={opt.disabled ? opt.hint : undefined}
+          style={opt.disabled ? { opacity: 0.45, cursor: 'not-allowed', textDecoration: 'line-through' } : undefined}
           className={`segmented__btn ${opt.value === value ? 'is-active' : ''}`}
           onClick={() => onChange(opt.value)}
         >

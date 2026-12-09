@@ -36,6 +36,8 @@ import { storePricingInTx } from './pricingPrivate';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { NO_BOOKABLE_CATEGORIES, approved, inIndia, requestIdOf as id, roundTripPricingRoute, routeThrough, text } from './shared';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
+import { assertServiceOpen } from './serviceAvailability';
+import { serviceKeyOf } from './domain/serviceAvailability';
 import { FAST, WARM } from './hotOptions';
 import { loadPaymentChoices } from './paymentChoices';
 import { PAY_OPTION_IDS, isChoiceOffered, planFor, type PayOptionId } from './domain/paymentChoices';
@@ -124,6 +126,8 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   // A Multicity tour is billed on the whole itinerary, even when it ends where it began.
   const pricingRoute = multicity ? route : await roundTripPricingRoute(route, tripType, pickup, drop, stops.length);
   assertServiceSupported(bookingBrand, multicity ? 'Multicity' : tripType);
+  // A service the office has switched off for this brand takes no new customer bookings (the office's own screens do not come through here).
+  await assertServiceOpen(bookingBrand, serviceKeyOf({ tripType, multicity, name: serviceName(pickup, drop, route.distanceKm, tripType) }));
   // Fixed route and Local Pickup & Drop fares, matched on master-location ids exactly as the quote was.
   const { fixedRoutes, localCityId, localZoneId, localFare } = await customerFareContext(tripType, pickup, drop, route.distanceKm, bookingBrand);
   // A round trip is billed by Indian calendar date, so the customer states when it ends.

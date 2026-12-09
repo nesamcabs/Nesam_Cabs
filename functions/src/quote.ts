@@ -40,6 +40,8 @@ import { distanceKm as straightKm } from './domain/verification';
 import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } from './onlineCatalog';
 import { loadCommissionPolicy } from './commission';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
+import { assertServiceOpen } from './serviceAvailability';
+import { serviceKeyOf } from './domain/serviceAvailability';
 
 export const TARIFF_DOC = 'business_config/tariff_v2';
 
@@ -879,6 +881,8 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   if (tooManyStops) throw new HttpsError('invalid-argument', tooManyStops);
   if (tripType === 'One Way' && stops.length && straightKm(pickup, drop) < 0.1) throw new HttpsError('invalid-argument', 'A One Way trip ends at another place. To come back to the pickup choose Round Trip.');
   const route = await routeLookup;
+  // A service the office has switched off for this brand takes no new quotes.
+  await assertServiceOpen(brand, serviceKeyOf({ tripType, multicity, name: serviceName(pickup, drop, route.distanceKm, tripType) }));
   if (rideNow && tripType === 'One Way' && serviceName(pickup, drop, route.distanceKm, tripType) !== 'Local') {
     const tooSoon = pickupWindowProblem(when, now, window);
     if (tooSoon) throw new HttpsError('invalid-argument', tooSoon);

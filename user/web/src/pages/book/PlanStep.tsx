@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { useNavigate } from 'react-router-dom';
 import type { GeoPlace, LatLng, LocationItem } from '@core/types';
 import { useCustomerData } from '@core/context/CustomerData';
+import { subscribeToClosedServices, closedLine, NONE_CLOSED, type ClosedServices } from '@core/services/serviceAvailability';
 import { reverseGeocode } from '@core/services/geoService';
 import { SCHEDULE_MAX_DAYS, SCHEDULE_MIN_LEAD_MIN } from '@core/config/constants';
 import { scheduleProblem } from '@core/utils/bookingRules';
@@ -42,6 +43,10 @@ export function PlanStep({ ui, setUi, intent }: { ui: PlanUi; setUi: Dispatch<Se
   const { position, error: locError, permission, locating, locate } = useDeviceLocation(true, true);
   const { online } = useOnline();
   const { pickup, drop, tripType, scheduledAt, tripEndAt } = draft;
+  // A service the office has switched off for this brand: its tab is greyed out (the server refuses it too).
+  const [shut, setShut] = useState<ClosedServices>(NONE_CLOSED);
+  useEffect(() => subscribeToClosedServices('nesam', setShut), []);
+  const isShut = (...keys: ClosedServices['closed']) => keys.every((k) => shut.closed.includes(k));
 
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
@@ -328,10 +333,10 @@ export function PlanStep({ ui, setUi, intent }: { ui: PlanUi; setUi: Dispatch<Se
             }
           }}
           options={[
-            { value: 'One Way', label: 'One way' },
-            { value: 'Round Trip', label: 'Round trip' },
-            { value: 'Local Rental', label: 'Local rental' },
-            { value: 'Airport Taxi', label: 'Airport taxi' },
+            { value: 'One Way', label: 'One way', disabled: isShut('local', 'oneway'), hint: closedLine(shut, shut.closed.includes('oneway') ? 'oneway' : 'local') },
+            { value: 'Round Trip', label: 'Round trip', disabled: isShut('roundtrip'), hint: closedLine(shut, 'roundtrip') },
+            { value: 'Local Rental', label: 'Local rental', disabled: isShut('rental'), hint: closedLine(shut, 'rental') },
+            { value: 'Airport Taxi', label: 'Airport taxi', disabled: isShut('airport'), hint: closedLine(shut, 'airport') },
           ]}
         />
         {isAirportTaxi ? (

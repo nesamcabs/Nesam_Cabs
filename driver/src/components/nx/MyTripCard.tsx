@@ -1,5 +1,5 @@
 // A duty on My Trips: the card is all of it (there is no second "details" page) — the payout on top, when to report, the two
-// places, the customer with a call button, and help or a cancellation request. It is run from the Drive tab.
+// places, the customer with a call button, and help or a cancellation request; "View details" opens the full places, the trip and Duty terms. It is run from the Drive tab.
 import React, { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { useShell } from './Shell';
 import { NxIcon } from './Icon';
 import { placeName } from './primitives';
 import { CancellationStatus, HelpCancellationDialog } from './Cancellation';
+import { TripDetailsPanel } from './TripDetailsPanel';
 import { kmText, payoutCaption, payoutLabel, pickupTimeCame, shortDate, tripIsActive, tripStageLabel, tripWhen, dayLabel } from './tripFormat';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
@@ -25,6 +26,7 @@ export function MyTripCard({ trip, startNote }: { trip: TripDetails; startNote?:
   const { notify, openSupport } = useShell();
   const now = useNow();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [revealed, setRevealed] = useState('');
   const [calling, setCalling] = useState(false);
 
@@ -137,6 +139,13 @@ export function MyTripCard({ trip, startNote }: { trip: TripDetails; startNote?:
             <NxIcon name="help" size={12} color={nx.red} />
             <Text style={styles.helpText}>{helpLabel}</Text>
           </Pressable>
+
+          <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel={more ? 'Hide details' : 'View details'} hitSlop={6}
+            style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.toggleText}>{more ? 'Hide details' : 'View details'}</Text>
+            <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={12} color={nx.red} />
+          </Pressable>
+          {more ? <TripDetailsPanel trip={trip} /> : null}
         </View>
       </View>
       {startNote ? <Text style={styles.start}>{startNote}</Text> : null}
@@ -178,5 +187,7 @@ const styles = StyleSheet.create({
   factsBold: { fontWeight: '700', color: nx.ink },
   help: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 30, borderRadius: 9, backgroundColor: nx.redSoft, borderWidth: 1, borderColor: '#F7CDD3' },
   helpText: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.red },
+  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, alignSelf: 'center', minHeight: 24 },
+  toggleText: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.red },
   start: { fontSize: 11, lineHeight: 16, color: nx.muted, textAlign: 'center' },
 });

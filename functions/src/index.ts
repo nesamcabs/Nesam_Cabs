@@ -89,6 +89,7 @@ export { partnerLedgerReport } from './ledgerReport';
 export { getCustomerContact, updateBookingContact, migrateBookingContacts } from './contacts';
 export { getCustomerDirectory, getCustomerSavedPlaces, findCustomerByMobile, revealCustomerNumber, revealEnquiryNumber, getCustomerNumberViews, exportCustomerNumbers, saveCustomerProfile } from './customerDirectory';
 export { onCustomerCreated, backfillCustomerCodes } from './customerCodes';
+export { saveServiceAvailability } from './serviceAvailability';
 export { onBookingRated, rateDriver, reviewDriverRating } from './ratings';
 export { submitMulticityEnquiry, acceptEnquiryQuote, getCustomerEnquiries, priceMulticityEnquiry } from './enquiries';
 export { convertMulticityEnquiry } from './multicityConversion';

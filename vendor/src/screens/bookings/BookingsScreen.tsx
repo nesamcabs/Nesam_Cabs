@@ -148,7 +148,8 @@ export function BookingCard({ b, now }: { b: VendorBooking; now: number }) {
         b={b}
         status={line}
         time={b.pickupAt ? timeText(b.pickupAt) : b.time || '—'}
-        date={b.pickupAt ? day || numericDate(b.pickupAt) : b.date || '—'}
+        // Always the date itself; "Today" / "Tomorrow" goes in front of it.
+        date={b.pickupAt ? [day, numericDate(b.pickupAt)].filter(Boolean).join(' · ') : b.date || '—'}
         stops={[fullStop(b.pickupAddress), ...(b.via ?? []), fullStop(b.dropAddress)]}
         meta={[tripTypeLabel(b.tripType), b.includedKm ? `${b.includedKm.toLocaleString('en-IN')} km` : '', b.duration, carName(b.vehicleCategory || 'Vehicle'), region.includes('-') ? region : ''].filter(Boolean).join(' · ')}
         team={team || undefined}

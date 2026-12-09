@@ -9,6 +9,7 @@ import { DutyPayBar } from '../../components/DutyPay';
 import { useInbox } from '../../context/Inbox';
 import { DetailGrid, Page } from '../../components/shell/Page';
 import { Btn, Empty, KV, MenuItem, Small, TextLink } from '../../components/kit/core';
+import { HIDDEN_NUMBER } from './OpenBookingCard';
 import { Text } from '../../components/kit/Text';
 import { dayTime, fullStop, placeTitle, plate, rupees, tripTypeLabel } from '../../components/kit/format';
 import { goBack, goSection } from '../../navigation/navigationRef';
@@ -17,7 +18,6 @@ import { assignDeadline, opsFor, serviceKindOf, type PartnerRequestRecord } from
 import type { RootStackParamList } from '../../navigation/types';
 import { CancellationSheet } from './CancellationSheet';
 import { DutyTermsSheet } from './DutyTermsSheet';
-import { HIDDEN_NUMBER } from './OpenBookingCard';
 import { PlainSheet, SHEET_TEXT } from './PlainSheet';
 import { TripSummary, TripTimeline } from './TripTimeline';
 import { canChange, payoutOf, SETTLEMENT_LABEL, STAGE_BADGE, stageOf } from './logic';
@@ -54,9 +54,9 @@ export function BookingDetailScreen() {
   // The trip facts, two to a line; the tour cities take a whole line.
   const facts: { label: string; value: string; wide?: boolean }[] = [
     ...(b.via?.length ? [{ label: 'Tour cities', value: [placeTitle(b.pickupAddress), ...b.via, placeTitle(b.dropAddress)].join(' → '), wide: true }] : []),
+    ...(b.includedKm ? [{ label: 'Included distance', value: `${b.includedKm} km` }] : []),
     { label: 'Customer', value: b.customerName || '—' },
     { label: 'Customer mobile', value: HIDDEN_NUMBER },
-    ...(b.includedKm ? [{ label: 'Included distance', value: `${b.includedKm} km` }] : []),
     ...(b.paymentMethod ? [{ label: 'Customer payment', value: b.paymentMethod }] : []),
     { label: 'Booking ID', value: b.bookingId },
   ];

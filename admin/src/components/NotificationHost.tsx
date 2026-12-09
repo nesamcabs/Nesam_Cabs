@@ -37,6 +37,7 @@ interface Popup {
   n: NotificationRecord;
 }
 
+/** Cards shown at once; older ones fold into a "+N more" chip. */
 const MAX_VISIBLE = 3;
 /** A notification older than this is history, not news — it never pops up. */
 const FRESH_MS = 5 * 60 * 1000;
@@ -121,46 +122,82 @@ export function NotificationProvider({ onOpen, children }: { onOpen: (page: stri
   const unread = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const value: Ctx = { notifications, loading, unread, unreadByCategory, markRead, markAllRead, dismiss, open, soundOn, setSoundOn, audio };
-  const visible = popups.slice(-MAX_VISIBLE);
-  const close = (key: string) => setPopups((cur) => cur.filter((p) => p.key !== key));
+  // Alerts of the same kind fold into one card ("3 alerts"); the newest few cards show, the rest become a "+N more" chip.
+  const groups = useMemo(() => {
+    const map = new Map<string, Popup[]>();
+    for (const p of popups) {
+      const k = p.n.title || categoryOf(p.n);
+      map.set(k, [...(map.get(k) ?? []), p]);
+    }
+    return [...map.entries()].map(([key, items]) => ({ key, items }));
+  }, [popups]);
+  const shown = groups.slice(-MAX_VISIBLE);
+  const hidden = groups.slice(0, -MAX_VISIBLE).reduce((a, g) => a + g.items.length, 0);
+  const closeAll = (items: Popup[]) => setPopups((cur) => cur.filter((p) => !items.includes(p)));
+  const openAll = (items: Popup[]) => {
+    closeAll(items);
+    if (items.length === 1) return open(items[0].n);
+    for (const p of items) markAdminNotificationRead(p.n);
+    const t = targetOf(items[0].n);
+    onOpenRef.current(t.page === "booking-detail" ? "bookings" : t.page);
+  };
 
   return (
     <NotificationsContext.Provider value={value}>
       {children}
-      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[70] w-[min(26rem,calc(100vw-1.5rem))] space-y-2 pointer-events-none flex flex-col" aria-live="polite">
-        {visible.map((p) => (
-          <PopupCard key={p.key} n={p.n} onClose={() => close(p.key)} onAct={() => { close(p.key); open(p.n); }} />
+      <div className="fixed top-[58px] right-3 z-[70] w-[min(17.5rem,calc(100vw-1.5rem))] space-y-2 pointer-events-none flex flex-col" aria-live="polite">
+        {shown.map((g) => (
+          <ToastCard key={g.key} items={g.items.map((p) => p.n)} onClose={() => closeAll(g.items)} onAct={() => openAll(g.items)} />
         ))}
+        {hidden > 0 ? (
+          <button type="button" onClick={() => { setPopups([]); onOpenRef.current("notifications"); }}
+            className="pointer-events-auto rounded-xl border border-[#F6D5D8] bg-[#FFF1F3] px-3 py-1.5 text-center text-[11px] font-bold text-[#D6162A] shadow-md">
+            + {hidden} more · View all
+          </button>
+        ) : null}
       </div>
     </NotificationsContext.Provider>
   );
 }
 
-function PopupCard({ n, onClose, onAct }: { n: NotificationRecord; onClose: () => void; onAct: () => void }) {
-  const sev = severityOf(n);
-  const tone = TONE_CLASSES[toneOf(n)];
-  // Critical alerts stay until dealt with; everything else clears itself.
+/** One small corner card for one alert, or for several of the same kind folded together. Critical ones stay until tapped. */
+function ToastCard({ items, onClose, onAct }: { items: NotificationRecord[]; onClose: () => void; onAct: () => void }) {
+  const lead = items[items.length - 1];
+  const many = items.length > 1;
+  const sev = items.some((n) => severityOf(n) === "critical") ? "critical" : items.some((n) => severityOf(n) === "warning") ? "warning" : severityOf(lead);
+  const tone = TONE_CLASSES[toneOf(lead)];
+  const accent = sev === "critical" ? "#d6162a" : tone.dot;
+  // Clears itself (a new alert joining the card starts the clock again); the bell keeps the history.
   useEffect(() => {
     if (sev === "critical") return;
-    const t = setTimeout(onClose, sev === "warning" ? 12000 : 8000);
+    const t = setTimeout(onClose, sev === "warning" ? 10000 : 7000);
     return () => clearTimeout(t);
-  }, [sev, onClose]);
-  const ref = shortCode(n.bookingCode || n.bookingId);
+  }, [sev, items.length, onClose]);
+  const ref = shortCode(lead.bookingCode || lead.bookingId);
+  const refs = items.map((n) => shortCode(n.bookingCode || n.bookingId)).filter(Boolean);
+  const title = lead.title || (sev === "critical" ? "Critical" : CATEGORY_LABEL[categoryOf(lead)]);
   return (
-    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-xl border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#d6162a" : tone.dot}` }}>
-      <div className="px-4 py-3 text-center">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-2 text-[12px] font-semibold" style={{ color: sev === "critical" ? "#b62025" : tone.dot }}>
-            <Icon name="bell-ring" size={15} />
-            {n.title || (sev === "critical" ? "Critical" : CATEGORY_LABEL[categoryOf(n)])}
-          </span>
-          <Button variant="ghost" size="sm" iconOnly icon="x" onClick={onClose} aria-label="Dismiss notification" />
+    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-xl border border-line bg-white shadow-xl"
+      style={sev === "critical" ? { borderTop: "3px solid #d6162a" } : { borderLeft: `3px solid ${accent}` }}>
+      <div className="px-3 py-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="min-w-0 text-[11px] font-bold leading-tight" style={{ color: sev === "critical" ? "#b62025" : accent }}>{title}</span>
+          <button type="button" onClick={onClose} aria-label="Dismiss notification" className="-mt-0.5 shrink-0 text-[13px] leading-none text-faint hover:text-ink-2">✕</button>
         </div>
-        <div className="text-[14px] font-bold text-ink-2 leading-snug mt-1">{n.message}</div>
-        <p className="text-[11px] text-faint mt-1.5">{ref ? `${ref} · ` : ""}{CATEGORY_LABEL[categoryOf(n)]} · {formatDateTime12(n.createdAt as never) || "Just now"}</p>
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-          <Button size="sm" icon="arrow-up-right" onClick={onAct}>{ctaLabelOf(n)}</Button>
-          <Button size="sm" variant="ghost" onClick={onClose}>Dismiss</Button>
+        {many ? (
+          <>
+            <div className="mt-1 text-[13px] font-bold leading-snug text-ink-2">{items.length} alerts of this kind</div>
+            {refs.length ? <p className="mt-0.5 text-[10.5px] leading-snug text-faint">{refs.join(" · ")}</p> : null}
+          </>
+        ) : (
+          <>
+            <div className="mt-1 line-clamp-2 text-[12.5px] font-semibold leading-snug text-ink-2">{lead.message}</div>
+            <p className="mt-0.5 text-[10.5px] text-faint">{ref ? `${ref} · ` : ""}{formatDateTime12(lead.createdAt as never) || "Just now"}</p>
+          </>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button size="sm" icon="arrow-up-right" onClick={onAct}>{many ? "Open all" : ctaLabelOf(lead)}</Button>
+          <Button size="sm" variant="ghost" onClick={onClose}>{many ? "Dismiss all" : "Dismiss"}</Button>
         </div>
       </div>
     </div>

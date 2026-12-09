@@ -12,6 +12,7 @@ import { effectiveAdjustment, loadFareAdjustment } from './fareConfig';
 import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './domain/advanceBooking';
 import { GeoPlace } from './domain/types';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
+import { assertServiceOpen } from './serviceAvailability';
 import { createHash } from 'crypto';
 import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { fareGstForScope } from './fareGstPricing';
@@ -71,6 +72,7 @@ export const submitMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (requ
   }
   const brand = resolveAndValidateBrand(input, request);
   assertServiceSupported(brand, 'Multicity');
+  await assertServiceOpen(brand, 'multicity');
   const requestKey = createHash('sha256').update(JSON.stringify([uid, brand, submissionId])).digest('hex');
   const submissionRef = db.doc(`multicity_submissions/${requestKey}`);
   const receipt = await submissionRef.get();

@@ -90,10 +90,11 @@ export function Btn({
 }
 
 /** A text-only action with a trailing chevron (the reference's vT). */
-export const TextLink = ({ title, onPress, icon = 'chevron-forward' }: { title: string; onPress: () => void; icon?: IconName }) => (
-  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} hitSlop={6} style={({ pressed }) => [s.textLink, pressed && { opacity: 0.7 }]}>
-    <Text style={s.textLinkLabel} numberOfLines={1}>{title}</Text>
-    <Ionicons name={icon} size={14} color={colors.primary} />
+/** `compact` is a little smaller, so three links can share one line. */
+export const TextLink = ({ title, onPress, icon = 'chevron-forward', compact }: { title: string; onPress: () => void; icon?: IconName; compact?: boolean }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} hitSlop={6} style={({ pressed }) => [s.textLink, compact && { gap: 2 }, pressed && { opacity: 0.7 }]}>
+    <Text style={[s.textLinkLabel, compact && { fontSize: 11.5 }]} numberOfLines={1}>{title}</Text>
+    <Ionicons name={icon} size={compact ? 12 : 14} color={colors.primary} />
   </Pressable>
 );
 
@@ -296,9 +297,11 @@ export function SectionLine({ title, meta, action, stacked }: { title?: string; 
   );
 }
 
-export function Steps({ steps, current }: { steps: string[]; current: number }) {
+/** `lead` sits at the start of the same row (the back arrow). */
+export function Steps({ steps, current, lead }: { steps: string[]; current: number; lead?: React.ReactNode }) {
   return (
     <View style={s.steps} accessibilityLabel={`Step ${current} of ${steps.length}`}>
+      {lead}
       {steps.map((name, i) => {
         const n = i + 1;
         const done = n < current;

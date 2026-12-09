@@ -1479,7 +1479,7 @@ service cloud.firestore {
                    : !request.resource.data.diff(resource.data).affectedKeys().hasAny(locked));
       }
       // The invoice number counter advances only on the server, with the document it numbers.
-      allow write: if (editsSettings('system') && docId != 'invoice_sequence' && leavesPartnerRulesAlone()) || (docId == 'tax_policy' && (changes('finance', 'Accounts') || changes('finance', 'Invoices')))
+      allow write: if (editsSettings('system') && docId != 'invoice_sequence' && docId != 'service_availability' && leavesPartnerRulesAlone()) || (docId == 'tax_policy' && (changes('finance', 'Accounts') || changes('finance', 'Invoices')))
                    // The security-deposit policy (Security Deposit page): for vendors and owner drivers a flag and a whole-rupee amount within the limit; a short note.
                    || (docId == 'security_deposit' && changes('finance', 'Accounts')
                        && request.resource.data.vendorRequired is bool
