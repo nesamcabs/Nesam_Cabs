@@ -36,6 +36,13 @@ export const PUBLIC_CALLABLE_ORIGINS: string[] = [
 
   'https://peopletaxi.vercel.app',
 
+  // ── Theni Taxi ────────────────────────────────────────────────────────────
+  'https://www.thenicabs.com',
+  'https://thenicabs.com',
+  'https://www.thenicabs.in',
+  'https://thenicabs.in',
+  'https://theni-taxi-phi.vercel.app',
+
   // ── Local development (Vite dev server defaults, and the three sites' own ports) ──
   'http://localhost:5173',
   'http://localhost:5174',
