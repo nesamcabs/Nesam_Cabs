@@ -314,6 +314,10 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   saveCommConfig: fns.saveCommConfig,
   saveCommTemplate: fns.saveCommTemplate,
   setMessageConsent: fns.setMessageConsent,
+  // Phase 0 SEC-01: staff two-step sign-in, prepared and off by default (staffMfa.ts)
+  getStaffMfaStatus: fns.getStaffMfaStatus,
+  setStaffMfaRequirement: fns.setStaffMfaRequirement,
+  resetStaffMfa: fns.resetStaffMfa,
 });
 
 /** Names whose result changes a booking, so the booking is reconciled right after the call. */

@@ -72,7 +72,13 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
              && exists(docPath('admins', uid()))
-             && isActiveStaffRecord(adminData());
+             && isActiveStaffRecord(adminData())
+             && mfaOk(adminData());
+    }
+    // SEC-01: a staff record marked mfaRequired works only from a sign-in that used its second factor (functions/src/staffMfa.ts).
+    function mfaOk(d) {
+      return d.get('mfaRequired', false) != true
+             || request.auth.token.get('firebase', {}).get('sign_in_second_factor', null) != null;
     }
     // ── Identity kinds: the same interpretation as identityKindOf (functions/src/permissions.ts) ──
     // master: staffRole 'super_admin', or a pre-roles record carrying no other access data (made

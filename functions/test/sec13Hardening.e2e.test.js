@@ -15,7 +15,8 @@ process.env.IDENTITY_HMAC_KEY = 'test-only-identity-key-not-a-real-secret-0001';
 
 const lib = path.resolve(__dirname, process.env.IDENTITY_LIB || '../lib');
 const { db } = require(path.join(lib, 'admin.js'));
-const { FieldValue } = require('firebase-admin/firestore');
+// The lib's own copy of the Admin SDK, so the sentinels written are its own classes.
+const { FieldValue } = require(path.join(lib, '..', 'node_modules', 'firebase-admin', 'lib', 'firestore', 'index.js'));
 const reg = require(path.join(lib, 'identityRegistration.js'));
 const { assertDriverEligible } = require(path.join(lib, 'eligibility.js'));
 const { scheduleConfigOf, trustedLicenceExpiry } = require(path.join(lib, 'domain/eligibility.js'));
@@ -166,6 +167,23 @@ test('nobody writes or withdraws an invitation, or creates a driver or a car, fr
   await denied(update('fleetH', `driver_invites/${phone}`, { licenseNumber: lic(77) }), 'fleet changes the held licence number');
   await denied(update('fleetH', `driver_invites/${phone}`, { preApproved: true }), 'fleet pre-approves its own driver');
   await update('fleetH', `driver_invites/${phone}`, { name: 'Corrected Name' });
+});
+
+test('SEC-01: a staff member required to use two-step sign-in reaches nothing without the second factor', async () => {
+  await db.doc('admins/mfa1').set({ role: 'admin', status: 'active', name: 'Two Step', staffRole: 'super_admin', mfaRequired: true });
+  const store = (factor) => {
+    const app = appSdk.initializeApp({ projectId: PROJECT, apiKey: 'fake' }, `m${apps++}`);
+    const s = fsSdk.getFirestore(app);
+    const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
+    fsSdk.connectFirestoreEmulator(s, host, Number(port), { mockUserToken: { sub: 'mfa1', user_id: 'mfa1', ...(factor ? { firebase: { sign_in_provider: 'password', sign_in_second_factor: factor } } : {}) } });
+    return s;
+  };
+  await denied(fsSdk.getDoc(fsSdk.doc(store(null), 'drivers/dh1')), 'password only');
+  assert.equal((await fsSdk.getDoc(fsSdk.doc(store('totp'), 'drivers/dh1'))).exists(), true, 'with the authenticator code');
+  const { requireAdmin } = require(path.join(lib, 'shared.js'));
+  await assert.rejects(requireAdmin({ uid: 'mfa1', token: {} }), (e) => e.details?.code === 'mfa-required');
+  assert.equal((await requireAdmin({ uid: 'mfa1', token: { firebase: { sign_in_second_factor: 'totp' } } })).isSuper, true);
+  assert.equal((await requireAdmin({ uid: 'master', token: {} })).isSuper, true, 'everyone else is unchanged (off by default)');
 });
 
 test.after(async () => {
