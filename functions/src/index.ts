@@ -65,6 +65,8 @@ export { awardMarketplaceBid, rejectMarketplaceBid, postBookingToMarketplace, as
 export { vendorAssignDriver } from './vendorDispatch';
 export { requestRoundTripDuty, decideDriverTripRequest } from './driverTripRequests';
 export { localDutyOptions, createLocalShift, endLocalShift, officeLocalDuty, localShiftAction, localShiftBoard, takeLocalOrder, releaseLocalOrder, localShiftPing, nearbyLocalDrivers } from './localShifts';
+// "Coming soon" on the customer sites: services switched off for the pickup's state (Service Area).
+export { serviceAreaGate } from './maintenance';
 export { driverPresencePing } from './riderVisibility';
 export { findPartnerDriver, findPartnerVehicle, requestDriverLink, requestVehicleLink, adminCreatePartnerLink, verifyPartnerLinkOtp, resendPartnerLinkOtp, requestPartnerLinkHelp, cancelPartnerLink, decidePartnerLink } from './partnerLinks';
 export { driverCustomerNoShow, reportDriverMissing } from './noShow';

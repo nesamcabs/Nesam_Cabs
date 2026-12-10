@@ -56,6 +56,8 @@ import { RideKeyIcon } from './RideKeyIcon';
 import { RideOptionsMenu, BookingForSwitch, type RideOptions } from './RideOptionsMenu';
 import { composeNotes } from '@/lib/notes';
 import { newWalletRequestId, payFromWallet } from '@core/services/walletService';
+import { ComingSoonCard } from './ComingSoonCard';
+import { useServiceGate } from '@/lib/serviceGate';
 import './localRentals.css';
 
 type Mode = 'hourly' | 'pickup';
@@ -553,6 +555,17 @@ function LocalRentalsSheet() {
   const nearbyArt = useMemo(() => ({ __html: cabArt(mostKind(nearbyCabs)) }), [nearbyCabs]);
   const nearestKm = nearbyCount && nearKm !== null ? (nearKm < 10 ? nearKm.toFixed(1) : String(Math.round(nearKm))) : null;
 
+  // "Coming Soon": the office has this service switched off for the pickup's state, or for this site. Asked as soon as a
+  // pickup is known (the device position until one is chosen). The quote's own refusal is the fallback (an older server).
+  const gateAt = rideId ? null : (stage === 'pickup' ? cand ?? pickup : pickup) ?? (position ? { lat: position.lat, lng: position.lng } : null);
+  const gate = useServiceGate(gateAt, !rideId);
+  const gateKey = mode === 'hourly' ? 'rental' : 'local';
+  const refusedIn = rideId ? null : new RegExp(`^${mode === 'hourly' ? 'Rental' : 'Local'} bookings from (.+?) are not available right now`).exec(q.quoteError)?.[1] ?? null;
+  // Local development only (left out of the live build): ?soon=Tamil Nadu shows the card without the server.
+  const devSoon = import.meta.env.DEV ? params.get('soon') : null;
+  const comingSoon = !rideId && (!!gate?.closed.includes(gateKey) || refusedIn !== null || devSoon !== null);
+  const soonState = gate?.stateName || (refusedIn && refusedIn !== 'this state' ? refusedIn : '') || devSoon || '';
+
   const flyTo = useCallback((ll: LatLng, zoom = 16) => setTarget({ lat: ll.lat, lng: ll.lng, zoom, n: ++seq.current }), []);
 
   // Read the place under the pin (debounced, newest answer wins).
@@ -612,6 +625,8 @@ function LocalRentalsSheet() {
   }, []);
 
   const leave = useCallback(() => navigate('/book?service=outstation'), [navigate]);
+  // The "Coming Soon" card's X: back to where the rider came from, or the home page.
+  const closeSoon = () => (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'));
   // The X beside Book ride: drop this whole booking and stay on the page, asking the pickup again from the beginning.
   const startOver = () => {
     resolveToken.current += 1;
@@ -1308,7 +1323,7 @@ function LocalRentalsSheet() {
 
   return (
     <div className="lr" style={style} role="dialog" aria-label={t('Local Rentals')}>
-      <PinMap picking={picking} target={target} pins={pins} sheetH={sheetH} onPick={onPick} me={position ? { lat: position.lat, lng: position.lng } : null} road={road} pulse={pulse} cabs={nearbyCabs} />
+      <PinMap picking={picking && !comingSoon} target={target} pins={pins} sheetH={sheetH} onPick={onPick} me={position ? { lat: position.lat, lng: position.lng } : null} road={road} pulse={pulse} cabs={nearbyCabs} />
 
       <header className="lr-top">
         <div className="lr-top__row">
@@ -1329,11 +1344,11 @@ function LocalRentalsSheet() {
 
       {/* Closes the whole page (Back only steps back one stage at a time). */}
       {/* On the Book ride sheet the X sits beside Book ride instead (so the map stays clear), and there it starts the booking over. */}
-      {!rideSheet && stage === 'when' ? null : (
+      {(!rideSheet && stage === 'when') || comingSoon ? null : (
         <button type="button" className="lr-close" aria-label={t('Close')} onClick={leave}><Icon name="close" size={20} /></button>
       )}
 
-      {picking ? (
+      {picking && !comingSoon ? (
         <>
           <div className="lr-find">
             <button type="button" className="lr-search" onClick={() => setPicker(stage === 'drop' ? 'drop' : 'pickup')}>
@@ -1356,7 +1371,7 @@ function LocalRentalsSheet() {
         </>
       ) : null}
 
-      {nearby ? null : <div className="lr-mapbar">{locateButton}</div>}
+      {nearby || comingSoon ? null : <div className="lr-mapbar">{locateButton}</div>}
 
       <div className="lr-dock" ref={dock}>
         {inHand.some((x) => x.id !== rideId) ? (
@@ -1375,7 +1390,7 @@ function LocalRentalsSheet() {
           </div>
         ) : null}
         {/* Part of the dock, not floating on the map: it joins the top of the sheet, and the map (with its logo) ends above it. */}
-        {nearby ? (
+        {nearby && !comingSoon ? (
           <div className="lr-mapbar has-near">
             {gripInBar ? gripButton : null}
             <div className={`lr-near ${nearbyCount ? 'is-live' : 'is-none'}`} role="status">
@@ -1389,7 +1404,9 @@ function LocalRentalsSheet() {
             {locateButton}
           </div>
         ) : null}
-        {rideSheet ?? (stage !== 'when' ? (
+        {comingSoon ? (
+          <ComingSoonCard service={gateKey} stateName={soonState} onClose={closeSoon} onExplore={leave} />
+        ) : rideSheet ?? (stage !== 'when' ? (
           <section key={stage} className="lr-sheet" aria-label={t(stage === 'drop' ? 'Set drop location' : 'Set pickup location')}>
             {approx && !locating ? <p className="lr-hint" role="status">{t(approx)}</p> : null}
             {locating ? <p className="lr-hint" role="status">{t('Finding your current location…')}</p> : askLocation ? (

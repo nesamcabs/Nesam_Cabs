@@ -615,5 +615,18 @@ export const TA_BOOKING: Record<string, string> = {
   'Remain on Local': 'உள்ளூரிலேயே தொடர்',
   'Within one city': 'ஒரே நகரத்துக்குள்',
   'Continue with Outstation': 'வெளியூர் சேவையுடன் தொடர்',
+  // ── "Coming Soon" card (Local / Rental switched off for the pickup's state) ──
+  'Local Travel': 'உள்ளூர் பயணம்',
+  Coming: 'விரைவில்',
+  'Soon!': 'வருகிறது!',
+  'Launching Soon in': 'விரைவில் தொடக்கம்',
+  'Launching Soon': 'விரைவில் தொடக்கம்',
+  'Near You': 'உங்கள் பகுதியில்',
+  'We’re getting ready to make your everyday local travel easier, safer and more convenient.': 'உங்கள் அன்றாட உள்ளூர் பயணத்தை எளிதாகவும், பாதுகாப்பாகவும், வசதியாகவும் மாற்றத் தயாராகி வருகிறோம்.',
+  'Stay tuned!': 'காத்திருங்கள்!',
+  'Trusted Rides': 'நம்பகமான பயணம்',
+  'Quick Booking': 'விரைவான முன்பதிவு',
+  'Nearby Travel': 'அருகிலேயே பயணம்',
+  'Explore Other Travel Options': 'மற்ற சேவைகளைப் பாருங்கள்',
   '{local} covers travel within one city. We recommend booking this journey as an {outstation} trip.': '{local} ஒரே நகரத்துக்குள் பயணத்துக்கு மட்டும். இந்தப் பயணத்தை {outstation} பயணமாக முன்பதிவு செய்ய பரிந்துரைக்கிறோம்.',
 };

@@ -203,6 +203,10 @@ export function serviceClosedInState(rule: ServiceArea, stateCode: string, key: 
   if (!rule.on || !/^\d{2}$/.test(stateCode) || !rule.states.includes(stateCode)) return false;
   return rule.closed[stateCode]?.includes(key) === true;
 }
+/** Every service switched off for a pickup in `stateCode` (what the customer sites show as "Coming soon"). */
+export function servicesClosedInState(rule: ServiceArea, stateCode: string): ServiceKey[] {
+  return SERVICE_KEYS.filter((k) => serviceClosedInState(rule, stateCode, k));
+}
 /** Whether a pickup in GST state `stateCode` may be booked. A pickup whose state is unknown is never refused. */
 export function pickupAllowed(rule: ServiceArea, stateCode: string): boolean {
   if (!rule.on || !rule.states.length || !/^\d{2}$/.test(stateCode)) return true;

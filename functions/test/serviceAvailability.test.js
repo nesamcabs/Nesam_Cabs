@@ -54,3 +54,13 @@ test('a service switched off for a state refuses only a pickup in that open stat
   // With the service area switched off nothing is refused.
   assert.equal(u.serviceClosedInState(u.serviceAreaOf({ serviceArea: { on: false, states: ['32'], closed: { '32': ['local'] } } }), '32', 'local'), false);
 });
+
+test('the "Coming soon" list for a state is every service switched off there, and nothing elsewhere', () => {
+  const u = require('../lib/domain/updates');
+  const rule = u.serviceAreaOf({ serviceArea: { on: true, states: ['33', '32'], closed: { '33': ['rental', 'local'], '29': ['local'] } } });
+  assert.deepEqual(u.servicesClosedInState(rule, '33'), ['local', 'rental']);
+  assert.deepEqual(u.servicesClosedInState(rule, '32'), []);
+  assert.deepEqual(u.servicesClosedInState(rule, '29'), []);
+  assert.deepEqual(u.servicesClosedInState(rule, ''), []);
+  assert.deepEqual(u.servicesClosedInState(u.serviceAreaOf({ serviceArea: { on: false, states: ['33'], closed: { '33': ['local'] } } }), '33'), []);
+});

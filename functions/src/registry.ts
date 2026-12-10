@@ -137,6 +137,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   localShiftBoard: fns.localShiftBoard,
   localShiftPing: fns.localShiftPing,
   nearbyLocalDrivers: fns.nearbyLocalDrivers,
+  serviceAreaGate: fns.serviceAreaGate,
   driverPresencePing: fns.driverPresencePing,
   takeLocalOrder: fns.takeLocalOrder,
   releaseLocalOrder: fns.releaseLocalOrder,
@@ -318,4 +319,4 @@ export const RECONCILES_BOOKING = new Set([
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 
 /** Callables a signed-out visitor may use: read-only fare quotes, support requests, and AI chatbot. */
-export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers', 'getPublicLegalDocument', 'getSupportNumbers', 'getAgentGate', 'getLeadClientConfig', 'recordLeadActivity', 'requestLeadCallback']);
+export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers', 'getPublicLegalDocument', 'getSupportNumbers', 'getAgentGate', 'getLeadClientConfig', 'recordLeadActivity', 'requestLeadCallback', 'serviceAreaGate']);
