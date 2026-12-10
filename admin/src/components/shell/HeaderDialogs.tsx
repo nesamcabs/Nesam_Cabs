@@ -23,6 +23,7 @@ import { saveNotificationSounds, subscribeNotificationSounds, type AppSoundChoic
 import { useCan, useCanDo } from "../AccessContext";
 import { useNotifications } from "../NotificationHost";
 import { formatDateTime12 } from "../../utils/time";
+import { maskMobile } from "../../utils/maskContact";
 import { revokeStaffSessions } from "../../services/staffSessionService";
 import { displayName } from "../../utils/displayFormat";
 import InfoTip from "../ui/InfoTip";
@@ -68,7 +69,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
     const out: Hit[] = [];
     for (const v of data.vendors) if (has(v.companyName, v.name, v.phone, v.id)) out.push({ role: "Nesam Partners", status: String(v.status), exact: mobileHit(v.phone), name: v.companyName || v.name, id: v.id, contact: v.phone, assignment: `${pending((b) => b.assignedVendorId === v.id && !b.assignedDriverId)} pending`, page: "vendors", phone: v.phone });
     for (const dr of data.drivers) if (has(dr.name, dr.phone, dr.id, dr.licenseNumber)) out.push({ role: dr.vendorId ? "Fleet Drivers" : "Nesam Drivers", status: dr.status, exact: mobileHit(dr.phone), name: dr.name, id: dr.id, contact: dr.phone, assignment: `${pending((b) => b.assignedDriverId === dr.id)} assigned`, page: dr.vendorId ? "vendor-drivers" : "drivers", phone: dr.phone });
-    for (const c of customers.rows ?? []) if (has(c.name, c.phone, c.id)) out.push({ role: "Customers", status: c.status, exact: mobileHit(c.phone), name: c.name, id: c.id, contact: c.phone, assignment: "—", page: "customers", phone: c.phone });
+    for (const c of customers.rows ?? []) if (has(c.name, c.phone, c.id)) out.push({ role: "Customers", status: c.status, exact: mobileHit(c.phone), name: c.name, id: c.id, contact: maskMobile(c.phone || c.phoneMasked), assignment: "—", page: "customers" });
     for (const b of data.bookings ?? []) if (has(b.bookingId, b.id, b.customer, b.phone)) out.push({ role: "Bookings", status: b.status, exact: false, name: `${b.pickup} → ${b.drop}`, id: b.bookingId || b.id, contact: "", assignment: "—", page: "booking-detail", bookingId: b.id });
     return out.sort((a, b) => Number(b.exact) - Number(a.exact));
   }, [submitted, data.vendors, data.drivers, data.bookings, customers.rows]);

@@ -89,7 +89,7 @@ export { periodicJobs } from './jobs';
 export { createDutyPayment, retryDutyRefund, onBookingDutyPayment } from './dutyPayments';
 export { partnerLedgerReport } from './ledgerReport';
 export { getCustomerContact, updateBookingContact, migrateBookingContacts } from './contacts';
-export { getCustomerDirectory, getCustomerSavedPlaces, findCustomerByMobile, revealCustomerNumber, revealEnquiryNumber, getCustomerNumberViews, exportCustomerNumbers, saveCustomerProfile } from './customerDirectory';
+export { getCustomerDirectory, getCustomerSavedPlaces, findCustomerByMobile, revealCustomerNumber, revealEnquiryNumber, revealRequestContact, getCustomerNumberViews,exportCustomerNumbers, saveCustomerProfile } from './customerDirectory';
 export { onCustomerCreated, backfillCustomerCodes } from './customerCodes';
 export { saveServiceAvailability } from './serviceAvailability';
 export { onBookingRated, rateDriver, reviewDriverRating } from './ratings';

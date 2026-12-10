@@ -12,6 +12,8 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
+import { recordContactView, revealReason, revealSecondsNow } from './customerDirectory';
+import type { AdminAccess } from './permissions';
 import { optionalEmail, indianPhone } from './bookingBuild';
 import { pickupInstant } from './domain/time';
 import { approved, requireAdmin, requirePermission, text, requireAction } from './shared';
@@ -79,6 +81,8 @@ export const getCustomerContact = onCall({ timeoutSeconds: 30 }, async (request)
 
   let role: 'driver' | 'staff' | '' = '';
   let grant = '';
+  // Set for the office: who is looking and why. The assigned driver is not asked.
+  let office: { admin: AdminAccess; why: { category: string; note: string } } | null = null;
   if (b.assignedDriverId === uid) {
     const d = await db.doc(`drivers/${uid}`).get();
     const p = d.data();
@@ -95,6 +99,8 @@ export const getCustomerContact = onCall({ timeoutSeconds: 30 }, async (request)
   } else {
     const staff = await requireAdmin(request.auth).catch(() => null);
     if (staff && staff.permissions.includes('operations')) {
+      // Checked before a one-time approval is used up.
+      office = { admin: staff, why: revealReason(request.data) };
       if (staff.kind !== 'staff') {
         role = 'staff';
         grant = 'staff-operations';
@@ -129,7 +135,14 @@ export const getCustomerContact = onCall({ timeoutSeconds: 30 }, async (request)
   if (!contact.phone) throw new HttpsError('failed-precondition', 'No contact number is on file for this booking.');
   await logAccess({ bookingId, actorId: uid, role, action: 'reveal', reason: role === 'driver' ? 'assigned-driver' : grant, platform, linkedId: role === 'driver' ? uid : '' });
   await snap.ref.update({ contactViews: FieldValue.increment(1), contactViewers: FieldValue.arrayUnion(uid) }).catch(() => null);
-  return { phone: contact.phone, name: contact.name.split(' ')[0] ?? contact.name };
+  const result = { phone: contact.phone, name: contact.name.split(' ')[0] ?? contact.name };
+  if (!office) return result;
+  // The office also gets WhatsApp and email, and the view joins the same record as the Customers page.
+  const full = await recordContactView(office.admin, {
+    bookingId, customerId: contact.customerId, customerName: contact.name, customerCode: text(b.bookingId, 40) || bookingId,
+    ...office.why, platform,
+  }, { ...result, whatsapp: contact.whatsapp, email: contact.email, passengerPhone: text((b.passenger as { phone?: string } | undefined)?.phone, 40) });
+  return { ...full, revealSeconds: await revealSecondsNow() };
 });
 
 /** Staff correct a booking's customer contact details; the raw values go to the contact document only. */
@@ -141,8 +154,10 @@ export const updateBookingContact = onCall({ timeoutSeconds: 30 }, async (reques
   if (!bookingId) throw new HttpsError('invalid-argument', 'Invalid booking.');
   const name = text(input.customer, 80);
   if (name.length < 2) throw new HttpsError('invalid-argument', 'Enter the customer name.');
-  const phone = indianPhone(input.phone);
-  const email = optionalEmail(input.email);
+  // The office edits without seeing the saved values: a blank number keeps it, and so does a blank email with keepEmail.
+  const typedPhone = text(input.phone, 40) ? indianPhone(input.phone) : '';
+  const typedEmail = optionalEmail(input.email);
+  const keepEmail = input.keepEmail === true && !typedEmail;
   const notes = text(input.notes, 500);
   const ref = db.doc(`bookings/${bookingId}`);
   await db.runTransaction(async (tx) => {
@@ -151,6 +166,9 @@ export const updateBookingContact = onCall({ timeoutSeconds: 30 }, async (reques
     const b = snap.data()!;
     if (b.status === 'Completed' && b.finance) throw new HttpsError('failed-precondition', 'A financially finalized trip keeps its contact details.');
     const stamp = FieldValue.serverTimestamp();
+    const phone = typedPhone || text(contact.data()?.phone) || text(b.phone);
+    if (!phone) throw new HttpsError('invalid-argument', 'Enter the customer’s mobile number.');
+    const email = keepEmail ? text(contact.data()?.email) || text(b.customerEmail) : typedEmail;
     const next = { customerId: text(b.customerId), name, phone, whatsapp: phone, email, updatedAt: stamp };
     if (contact.exists) tx.update(contact.ref, { name, phone, whatsapp: contact.data()!.whatsapp && contact.data()!.whatsapp !== contact.data()!.phone ? contact.data()!.whatsapp : phone, email, updatedAt: stamp });
     else tx.create(contact.ref, { ...next, createdAt: stamp });

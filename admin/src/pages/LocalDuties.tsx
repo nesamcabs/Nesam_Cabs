@@ -13,6 +13,7 @@ import { LOCAL_DUTY_HELP } from "../domain/helpContent";
 import { money as rupee } from "../utils/displayFormat";
 import { formatDateTime12 } from "../utils/time";
 import { displayName } from "../utils/displayFormat";
+import FindBox, { found } from "../components/ui/FindBox";
 
 // Local duties (local_shifts): the continuous Hourly Rental / Pickup & Drop duties fleet partners plan and drivers run from the
 // Drive page. The driver runs the duty; staff see what is on the road, what was done and the cash in hand, and the office can
@@ -89,6 +90,7 @@ export default function LocalDuties() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("running");
   const [city, setCity] = useState("All");
+  const [find, setFind] = useState("");
   const [managing, setManaging] = useState<string | null>(null);
   const { toast, show } = useToast(7000);
 
@@ -109,7 +111,8 @@ export default function LocalDuties() {
   const cities = useMemo(() => Array.from(new Set(all.map((d) => d.cityName))).sort(), [all]);
   const counts = { running: 0, planned: 0, closed: 0, all: all.length } as Record<Tab, number>;
   all.forEach((d) => counts[tabOf(d)]++);
-  const rows = all.filter((d) => (tab === "all" || tabOf(d) === tab) && (city === "All" || d.cityName === city));
+  const matched = all.filter((d) => found(find, d.id, d.driverName, d.driverPhone, d.vendorName, d.vehicleNumber, d.cityName));
+  const rows = matched.filter((d) => (tab === "all" || tabOf(d) === tab) && (city === "All" || d.cityName === city));
   const running = all.filter((d) => d.status === "Active");
   const cash = running.reduce((sum, d) => sum + d.stats.cashInHand, 0);
   const orders = all.filter((d) => d.status === "Active" || d.status === "Ended").reduce((sum, d) => sum + d.stats.completed, 0);
@@ -126,8 +129,9 @@ export default function LocalDuties() {
         <KpiCard label="Orders completed" value={String(orders)} note={<InfoTip {...LOCAL_DUTY_HELP.orders} current={String(orders)} />} />
         <KpiCard label="Cash with drivers" value={rupee(cash)} note={<InfoTip {...LOCAL_DUTY_HELP.cash} current={rupee(cash)} />} />
       </KpiGrid>
-      <StageBar label="Duty status" tabs={(["running", "planned", "closed", "all"] as const).map((t) => ({ id: t, label: labels[t], count: counts[t] }))} value={tab} onChange={setTab} />
+      <StageBar label="Duty status" tabs={(["running", "planned", "closed", "all"] as const).map((t) => ({ id: t, label: labels[t], count: find ? matched.filter((d) => t === "all" || tabOf(d) === t).length : counts[t] }))} value={tab} onChange={setTab} />
       <div className="ds-filterbar">
+        <div className="ds-field find-field"><span>Search</span><FindBox value={find} onChange={setFind} placeholder="Driver, partner or car number" /></div>
         <label className="ds-field" style={{ minWidth: 240 }}>
           <span>City</span>
           <SearchSelect className="ds-select" value={city} onChange={(e) => setCity(e.target.value)}>

@@ -29,6 +29,7 @@ import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
 import { bookingPartnerCode } from "../utils/partnerCode";
 import { customerRef } from "../utils/recordCode";
+import FindBox, { found, useBookingWords, bookingWords } from "../components/ui/FindBox";
 
 const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
@@ -43,6 +44,8 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
   const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(first) ? (first as Tab) : "Overview");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [find, setFind] = useState("");
+  const words = useBookingWords();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [register, setRegister] = useState<RegisterEntry[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
@@ -82,6 +85,15 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
     expenses: [...by("expense"), ...by("supplier_bill")].reduce((s, r) => s + r.amount, 0),
     tax: by("tax").reduce((s, r) => s + r.amount, 0),
   };
+  // The search box narrows the list on screen only; the totals and the export stay whole.
+  const partnerOf = (b: Booking) => displayName(b.assignedVendorName) || displayName(b.assignedDriverName);
+  const shownReceipts = receipts.filter((p) => {
+    const x = p as PaymentTransaction & { reference?: string };
+    return found(find, p.id, p.id.slice(-10), p.amount, p.method, x.reference, p.gateway, ...words(p.bookingId));
+  });
+  const shownBills = closedBills.filter((b) => found(find, ...bookingWords(b), bookingPartnerCode(b, data.vendorById, data.driverById), partnerOf(b), payoutOf(b)));
+  const searched = (k: RegisterEntry["kind"]) => by(k).filter((r) => found(find, r.reference, r.payee, r.accountName, r.account, r.category, r.description, r.amount, r.taxType, r.period, r.fileName, r.bookingCode));
+  const noMatch = <EmptyState title="Nothing matches your search" hint="Check the Booking ID or name, or clear the search box." />;
   const exportRegister = () => exportRows("Accounts register", ["Date", "Register", "Payee / account", "Reference", "Amount", "Status", "Recorded by"], register.map((r) => [r.date, r.kind.replace(/_/g, " "), r.payee || r.accountName || r.account || "", r.reference || "", r.amount, r.status || r.itcStatus || r.matchStatus || "", r.createdByName || ""]), "xlsx");
 
   return (
@@ -89,7 +101,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
       <PageHeader title="Accounts" />
-      <StageBar label="Accounts" className="acc-bar" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab}
+      <StageBar label="Accounts" className="acc-bar" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={(t) => { setTab(t); setFind(""); }}
         aside={<Button size="sm" icon="download" onClick={exportRegister}>Export register</Button>} />
 
       {["Overview", "Collections", "Partner payouts", "Expenses & bills", "Bank & cash", "Tax payments"].includes(tab) && (
@@ -97,6 +109,11 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
           <label className="ds-field"><span>From</span><DateField label="From" value={from} onChange={setFrom} /></label>
           <label className="ds-field"><span>To</span><DateField label="To" value={to} onChange={setTo} /></label>
           <Button variant="ghost" icon="rotate-ccw" onClick={() => { setFrom(""); setTo(""); }}>Clear dates</Button>
+          {tab !== "Overview" && (
+            <div className="ds-field find-field"><span>Search</span>
+              <FindBox value={find} onChange={setFind} placeholder={tab === "Collections" ? "Booking ID, receipt or name" : tab === "Partner payouts" ? "Booking ID or partner" : "Payee, reference or amount"} />
+            </div>
+          )}
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" icon="file-text" className="text-brand" onClick={() => onNavigate("full-final", "Bill review")}>Bill review</Button>
             <Button variant="ghost" icon="shield-alert" className="text-brand" onClick={() => onNavigate("penalties")}>Penalties</Button>
@@ -128,10 +145,10 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Collections" && (
         <section className="ds-panel ds-panel-pad">
           <h2 className="text-[17px] font-bold text-ink">Customer collections<InfoTip title="Customer collections" how={<>Office / online receipts recorded against bookings. Driver collections appear in verified trip bill working.</>} /></h2>
-          {receipts.length === 0 ? <EmptyState /> : (
+          {receipts.length === 0 ? <EmptyState /> : shownReceipts.length === 0 ? noMatch : (
             <DataTable label="Customer collections" minWidth={760} hideTools>
               <thead><tr><th>Date</th><th>Receipt</th><th>Booking</th><th className="ds-num">Amount</th><th>Method</th><th>Reference</th></tr></thead>
-              <tbody>{receipts.map((p) => {
+              <tbody>{shownReceipts.map((p) => {
                 const x = p as PaymentTransaction & { createdAt?: unknown; reference?: string; collectorName?: string };
                 return <tr key={p.id}><td>{dayOf(x.createdAt ?? p.date)}</td><td>{p.id.slice(-10)}</td><td><BookingLink id={p.bookingId} /></td><td className="ds-num">{rupee(Number(String(p.amount).replace(/[^\d.]/g, "")) || 0)}</td><td>{p.method}</td><td>{x.reference || p.gateway || "—"}</td></tr>;
               })}</tbody>
@@ -143,10 +160,10 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Partner payouts" && (
         <section className="ds-panel ds-panel-pad">
           <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="About partner payouts" how={<>Agreed payouts below are working liabilities from verified closed bills. Bank settlement entries stay separate.</>} /></div>
-          {closedBills.length === 0 ? <EmptyState /> : (
+          {closedBills.length === 0 ? <EmptyState /> : shownBills.length === 0 ? noMatch : (
             <DataTable label="Partner payouts" minWidth={860}>
               <thead><tr><th>Booking</th><th>Bill date</th><th>Partner ID</th><th>Partner</th><th className="ds-num">Agreed payout</th><th className="ds-num">Driver collected</th><th className="ds-num">NESAM advance</th></tr></thead>
-              <tbody>{closedBills.map((b) => {
+              <tbody>{shownBills.map((b) => {
                 const pay = paymentOf(b);
                 return <tr key={b.id}><td><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td><td>{dayOf(bookingPickupDate(b))}</td><td>{bookingPartnerCode(b, data.vendorById, data.driverById) || "—"}</td><td>{displayName(b.assignedVendorName) || displayName(b.assignedDriverName) || "—"}</td><td className="ds-num">{payoutOf(b)}</td><td className="ds-num">{pay.partnerCashHeld}</td><td className="ds-num">{pay.advancePaid}</td></tr>;
               })}</tbody>
@@ -154,9 +171,9 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
           )}
           <h3 className="text-[14px] font-bold text-ink mt-5 mb-2">Recorded bank settlements</h3>
           {(() => {
-            const paid = payouts.filter((p) => /paid/i.test(String(p.status)));
-            const recorded = register.filter((r) => r.kind === "settlement");
-            if (!paid.length && !recorded.length) return <EmptyState />;
+            const paid = payouts.filter((p) => /paid/i.test(String(p.status)) && found(find, p.vendorName, p.driverName, p.utr, p.amount));
+            const recorded = register.filter((r) => r.kind === "settlement" && found(find, r.accountName, r.reference, r.description, r.amount));
+            if (!paid.length && !recorded.length) return find ? noMatch : <EmptyState />;
             return (
               <DataTable label="Recorded bank settlements" minWidth={700} hideTools>
                 <thead><tr><th>Date</th><th>Partner</th><th className="ds-num">Amount</th><th>Reference</th><th>Source</th></tr></thead>
@@ -179,8 +196,8 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
             {canFinance && <div className="flex gap-2"><Button icon="plus" onClick={() => setSheet("expense")}>Add expense</Button><Button icon="plus" onClick={() => setSheet("bill")}>Add supplier bill</Button></div>}
           </div>
           {(() => {
-            const rows = [...by("expense"), ...by("supplier_bill")].sort((a, b) => b.date.localeCompare(a.date));
-            if (!rows.length) return <EmptyState />;
+            const rows = [...searched("expense"), ...searched("supplier_bill")].sort((a, b) => b.date.localeCompare(a.date));
+            if (!rows.length) return find ? noMatch : <EmptyState />;
             return (
               <DataTable label="Expenses and bills" minWidth={1040}>
                 <thead><tr><th>Date</th><th>Payee</th><th>Category</th><th>Bill reference</th><th className="ds-num">Taxable</th><th className="ds-num">Tax recorded</th><th className="ds-num">Total</th><th>ITC review</th><th>Source</th></tr></thead>
@@ -201,10 +218,10 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
             <div><h2 className="text-[17px] font-bold text-ink">Bank &amp; cash entries<InfoTip title="Bank & cash entries" how={<>Record account movements and attach year-end reconciliation separately.</>} /></h2></div>
             {canFinance && <Button icon="plus" onClick={() => setSheet("bank")}>Add entry</Button>}
           </div>
-          {by("bank").length === 0 ? <EmptyState /> : (
+          {searched("bank").length === 0 ? (find ? noMatch : <EmptyState />) : (
             <DataTable label="Bank and cash" minWidth={760} hideTools>
               <thead><tr><th>Date</th><th>Account</th><th>Direction</th><th className="ds-num">Amount</th><th>Description</th><th>Reference</th></tr></thead>
-              <tbody>{by("bank").map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.account}</td><td><Badge tone={r.direction === "Money in" ? "green" : "amber"}>{r.direction}</Badge></td><td className="ds-num">{rupee(r.amount)}</td><td>{r.description}</td><td>{r.reference}</td></tr>)}</tbody>
+              <tbody>{searched("bank").map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.account}</td><td><Badge tone={r.direction === "Money in" ? "green" : "amber"}>{r.direction}</Badge></td><td className="ds-num">{rupee(r.amount)}</td><td>{r.description}</td><td>{r.reference}</td></tr>)}</tbody>
             </DataTable>
           )}
         </section>
@@ -216,7 +233,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
             <div><h2 className="text-[17px] font-bold text-ink">Tax payment register<InfoTip title="Tax payment register" how={<><p>One payment record is shared with GST and Income Tax reports.</p><p>Cash ledger deposit and liability discharged are tracked separately. A deposit alone does not mark a GST return as paid.</p></>} /></h2></div>
             {canFinance && <Button icon="plus" onClick={() => setSheet("tax")}>Record tax payment</Button>}
           </div>
-          <TaxTable rows={by("tax")} />
+          {find && !searched("tax").length ? noMatch : <TaxTable rows={searched("tax")} />}
         </section>
       )}
 
@@ -299,6 +316,8 @@ function StatementPicker({ initial, customers, business, vendors, drivers }: { i
 
 function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<string, Wallet>; ledger: LedgerEntry[]; register: RegisterEntry[]; vendors: { id: string; name: string }[] }) {
   const [id, setId] = useState("");
+  const [find, setFind] = useState("");
+  const words = useBookingWords();
   const v = vendors.find((x) => x.id === id) ?? vendors[0];
   if (!v) return <div className="ds-panel"><EmptyState /></div>;
   const w = wallets.get(walletKey("vendor", v.id));
@@ -307,6 +326,7 @@ function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<st
     ...ledger.filter((e) => e.actorType === "vendor" && e.actorId === v.id).map((e) => ({ at: e.createdAt, label: e.type === "trip_earning" ? "Trip payout credit" : e.type.replace(/_/g, " "), ref: e.bookingCode || e.payoutRequestId, amt: e.direction === "credit" ? e.netAmount : -e.netAmount })),
     ...register.filter((r) => ["settlement", "adjustment", "opening"].includes(r.kind) && r.accountType === "vendor" && r.accountId === v.id).map((r) => ({ at: new Date(r.date), label: r.kind === "opening" ? "Opening working wallet" : r.description || r.kind, ref: r.reference ?? "", amt: r.kind === "opening" ? -r.amount : r.direction === "Credit" ? r.amount : -r.amount })),
   ].sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
+  const shownTx = tx.filter((t) => found(find, t.label, Math.abs(t.amt), ...words(t.ref)));
   return (
     <section className="ds-panel ds-panel-pad">
       <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Nesam Partner</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{displayName(x.name)} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
@@ -314,10 +334,11 @@ function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<st
         <div className="ds-kpi"><span className="ds-kpi-label">Working wallet</span><span className="ds-kpi-value">{rupee(w ? w.available + w.pending : 0)}</span><span className="ds-kpi-note">Separate operating balance</span></div>
         <div className="ds-kpi"><span className="ds-kpi-label">Security deposit</span><span className="ds-kpi-value">{rupee(dep)}</span><span className="ds-kpi-note">{dep ? "Active · Refund at F&F only" : "Not recorded"}</span></div>
       </div>
-      {tx.length === 0 ? <EmptyState /> : (
+      {tx.length > 0 && <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID, reference or amount" /></div>}
+      {tx.length === 0 ? <EmptyState /> : shownTx.length === 0 ? <EmptyState title="Nothing matches your search" /> : (
         <DataTable label="Wallet transactions" minWidth={640} hideTools>
           <thead><tr><th>Date · IST</th><th>Transaction</th><th>Duty / reference</th><th className="ds-num">Debit / credit</th></tr></thead>
-          <tbody>{tx.map((t, i) => <tr key={i}><td>{refDateTime(t.at)}</td><td>{t.label}</td><td>{t.ref || "—"}</td><td className="ds-num" style={{ color: t.amt >= 0 ? "var(--color-ok)" : "var(--color-bad)" }}>{t.amt >= 0 ? "+" : "−"}{rupee(Math.abs(t.amt))}</td></tr>)}</tbody>
+          <tbody>{shownTx.map((t, i) => <tr key={i}><td>{refDateTime(t.at)}</td><td>{t.label}</td><td>{t.ref || "—"}</td><td className="ds-num" style={{ color: t.amt >= 0 ? "var(--color-ok)" : "var(--color-bad)" }}>{t.amt >= 0 ? "+" : "−"}{rupee(Math.abs(t.amt))}</td></tr>)}</tbody>
         </DataTable>
       )}
     </section>
@@ -328,7 +349,8 @@ function Reconciliation({ entries, payments, canFinance, onNew, onToast }: { ent
   const [status, setStatus] = useState("All");
   const [matching, setMatching] = useState<RegisterEntry | null>(null);
   const [ref, setRef] = useState("");
-  const rows = entries.filter((e) => status === "All" || (e.matchStatus ?? "Unmatched") === status).sort((a, b) => b.date.localeCompare(a.date));
+  const [find, setFind] = useState("");
+  const rows = entries.filter((e) => (status === "All" || (e.matchStatus ?? "Unmatched") === status) && found(find, e.reference, e.account, e.description, e.amount, e.date, e.matchedRef)).sort((a, b) => b.date.localeCompare(a.date));
   const match = async () => {
     if (!matching) return;
     const p = payments.find((x) => x.id === ref || x.bookingId === ref || (x as PaymentTransaction & { reference?: string }).reference === ref);
@@ -351,7 +373,8 @@ function Reconciliation({ entries, payments, canFinance, onNew, onToast }: { ent
         </div>
         {canFinance && <Button icon="plus" onClick={onNew}>Record bank / gateway entry</Button>}
       </div>
-      {rows.length === 0 ? <EmptyState title={entries.length ? `No ${status.toLowerCase()} entries` : "No entries recorded yet"} hint={entries.length ? "Choose another status above." : "Bank and gateway entries you record will appear here."} /> : (
+      {entries.length > 0 && <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Reference, account or amount" /></div>}
+      {rows.length === 0 ? <EmptyState title={find ? "Nothing matches your search" : entries.length ? `No ${status.toLowerCase()} entries` : "No entries recorded yet"} hint={entries.length ? "Choose another status above." : "Bank and gateway entries you record will appear here."} /> : (
         <DataTable label="Reconciliation" minWidth={760} hasActions hideTools>
           <thead><tr><th>DATE / ACCOUNT</th><th>REFERENCE</th><th className="ds-num">AMOUNT / DIRECTION</th><th>STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}><td><strong>{r.date}</strong><small>{r.account}</small></td><td>{r.reference}<small>{r.description}</small></td><td className="ds-num"><strong>{rupee(r.amount)}</strong><small>{r.direction}</small></td><td><Badge tone={r.matchStatus === "Matched" ? "green" : r.matchStatus === "Amount mismatch" ? "red" : "amber"}>{r.matchStatus ?? "Unmatched"}</Badge>{r.matchedRef && <small>{r.matchedRef}</small>}</td><td className="ds-actions"><div>{canFinance && r.matchStatus !== "Matched" && <Button size="sm" onClick={() => { setMatching(r); setRef(""); }}>Match</Button>}</div></td></tr>)}</tbody>
@@ -369,13 +392,14 @@ function Reconciliation({ entries, payments, canFinance, onNew, onToast }: { ent
 
 function Refunds({ bookings, requests, canFinance, onNew, onProcess, onToast }: { bookings: Booking[]; requests: RegisterEntry[]; canFinance: boolean; onNew: () => void; onProcess: (b: Booking) => void; onToast: (t: string) => void }) {
   const [status, setStatus] = useState("All");
+  const [find, setFind] = useState("");
   const label = (s: string) => (s === "Pending" ? "Pending approval" : s === "Completed" ? "Refunded" : s === "Not Applicable" ? "No refund" : s);
   const all = [
     ...bookings.filter((b) => b.refund).map((b) => ({ key: b.id, ref: b.bookingId || b.id, note: "Booking refund", amount: b.refund!.amount, status: label(b.refund!.status), by: b.refund!.processedByName || "", reference: b.refund!.reference || "", booking: b, request: null as RegisterEntry | null })),
     ...requests.map((r) => ({ key: r.id, ref: r.bookingCode || "—", note: r.description || "", amount: r.amount, status: r.status || "Pending approval", by: r.createdByName || "", reference: r.verifiedByName ? `Approved by ${r.verifiedByName}` : "", booking: bookings.find((b) => b.id === r.bookingId) ?? null, request: r })),
   ];
   // Bookings with nothing to pay back stay out of "All"; the "No refund" choice still lists them.
-  const rows = all.filter((r) => (status === "All" ? r.status !== "No refund" : r.status === status));
+  const rows = all.filter((r) => (status === "All" ? r.status !== "No refund" : r.status === status) && found(find, r.ref, r.note, r.by, r.reference, r.amount, ...(r.booking ? bookingWords(r.booking) : [])));
   const actionsFor = (r: (typeof all)[number]) => {
     if (!canFinance) return null;
     if (r.request && r.status === "Pending approval") return <><Button size="sm" variant="primary" onClick={() => markRegister(r.request!.id, { status: "Approved" }).then(() => onToast("Refund approved. Process it from the booking's payments."))}>Approve</Button><Button size="sm" onClick={() => markRegister(r.request!.id, { status: "Rejected" }).then(() => onToast("Refund rejected."))}>Reject</Button></>;
@@ -392,7 +416,8 @@ function Refunds({ bookings, requests, canFinance, onNew, onProcess, onToast }: 
         <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>{["All", "Pending approval", "Approved", "Processing", "Refunded", "Failed", "Rejected", "No refund"].map((s) => <option key={s} value={s}>{s === "All" ? "All statuses" : s}</option>)}</select>
         {canFinance && <Button icon="plus" onClick={onNew}>New refund</Button>}
       </div>
-      {shown.length === 0 ? <EmptyState /> : (
+      {all.length > 0 && <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID or customer" /></div>}
+      {shown.length === 0 ? <EmptyState title={find ? "Nothing matches your search" : undefined} /> : (
         <div className="rfd-scroll">
           <table className="rfd-table" aria-label="Refunds">
             <thead><tr><th>Booking</th><th>Amount</th><th>Status</th><th>Handled by</th>{hasActions && <th>Action</th>}</tr></thead>

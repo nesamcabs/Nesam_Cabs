@@ -14,6 +14,7 @@ import { StageBar } from "../components/ui/ListKit";
 import Statement from "../components/accounts/Statement";
 import { money as rupee } from "../utils/displayFormat";
 import { displayName } from "../utils/displayFormat";
+import FindBox, { found, bookingWords } from "../components/ui/FindBox";
 
 interface FFRecord {
   id: string;
@@ -37,6 +38,7 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
   const [rows, setRows] = useState<FFRecord[] | null>(null);
   const [view, setView] = useState<FFRecord | null>(null);
   const [reopen, setReopen] = useState<FFRecord | null>(null);
+  const [find, setFind] = useState("");
   const access = useAccess();
   const data = useOfficeData();
   const canFinance = useCan("finance");
@@ -45,15 +47,20 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
   const sorted = useMemo(() => [...(rows ?? [])].sort((a, b) => (b.closedAt?.toDate().getTime() ?? 0) - (a.closedAt?.toDate().getTime() ?? 0)), [rows]);
   const bills = (data.bookings ?? []).filter((b) => b.status === "Completed" && !b.finance).sort((a, b) => (bookingPickupDate(b)?.getTime() ?? 0) - (bookingPickupDate(a)?.getTime() ?? 0));
 
+  const shownRecords = sorted.filter((r) => found(find, `NSM-FF-${r.id.slice(0, 6)}`, r.partnerName, r.partnerId, r.reference, r.reason));
+  const shownBills = bills.filter((b) => found(find, ...bookingWords(b)));
+  const noMatch = <div className="ds-panel"><EmptyState title="Nothing matches your search" /></div>;
+
   return (
     <div className="ds-page-body">
       <Toast toast={toast} />
       <PageHeader title="Full & Final" />
-      <StageBar label="Full & Final" tabs={[{ id: "F&F records" as const, label: "F&F records", count: sorted.length }, { id: "Bill review" as const, label: "Bill review", count: bills.length }]} value={tab} onChange={setTab} />
-      {tab === "F&F records" && (rows === null ? <p className="text-[12px] text-muted">Loading…</p> : sorted.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
+      <StageBar label="Full & Final" tabs={[{ id: "F&F records" as const, label: "F&F records", count: shownRecords.length }, { id: "Bill review" as const, label: "Bill review", count: shownBills.length }]} value={tab} onChange={setTab} />
+      <div className="find-row"><FindBox value={find} onChange={setFind} placeholder={tab === "Bill review" ? "Booking ID, customer or partner" : "Account name or reference"} /></div>
+      {tab === "F&F records" && (rows === null ? <p className="text-[12px] text-muted">Loading…</p> : sorted.length === 0 ? <div className="ds-panel"><EmptyState /></div> : shownRecords.length === 0 ? noMatch : (
         <DataTable label="Full & Final records" minWidth={1040} fixed hasActions>
           <thead><tr><th>F&amp;F REFERENCE</th><th>ACCOUNT</th><th className="ds-num">WORKING SETTLEMENT</th><th className="ds-num">DEPOSIT REFUND</th><th>PAYMENT REFERENCE</th><th>CLOSED · IST</th><th className="ds-actions">ACTIONS</th></tr></thead>
-          <tbody>{sorted.map((r) => (
+          <tbody>{shownRecords.map((r) => (
             <tr key={r.id}>
               <td><strong>NSM-FF-{r.id.slice(0, 6).toUpperCase()}</strong><div><Badge tone={r.status === "Closed" ? "neutral" : "green"}>{r.status}</Badge></div></td>
               <td><strong>{displayName(r.partnerName)}</strong><small>{r.partnerKind === "vendor" ? "Nesam Partner" : r.partnerKind === "vehicle" ? "Vehicle" : "Driver"} · {r.partnerId.slice(0, 10)}</small></td>
@@ -69,10 +76,10 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
           ))}</tbody>
         </DataTable>
       ))}
-      {tab === "Bill review" && (bills.length === 0 ? <div className="ds-panel"><EmptyState title="No completed bill is waiting" hint="Completed trips appear here until their final bill is verified and closed." /></div> : (
+      {tab === "Bill review" && (bills.length === 0 ? <div className="ds-panel"><EmptyState title="No completed bill is waiting" hint="Completed trips appear here until their final bill is verified and closed." /></div> : shownBills.length === 0 ? noMatch : (
         <DataTable label="Bill review" minWidth={900} fixed hasActions>
           <thead><tr><th>PICKUP</th><th>BOOKING / ROUTE</th><th>PARTNER</th><th className="ds-num">CUSTOMER FARE</th><th>COLLECTION</th><th className="ds-actions">ACTION</th></tr></thead>
-          <tbody>{bills.map((b) => {
+          <tbody>{shownBills.map((b) => {
             const p = paymentOf(b);
             return (
               <tr key={b.id}>

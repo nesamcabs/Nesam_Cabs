@@ -8,7 +8,9 @@ export interface DirectoryViewer {
 }
 export interface DirectoryResult { customers: Customer[]; viewer: DirectoryViewer; truncated: boolean }
 export interface NumberView { id: string; viewedBy: string; viewedByRole: string; customer: string; customerCode: string; reason: string; kind: "reveal" | "export"; atMs: number }
-export interface NumberViews { entries: NumberView[]; total: number; scope: "all" | "own" }
+/** One person who has viewed customer contacts: how many times and how many different customers. */
+export interface Viewer { name: string; role: string; times: number; customers: number; lastAtMs: number }
+export interface NumberViews { entries: NumberView[]; total: number; people?: Viewer[]; scope: "all" | "own" }
 
 export const REVEAL_CATEGORIES = [
   "New booking confirmation call",
@@ -26,7 +28,10 @@ export const findCustomersByMobile = (phone: string) => callFunction<{ phone: st
 export const findCustomersByEmail = (email: string) => callFunction<{ email: string }, { ids: string[] }>("findCustomerByMobile", { email });
 export const revealCustomerNumber = (customerId: string, category: string, note: string) =>
   callFunction<{ customerId: string; category: string; note: string; platform: string }, { phone: string; email?: string; logId: string; revealSeconds: number }>("revealCustomerNumber", { customerId, category, note, platform: "admin" });
-export const fetchNumberViews = (limit = 20) => callFunction<{ limit: number }, NumberViews>("getCustomerNumberViews", { limit });
+export const fetchNumberViews = (limit = 20, summary = false) => callFunction<{ limit: number; summary: boolean }, NumberViews>("getCustomerNumberViews", { limit, summary });
+/** The customer's number and email on a help request, SOS or partner request; the server records who looked and why. */
+export const revealRequestContact = (source: "ticket" | "sos" | "partner", id: string, category: string, note: string) =>
+  callFunction<{ source: string; id: string; category: string; note: string }, { phone: string; email?: string; revealSeconds: number }>("revealRequestContact", { source, id, category, note });
 /** Master only. Authorises (and logs) a directory export; with `includeNumbers` it also returns the full numbers and emails, which needs a reason. */
 export const exportCustomerNumbers = (customerIds: string[], includeNumbers: boolean, reason = "") =>
   callFunction<{ customerIds: string[]; includeNumbers: boolean; reason: string }, { numbers: Record<string, string>; emails?: Record<string, string>; authorized: boolean }>("exportCustomerNumbers", { customerIds, includeNumbers, reason });

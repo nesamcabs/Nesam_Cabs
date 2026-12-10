@@ -17,6 +17,7 @@ import {
   type DriverRating, type DriverSummary, type FollowUp, type Standing,
 } from "../domain/driverRatings";
 import { formatDateTime12 } from "../utils/time";
+import { maskMobile } from "../utils/maskContact";
 import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
 
@@ -289,7 +290,7 @@ function RatingSheet({ rating: r, canAct, onOpenBooking, onClose, onDone }: { ra
         <div><dt>Rating</dt><dd><Stars value={r.stars} label={`${r.stars} out of 5 stars`} /></dd></div>
         <div><dt>Service</dt><dd>{serviceLabel(r.serviceName || "—")}</dd></div>
         <div><dt>Driver</dt><dd>{r.driverName ? <DriverLink id={r.driverId}>{displayName(r.driverName)}</DriverLink> : "—"}{r.vehicleNumber ? <> · <VehicleLink id={r.vehicleNumber} /></> : ""}</dd></div>
-        <div><dt>Customer</dt><dd>{displayName(r.customerName) || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</dd></div>
+        <div><dt>Customer</dt><dd>{displayName(r.customerName) || "—"}{r.customerPhone ? ` · ${maskMobile(r.customerPhone)}` : ""}</dd></div>
         {r.low ? (
           <>
             <div style={{ gridColumn: "1 / -1" }}><dt>Reason given</dt><dd>{r.reason || "—"}</dd></div>

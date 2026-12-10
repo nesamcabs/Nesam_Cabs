@@ -25,7 +25,8 @@ export default function CustomerSuggestions({ ranked, query, onPick, floating = 
         <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
           {rows.map((s) => (
             <li key={s.customer.id}>
-              <button type="button" onClick={() => onPick(s)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50">
+              {/* The number is locked, so picking fills "number on file", never the digits. */}
+              <button type="button" onClick={() => onPick({ ...s, digits: "" })} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FEF2F2] text-[11px] font-bold text-[#9F1212]">
                     {(s.customer.name || "CU").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}

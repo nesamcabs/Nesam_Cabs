@@ -300,8 +300,12 @@ test('P1. partners never see a raw customer number; the assigned driver gets it 
   assert.ok(logs.docs.filter((d) => d.data().action === 'denied').length >= 3);
   assert.equal(logs.docs.some((d) => JSON.stringify(d.data()).includes('9876543210')), false, 'the log never stores the number');
   // Staff reveal is logged under the staff member's own account.
-  const staff = await call(U.admin, 'getCustomerContact', { bookingId: far });
-  assert.equal(staff.ok, true);
+  assert.equal((await call(U.admin, 'getCustomerContact', { bookingId: far })).ok, false, 'the office must give a reason');
+  const staff = await call(U.admin, 'getCustomerContact', { bookingId: far, category: 'New booking confirmation call', note: 'Calling to confirm the pickup' });
+  assert.equal(staff.ok, true, JSON.stringify(staff));
+  const views = await db.collection('customer_number_views').where('bookingId', '==', far).get();
+  assert.ok(views.docs.some((d) => d.data().actorId === U.admin && d.data().note === 'Calling to confirm the pickup'));
+  assert.equal(views.docs.some((d) => JSON.stringify(d.data()).includes('9876543210')), false, 'the record never stores the number');
   assert.ok((await db.collection('contact_access_logs').where('bookingId', '==', far).where('actorId', '==', U.admin).get()).size >= 1);
 });
 

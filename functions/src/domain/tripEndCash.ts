@@ -20,8 +20,10 @@ export function tripEndCash(b: DocumentData, txns: PaymentTxn[],
   // A business account that pays the bill settles with the office, not with the driver.
   if (b.businessAccountId && b.businessBilledTo !== 'Passenger pays') return no('company-pays');
   if (b.fareVerified !== true) return no('fare-unverified');
-  // Extra usage still waiting for the office would change the bill.
-  if (b.extraUsage?.status === 'submitted') return no('extras-waiting');
+  // Extra usage someone recorded and the office has not decided yet would change the bill. The pickup wait the server
+  // measures by itself (domain/pickupWaiting.ts) is on every trip, so it never holds the cash: if the office approves a
+  // charge for it later, that becomes a new balance.
+  if (b.extraUsage?.status === 'submitted' && b.extraUsage.submittedRole !== 'system') return no('extras-waiting');
   if (b.refund?.status && b.refund.status !== 'Not Applicable') return no('refund');
   // Marked paid before payments were recorded one by one: there is nothing to add.
   if (!txns.length && (b.payment === 'Paid' || b.paymentStatus === 'Paid')) return no('already-paid');

@@ -9,6 +9,7 @@ import { Button, DataTable } from "../ui";
 import { ErrorBanner } from "../Feedback";
 import { exportRows } from "../../utils/exportData";
 import { money } from "../../utils/displayFormat";
+import FindBox, { found } from "../ui/FindBox";
 
 interface Row {
   date: string; entry: string; bookingId: string; bookingCode: string; tripDate: string; tripType: string; customer: string; route: string; driver: string; vehicle: string;
@@ -27,6 +28,7 @@ export default function FullLedger({ role, partnerId }: { role: "driver" | "vend
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [find, setFind] = useState("");
   useEffect(() => {
     let live = true;
     setReport(null);
@@ -37,6 +39,7 @@ export default function FullLedger({ role, partnerId }: { role: "driver" | "vend
     return () => { live = false; };
   }, [role, partnerId, from, to, attempt]);
 
+  const shown = (report?.rows ?? []).filter((r) => found(find, r.bookingCode, r.bookingId, r.customer, r.driver, r.vehicle, r.route, r.entry, r.remarks));
   const period = `${from || "start"} to ${to || "today"}`;
   const download = (format: "xlsx" | "print") => report && exportRows(`${report.name} ledger ${period}`, HEADERS, [
     ["", "Opening balance", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", report.opening, ""],
@@ -53,17 +56,18 @@ export default function FullLedger({ role, partnerId }: { role: "driver" | "vend
       </div>
       {error ? <ErrorBanner message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
       {!report && !error ? <p role="status" className="stm-wait">Preparing the ledger…</p> : null}
+      {report?.rows.length ? <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID, customer or car number" /></div> : null}
       {report ? (
         <>
           <dl className="stm-figures stm-figures--two">
             <div><dt>Opening balance</dt><dd>{money(Math.abs(report.opening))}</dd><small>{side(report.opening)}</small></div>
             <div><dt>Closing balance</dt><dd>{money(Math.abs(report.closing))}</dd><small>{side(report.closing)}</small></div>
           </dl>
-          {report.rows.length ? (
+          {shown.length ? (
             <DataTable label="Full ledger" minWidth={1280}>
               <thead><tr><th>DATE</th><th>ENTRY</th><th>TRIP</th><th>DRIVER · CAR</th><th className="ds-num">FARE</th><th className="ds-num">TRIP AMOUNT</th><th className="ds-num">CASH</th><th className="ds-num">PENALTY</th><th className="ds-num">PAID IN</th><th className="ds-num">PAID OUT</th><th className="ds-num">ADJUST</th><th className="ds-num">BALANCE</th></tr></thead>
               <tbody>
-                {report.rows.map((r, i) => (
+                {shown.map((r, i) => (
                   <tr key={i}>
                     <td>{day(r.date)}</td>
                     <td><strong>{r.entry}</strong>{r.remarks ? <small>{r.remarks}</small> : null}</td>
@@ -81,7 +85,7 @@ export default function FullLedger({ role, partnerId }: { role: "driver" | "vend
                 ))}
               </tbody>
             </DataTable>
-          ) : <p className="stm-wait">No entries in this period.</p>}
+          ) : <p className="stm-wait">{find ? "Nothing matches your search." : "No entries in this period."}</p>}
         </>
       ) : null}
     </>

@@ -15,6 +15,7 @@ import { tripSubStatusOf } from "../domain/bookingFlow";
 import { BookingSourceBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
 import { displayName } from "../utils/displayFormat";
 import { bookingRef } from "../utils/recordCode";
+import ContactReveal from "../components/booking/ContactReveal";
 
 const when = (v: unknown) =>
   formatShortDateTime12(toDate(v)) || null;
@@ -88,7 +89,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
             vehicleId: a.assignedVehicleId || a.assignedVehicleNumber || "",
             pickup: a.pickup || a.pickupAddress || "—",
             drop: a.drop || a.dropAddress || "—",
-            customerPhone: a.phone || a.customerPhone || "",
+            contact: { id: a.id, bookingId: bookingRef(a), customerId: a.customerId, customer: a.customer || a.customerName, phone: a.phone || a.customerPhone, phoneMasked: a.phoneMasked, customerEmail: a.customerEmail } as Booking,
             status: a.status === "Assigned" && !a.assignedDriverId ? "Assigned" : SUB_LABELS[tripSubStatusOf(a)],
             startedAt: when(a.tripStartedAt ?? a.startedAt) ?? (a.status === "Ongoing" ? "Time not recorded" : "Not started"),
             // The position the driver app last shared (on the way, at the pickup and on the trip).
@@ -505,6 +506,9 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
               );
             })()}
 
+            {/* The customer's number: locked until somebody says why they need it. */}
+            <ContactReveal key={trip.id} booking={trip.contact} />
+
             {/* Actions */}
             <div className="flex gap-3">
               {trip.driverPhone ? (
@@ -516,16 +520,6 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                 </a>
               ) : (
                 <span className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl text-subtle block">No driver phone</span>
-              )}
-              {trip.customerPhone ? (
-                <a
-                  href={`tel:${trip.customerPhone}`}
-                  className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl hover:bg-hover text-body transition-colors cursor-pointer block"
-                >
-                  Contact customer
-                </a>
-              ) : (
-                <span className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl text-subtle block">No customer phone</span>
               )}
               <button
                 onClick={() => {

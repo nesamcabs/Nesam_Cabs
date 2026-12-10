@@ -15,6 +15,10 @@ import { displayName } from "../utils/displayFormat";
 import { shortCode } from "../utils/recordCode";
 import type { Booking } from "../types";
 import "../styles/inbox.css";
+import { ViewReasonDialog } from "../components/contact/LockedContact";
+import { useShownContact } from "../components/contact/viewStore";
+import { revealRequestContact } from "../services/customerDirectoryService";
+import { maskEmail, maskMobile } from "../utils/maskContact";
 
 /**
  * Operations → Inbox. One place for every customer message the office has to answer.
@@ -68,6 +72,11 @@ function slaOf(c: Conv, now: number, sla: InboxSettings["sla"]): { text: string;
   const left = sla.minutes - Math.round((now - c.at) / 60000);
   return left >= 0 ? { text: `Reply due in ${left} min`, late: false } : { text: `Overdue ${-left} min`, late: true };
 }
+
+/** A customer's number and email stay locked; a driver or partner writing in sees theirs as before. */
+const lockedPhone = (c: Conv) => (c.from === "customer" ? maskMobile(c.phone) : c.phone);
+const lockedEmail = (c: Conv) => (c.from === "customer" ? maskEmail(c.email) : c.email);
+const titleOf = (c: Conv) => (c.name ? displayName(c.name) : lockedPhone(c) || lockedEmail(c) || "Visitor");
 
 function chanOf(t: Record<string, unknown>): Chan {
   if (isAiLeadTicket(t)) return "ai";
@@ -195,7 +204,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
     const arrived = fresh.filter((c) => c.stage === "new");
     if (!arrived.length) return;
     if (cfg.alert.sound) chime();
-    if (cfg.alert.popup) show(arrived.length === 1 ? `New message · ${arrived[0]!.name ? displayName(arrived[0]!.name) : arrived[0]!.phone || "visitor"}` : `${arrived.length} new messages`);
+    if (cfg.alert.popup) show(arrived.length === 1 ? `New message · ${titleOf(arrived[0]!)}` : `${arrived.length} new messages`);
   }, [all, loaded, cfg.alert.sound, cfg.alert.popup, show]);
   useEffect(() => {
     if (!cfg.alert.tabCount) return;
@@ -243,13 +252,22 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
   const email = (c: Conv, next?: () => void) => act(async () => {
     await setStatus(c, "In Progress", draft.trim(), true); await log(c, "email", draft.trim()); setDraft(""); next?.();
   }, "Email sent to the customer.");
-  const whatsapp = (c: Conv, next?: () => void) => act(async () => {
-    const href = waHref(c.phone, draft.trim());
-    if (!href) throw new ActionError("This customer has no phone number.");
-    window.open(href, "_blank", "noopener");
-    if (c.stage === "new") await setStatus(c, "In Progress", "", false);
-    await log(c, "whatsapp", draft.trim()); setDraft(""); next?.();
-  }, "WhatsApp opened with your message. Press Send there.");
+  const whatsapp = (c: Conv, next?: () => void) => {
+    const number = numberFor(c);
+    if (!number) { setViewing(c); return; }
+    return act(async () => {
+      const href = waHref(number, draft.trim());
+      if (!href) throw new ActionError("This customer has no phone number.");
+      window.open(href, "_blank", "noopener");
+      if (c.stage === "new") await setStatus(c, "In Progress", "", false);
+      await log(c, "whatsapp", draft.trim()); setDraft(""); next?.();
+    }, "WhatsApp opened with your message. Press Send there.");
+  };
+  const call = (c: Conv) => {
+    const number = numberFor(c);
+    if (!number) { setViewing(c); return; }
+    window.location.href = telHref(number);
+  };
   const start = (c: Conv) => act(async () => { await setStatus(c, "In Progress", "", false); }, "Marked in progress.");
   const resolve = (c: Conv, next?: () => void) => act(async () => {
     if (draft.trim().length < 3) throw new ActionError("Write the resolution first.");
@@ -292,6 +310,14 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
   const focus = queue[0] ?? null;
   const nextFocus = () => setDraft("");
 
+  // The customer contact opened with View, for the message being read and the one in focus.
+  const [viewing, setViewing] = useState<Conv | null>(null);
+  const shownCurrent = useShownContact(`ticket:${current?.id ?? ""}`);
+  const shownFocus = useShownContact(`ticket:${focus?.id ?? ""}`);
+  const shownOf = (c: Conv) => (c.id === current?.id ? shownCurrent : c.id === focus?.id ? shownFocus : undefined);
+  /** The number to dial, or "" while a customer's number is still locked. */
+  const numberFor = (c: Conv) => (c.from === "customer" ? shownOf(c)?.phone ?? "" : c.phone);
+
   const Composer = ({ c, after, big }: { c: Conv; after?: () => void; big?: boolean }) => {
     const done = c.stage === "done";
     const lock = !canEdit ? "You do not have the Support edit right." : undefined;
@@ -309,7 +335,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
           {cfg.buttons.note && <Button size="sm" onClick={() => note(c)} disabled={busy || draft.trim().length < 2 || !canEdit} disabledReason={lock}>Internal note</Button>}
           <span className="ib-gap" />
           {!done && <>
-            {cfg.buttons.call && <Button size="sm" icon="phone" onClick={() => { window.location.href = telHref(c.phone); }} disabled={!c.phone} disabledReason={!c.phone ? "No phone number" : undefined}>Call</Button>}
+            {cfg.buttons.call && <Button size="sm" icon="phone" onClick={() => call(c)} disabled={!c.phone} disabledReason={!c.phone ? "No phone number" : undefined}>Call</Button>}
             {cfg.buttons.whatsapp && <Button size="sm" onClick={() => whatsapp(c, after)} disabled={busy || draft.trim().length < 2 || !c.phone || !canEdit} disabledReason={lock ?? (!c.phone ? "No phone number" : undefined)} className="ib-wa">WhatsApp</Button>}
             {cfg.buttons.email && <Button size="sm" icon="mail" onClick={() => email(c, after)} disabled={busy || draft.trim().length < 2 || !c.email || !canEdit} disabledReason={lock ?? (!c.email ? "No email address on this request" : undefined)}>Email</Button>}
             <Button size="sm" variant="primary" icon="check" onClick={() => resolve(c, after)} loading={busy} disabled={!canEdit} disabledReason={lock}>{big ? "Resolve & next" : "Resolve"}</Button>
@@ -323,9 +349,9 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
     const sla = slaOf(c, now, cfg.sla);
     return (
       <button key={c.id} type="button" className="ib-row" aria-current={current?.id === c.id} onClick={() => open(c.id)}>
-        <span className={`ib-av ib-av--${c.chan}`}>{initials(c.name || c.phone)}<em>{c.chan === "ai" ? "AI" : c.chan === "website" ? "W" : "A"}</em></span>
+        <span className={`ib-av ib-av--${c.chan}`}>{initials(c.name || "Visitor")}<em>{c.chan === "ai" ? "AI" : c.chan === "website" ? "W" : "A"}</em></span>
         <span className="ib-rt">
-          <span className="ib-rt1"><b>{c.name ? displayName(c.name) : c.phone || c.email || "Visitor"}</b><small>{ago(c.at, now)}</small></span>
+          <span className="ib-rt1"><b>{titleOf(c)}</b><small>{ago(c.at, now)}</small></span>
           <span className="ib-rt2">{c.text}</span>
           <span className="ib-rt3">{sla ? <span className={sla.late ? "ib-late" : "ib-due"}>● {sla.text}</span> : <span className="ib-pill">{c.stage === "progress" ? `In progress${c.assignedToName || c.handledByName ? ` · ${c.assignedToName || c.handledByName}` : ""}` : c.stage === "done" ? c.status : c.category}</span>}</span>
         </span>
@@ -360,8 +386,9 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
         <h3>Customer</h3>
         <div className="ib-kv"><span>Name</span><b>{c.name ? displayName(c.name) : "—"}</b></div>
         {c.from !== "customer" && <div className="ib-kv"><span>Type</span><b>{FROM_LABEL[c.from]}</b></div>}
-        <div className="ib-kv"><span>Phone</span><b>{c.phone || "—"}</b></div>
-        <div className="ib-kv"><span>Email</span><b>{c.email || "—"}</b></div>
+        <div className="ib-kv"><span>Phone</span><b>{shownOf(c)?.phone || lockedPhone(c) || "—"}</b></div>
+        <div className="ib-kv"><span>Email</span><b>{shownOf(c)?.email || lockedEmail(c) || "—"}</b></div>
+        {c.from === "customer" && (c.phone || c.email) && !shownOf(c) && <Button size="sm" icon="eye" onClick={() => setViewing(c)}>View number &amp; email</Button>}
         <div className="ib-kv"><span>Website</span><b>{c.brand.label}</b></div>
         {mine > 0 && <div className="ib-kv"><span>Bookings</span><b>{mine}</b></div>}
         {booking ? (
@@ -413,6 +440,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
   return (
     <div className="ds-page-body ib">
       <Toast toast={toast} />
+      {viewing && <ViewReasonDialog id={`ticket:${viewing.id}`} who={titleOf(viewing)} onClose={() => setViewing(null)} reveal={(category, note) => revealRequestContact("ticket", viewing.id, category, note)} />}
       <PageHeader title="Inbox" />
       <section className="ib-sheet" aria-label="Inbox">
         <div className="ib-head">
@@ -469,7 +497,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
               )}
               {list.length ? list.map((c) => (
                 <div key={c.id} className={`ib-rowwrap${picking ? " is-pick" : ""}`}>
-                  {picking && <input type="checkbox" className="ib-tick" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} aria-label={`Select ${c.name || c.phone || "message"}`} />}
+                  {picking && <input type="checkbox" className="ib-tick" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} aria-label={`Select ${titleOf(c)}`} />}
                   {Row({ c })}
                 </div>
               )) : <p className="ib-empty"><Icon name="inbox" size={20} />Nothing here</p>}
@@ -478,8 +506,8 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
               <>
                 <div className="ib-conv">
                   <div className="ib-chd">
-                    <span className={`ib-av ib-av--${current.chan}`}>{initials(current.name || current.phone)}</span>
-                    <div><b>{current.name ? displayName(current.name) : current.phone || "Visitor"}</b><small>{FROM_LABEL[current.from]} · {CHAN_LABEL[current.chan].toLowerCase()} · {current.brand.label} · {current.ref}</small></div>
+                    <span className={`ib-av ib-av--${current.chan}`}>{initials(current.name || "Visitor")}</span>
+                    <div><b>{titleOf(current)}</b><small>{FROM_LABEL[current.from]} · {CHAN_LABEL[current.chan].toLowerCase()} · {current.brand.label} · {current.ref}</small></div>
                     <span className="ib-gap" />
                     {cfg.assign.allow && (
                       <label className="ib-assign"><span>Given to</span>
@@ -512,7 +540,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
                     <button key={c.id} type="button" className={`ib-tk ib-tk--${c.chan}${l.id === "done" ? " ib-tk--done" : ""}`} onClick={() => pick(c.id)}>
                       <span className="ib-stub">{CHAN_LABEL[c.chan]}</span>
                       <span className="ib-tkin">
-                        <b>{c.name ? displayName(c.name) : c.phone || c.email || "Visitor"}</b>
+                        <b>{titleOf(c)}</b>
                         <span>{c.text}</span>
                         <span className="ib-tkft">{sla ? <span className={sla.late ? "ib-late" : "ib-due"}>● {sla.text}</span> : <span className="ib-pill">{c.category || c.status}</span>}<small>{c.assignedToName || c.handledByName || ago(c.at, now)}</small></span>
                       </span>
@@ -531,8 +559,8 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
               <>
                 <div className="ib-stack"><div className="ib-big">
                   <div className="ib-fhd">
-                    <span className="ib-fav">{initials(focus.name || focus.phone)}</span>
-                    <div><h2>{focus.name ? displayName(focus.name) : focus.phone || "Visitor"}</h2><small>{CHAN_LABEL[focus.chan].toLowerCase()} · {focus.phone || focus.email || "no contact"} · {focus.ref}{focus.bookingId ? ` · ${shortCode(focus.bookingId)}` : ""}</small></div>
+                    <span className="ib-fav">{initials(focus.name || "Visitor")}</span>
+                    <div><h2>{titleOf(focus)}</h2><small>{CHAN_LABEL[focus.chan].toLowerCase()} · {shownOf(focus)?.phone || lockedPhone(focus) || lockedEmail(focus) || "no contact"} · {focus.ref}{focus.bookingId ? ` · ${shortCode(focus.bookingId)}` : ""}</small></div>
                     {(() => { const sla = slaOf(focus, now, cfg.sla); return sla ? <span className="ib-sla">{sla.text}</span> : <span className="ib-sla">{focus.status}</span>; })()}
                   </div>
                   <div className="ib-fbd">
@@ -551,7 +579,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
                 <div className="ib-side">
                   <div className="ib-box2"><h3>Right now</h3><div className="ib-stats"><div><b>{counts.new}</b><small>New</small></div><div><b>{counts.progress}</b><small>In progress</small></div><div className={counts.late ? "ib-statlate" : ""}><b>{counts.late}</b><small>Overdue</small></div></div></div>
                   <div className="ib-box2"><h3>Next in line</h3>
-                    {queue.slice(1, 5).map((c, i) => <div key={c.id} className="ib-q"><span className="ib-n">{i + 1}</span><div><b>{c.name ? displayName(c.name) : c.phone || "Visitor"}</b><small>{c.text.slice(0, 44)}</small></div></div>)}
+                    {queue.slice(1, 5).map((c, i) => <div key={c.id} className="ib-q"><span className="ib-n">{i + 1}</span><div><b>{titleOf(c)}</b><small>{c.text.slice(0, 44)}</small></div></div>)}
                     {queue.length < 2 && <p className="ib-none">Nobody else is waiting.</p>}
                   </div>
                 </div>

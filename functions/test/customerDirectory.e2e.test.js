@@ -263,3 +263,37 @@ test('email: masked in the list, kept on a blank edit, given back only by a logg
   assert.ok((await H.call(STAFF, 'saveCustomerProfile', { customerId: 'mail1', removeEmail: true })).ok);
   assert.equal((await H.db.doc('customers/mail1').get()).data().email, '');
 });
+
+test('help request contact: reason needed (not for SOS), recorded without the number, and counted per person', async () => {
+  await H.db.doc('support_tickets/tk1').set({ customerName: 'Web Visitor', customerPhone: '9345612345', customerEmail: 'visitor@example.com', status: 'Open' });
+  await H.db.doc('sos_alerts/sos1').set({ customerName: 'Rider', customerPhone: '9345600000', status: 'Open' });
+  const why = { category: 'Customer support / lost item check', note: 'calling about the lost bag' };
+  assert.equal((await H.call(NOBODY, 'revealRequestContact', { source: 'ticket', id: 'tk1', ...why })).ok, false);
+  assert.equal((await H.call(MASTER, 'revealRequestContact', { source: 'ticket', id: 'tk1' })).ok, false, 'no reason, no number');
+  const ok = await H.call(MASTER, 'revealRequestContact', { source: 'ticket', id: 'tk1', ...why });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.phone, '+91 93456 12345');
+  assert.equal(ok.data.email, 'visitor@example.com');
+  assert.equal((await H.call(MASTER, 'revealRequestContact', { source: 'sos', id: 'sos1' })).data.phone, '+91 93456 00000');
+  const logs = (await H.db.collection('customer_number_views').where('requestId', 'in', ['tk1', 'sos1']).get()).docs.map((d) => d.data());
+  assert.ok(logs.some((x) => x.outcome === 'granted' && x.note === why.note && x.actorId === MASTER));
+  assert.ok(logs.some((x) => x.category === 'Emergency SOS'));
+  assert.equal(JSON.stringify(logs).includes('93456 '), false, 'the record never stores the number');
+  const summary = (await H.call(MASTER, 'getCustomerNumberViews', { summary: true, limit: 100 })).data;
+  const me = summary.people.find((p) => p.name === 'Master Admin');
+  assert.ok(me && me.times >= 2 && me.customers >= 2, JSON.stringify(summary.people));
+});
+
+test('booking contact: the office gives a reason; an edit with blank boxes keeps the saved number and email', async () => {
+  await H.db.doc('bookings/bk-lock').set({ bookingId: 'NSM-500777', customer: 'Lock Rider', phoneMasked: '+91 90••• ••321', status: 'Approved', createdAt: H.TS.now() });
+  await H.db.doc('booking_contacts/bk-lock').set({ customerId: '', name: 'Lock Rider', phone: '+919000054321', whatsapp: '+919000054321', email: 'lock@example.com' });
+  assert.equal((await H.call(MASTER, 'getCustomerContact', { bookingId: 'bk-lock', platform: 'admin' })).ok, false);
+  const ok = await H.call(MASTER, 'getCustomerContact', { bookingId: 'bk-lock', platform: 'admin', category: 'New booking confirmation call', note: 'confirming the pickup' });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.phone, '+919000054321');
+  assert.equal(ok.data.email, 'lock@example.com');
+  const saved = await H.call(MASTER, 'updateBookingContact', { bookingId: 'bk-lock', customer: 'Lock Rider R', phone: '', email: '', keepEmail: true, notes: '' });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const c = (await H.db.doc('booking_contacts/bk-lock').get()).data();
+  assert.deepEqual([c.name, c.phone, c.email], ['Lock Rider R', '+919000054321', 'lock@example.com']);
+});

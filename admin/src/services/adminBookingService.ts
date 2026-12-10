@@ -394,10 +394,11 @@ export async function overrideBookingFare(bookingId: string, fare: number, reaso
 /** Contact corrections only; the price, payment and trip status have their own flows. */
 export async function updateBookingContact(
   bookingId: string,
-  c: { customer: string; phone: string; notes: string; email?: string; whatsapp?: { countryCode: string; number: string; e164: string; sameAsMobile: boolean } },
+  c: { customer: string; phone: string; notes: string; email?: string; keepEmail?: boolean; whatsapp?: { countryCode: string; number: string; e164: string; sameAsMobile: boolean } },
 ) {
   // The raw number is held in booking_contacts, written only by the server; partners never read it.
-  await callFunction("updateBookingContact", { bookingId, customer: c.customer, phone: c.phone, notes: c.notes, email: c.email ?? "" });
+  // A blank phone keeps the saved one; so does a blank email with keepEmail.
+  await callFunction("updateBookingContact", { bookingId, customer: c.customer, phone: c.phone, notes: c.notes, email: c.email ?? "", keepEmail: c.keepEmail === true });
 }
 
 export const newRequestId = () => `adm_${crypto.randomUUID().replace(/-/g, "")}`;

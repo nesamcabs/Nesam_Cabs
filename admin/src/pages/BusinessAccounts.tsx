@@ -1,4 +1,5 @@
 import SearchSelect from "../components/ui/SearchSelect";
+import FindBox, { found } from "../components/ui/FindBox";
 import { BookingLink } from "../components/peek/BookingLink";
 import { categoryTitle } from "../domain/categoryLabel";
 import GstinVerify from "../components/GstinVerify";
@@ -47,6 +48,7 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
   const [rows, setRows] = useState<BusinessAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("Active");
+  const [find, setFind] = useState("");
   const [viewing, setViewing] = useState<string | null>(null);
   const [editing, setEditing] = useState<BusinessAccount | "new" | null>(null);
   const [payments, setPayments] = useState<Map<string, number>>(new Map());
@@ -62,7 +64,7 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
 
   const all = rows ?? [];
   const counts = Object.fromEntries(TABS.map((t) => [t, t === "All" ? all.length : all.filter((r) => r.status === t).length])) as Record<Tab, number>;
-  const shown = all.filter((r) => tab === "All" || r.status === tab).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = all.filter((r) => (tab === "All" || r.status === tab) && found(find, r.name, r.code, r.contactName, r.phone)).sort((a, b) => a.name.localeCompare(b.name));
   const dueOf = (a: BusinessAccount) => chargesOf(a, bookings).reduce((s, b) => s + (b.status === "Completed" ? fareOf(b) : b.cancellation?.charge ?? 0), 0) - (payments.get(a.id) ?? 0);
   const current = all.find((r) => r.id === viewing) ?? null;
 
@@ -72,6 +74,7 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
       {error && <ErrorBanner message={error} />}
       <PageHeader title="Business Accounts" actions={<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>Add business</Button>} />
       <StageBar label="Account status" tabs={TABS.map((t) => ({ id: t, label: t, count: counts[t] }))} value={tab} onChange={setTab} />
+      <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Business name, ID or mobile" /></div>
       <div className="ds-toolbar-count"><strong>{shown.length} accounts · B2B stays separate from passenger contact</strong></div>
       {rows === null ? <div className="ds-panel"><TableSkeleton rows={3} cols={5} /></div> : shown.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
         <DataTable label="Business accounts" minWidth={1040} fixed hasActions>

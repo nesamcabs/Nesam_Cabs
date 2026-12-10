@@ -23,6 +23,9 @@ import { subscribeStaffAccounts } from "../../services/staffService";
 import { money as rupee } from "../../utils/displayFormat";
 import { displayName } from "../../utils/displayFormat";
 import InfoTip from "../ui/InfoTip";
+import LockedContact from "../contact/LockedContact";
+import { revealEnquiryNumber } from "../../services/enquiryService";
+import { maskMobile } from "../../utils/maskContact";
 
 const SUPPORT_LINE = "+91 9025099990";
 
@@ -155,7 +158,7 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
                   <p className="text-[11px] text-brand font-medium mt-0.5">Via: {e.stops.map((st) => st.name).join(" → ")}</p>
                 ) : null}
                 <p className="text-[12px] text-muted mt-1">{e.pickupAt ? refDateTime(e.pickupAt) : "Pickup not set"} · {e.vehicle || "Vehicle not chosen"}</p>
-                <p className="text-[12px] text-body mt-1">{displayName(e.customerName) || "Enquiry customer"} {e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : ""}</p>
+                <p className="text-[12px] text-body mt-1">{displayName(e.customerName) || "Enquiry customer"} {maskMobile(e.phone)}</p>
               </div>
               <div className="text-right">
                 <Badge tone={toneForStatus(s)}>{s}</Badge>
@@ -215,14 +218,18 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
               </div>
             )}
             <dl className="ds-facts mt-3" data-cols={3}>
-              {fact("Customer", `${e.customerName || "Enquiry customer"} · ${e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : "+91"}`)}
-              {fact("WhatsApp", e.whatsapp || (e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : "+91"))}
+              {fact("Customer", e.customerName || "Enquiry customer")}
               {fact("Quote valid until", e.validUntil ? refDateTime(e.validUntil) : "Not set")}
               {fact("Follow-up", e.followUpAt ? refDateTime(e.followUpAt) : "Not set")}
               {e.brand ? fact("Brand", brandLookOf(e.brand)?.name ?? "Nesam Cabs") : null}
               {fact("Source", e.source || "Phone")}
               {e.sentAt ? fact("Quote sent", refDateTime(e.sentAt)) : null}
             </dl>
+            {(e.phone || e.whatsapp) && (
+              <div className="mt-3">
+                <LockedContact id={`enquiry:${e.id}`} who={`${e.customerName || "Enquiry customer"} · ${e.code}`} phone={e.phone || e.whatsapp} reveal={(category, note) => revealEnquiryNumber(e.id, category, note)} />
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 mt-4">
               <Button variant="primary" icon="calendar-check-2" onClick={() => isMulticity ? setConvertOpen(true) : onConvert()} disabledReason={convertReason}>Convert to booking</Button>
               <Button icon="copy" onClick={onCopy}>Copy quote</Button>
@@ -263,7 +270,8 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
 function MulticityConversionDialog({ e, onClose }: { e: Enquiry; onClose: () => void }) {
   const revision = useRef(e.quoteRevision || '');
   const [name, setName] = useState(e.customerName || '');
-  const [phone, setPhone] = useState(e.phone || '');
+  // The saved number stays locked: the box is empty and blank means "use the saved one".
+  const [phone, setPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI'>('Cash');
   const [accepted, setAccepted] = useState(false);
   const [reference, setReference] = useState('');
@@ -278,7 +286,7 @@ function MulticityConversionDialog({ e, onClose }: { e: Enquiry; onClose: () => 
     if (name.trim().length < 2 || !accepted || reference.trim().length < 5) return setError('Record the customer name, fare/terms agreement and its reference.');
     submitting.current = true; setBusy(true); setError('');
     try {
-      const result = await convertMulticityEnquiry({ enquiryId: e.id, expectedRevision: revision.current, customerName: name.trim(), phone, paymentMethod, customerAccepted: accepted, acceptanceReference: reference.trim() });
+      const result = await convertMulticityEnquiry({ enquiryId: e.id, expectedRevision: revision.current, customerName: name.trim(), phone: phone.trim() || e.phone || '', paymentMethod, customerAccepted: accepted, acceptanceReference: reference.trim() });
       setCreated(result.bookingId);
     } catch (err) { setError(err instanceof Error ? err.message : 'Conversion could not be completed. Refresh the enquiry before retrying.'); }
     finally { submitting.current = false; setBusy(false); }
@@ -290,7 +298,7 @@ function MulticityConversionDialog({ e, onClose }: { e: Enquiry; onClose: () => 
       <p className="ds-note">{displayName(e.pickup)} → {(e.stops || []).map(stop => stop.name).join(' → ')} → {displayName(e.drop)}<br />{e.vehicle} · {rupee(e.estimate || 0)} · {e.pickupAt ? refDateTime(e.pickupAt) : ''}</p>
       <fieldset disabled={busy || changed} className="ds-form-grid">
         <label className="ds-field"><span>Customer name</span><input className="ds-input" value={name} onChange={event => setName(event.target.value)} maxLength={80} /></label>
-        <label className="ds-field"><span>Customer mobile</span><input className="ds-input" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
+        <label className="ds-field"><span>Customer mobile</span><input className="ds-input" type="tel" value={phone} onChange={event => setPhone(event.target.value)} placeholder={e.phone ? `${maskMobile(e.phone)} · blank keeps it` : ''} /></label>
         <label className="ds-field"><span>Pay driver by</span><select className="ds-select" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as 'Cash' | 'UPI')}><option>Cash</option><option>UPI</option></select></label>
         <label className="ds-field"><span>Customer agreement reference</span><input className="ds-input" value={reference} onChange={event => setReference(event.target.value)} maxLength={300} placeholder="Call / message reference" /></label>
         <label className="ds-check" data-span="2"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />Customer agreed to this itinerary, quoted fare and booking terms.</label>

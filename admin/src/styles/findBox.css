@@ -1,0 +1,10 @@
+/* The search box above a list (FindBox.tsx). On its own line it sits in the centre; inside a filter bar it takes its place. */
+.ds-main .find-box, .ds-overlay .find-box { flex: 0 1 320px; min-width: 220px; }
+.ds-main .find-box > .ds-input, .ds-overlay .find-box > .ds-input { text-align: left; }
+.find-row { display: flex; flex-wrap: wrap; justify-content: center; margin: 0 0 12px; }
+.ds-main .find-row .find-box, .ds-overlay .find-row .find-box { flex: 0 1 420px; }
+.ds-main .find-field { flex: 0 1 320px; }
+.ds-main .find-field .find-box { flex: none; width: 100%; }
+@media (max-width: 640px) {
+  .ds-main .find-field, .ds-main .find-box, .ds-main .find-row .find-box { flex: 1 1 100%; min-width: 0; }
+}

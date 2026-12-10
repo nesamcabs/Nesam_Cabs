@@ -28,7 +28,8 @@ export function useCustomerDirectory(scope: string) {
       }
     }
     try {
-      const v = await fetchNumberViews();
+      // The latest 100 views with their reasons, and the count for each person.
+      const v = await fetchNumberViews(100, true);
       if (token === alive.current) { setViews(v); setViewsError(null); }
     } catch (e) {
       if (token === alive.current) setViewsError((e as Error).message);

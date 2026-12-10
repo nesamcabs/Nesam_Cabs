@@ -12,7 +12,7 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Text } from './Text';
 import { NxIcon } from './Icon';
 import { NxMapScreen, useShell } from './Shell';
-import { DutySlider, TOP_HEIGHT, TOP_PILL_WIDTH } from './DutySlider';
+import { DutySlider, PILL_INSET, TOP_HEIGHT, TOP_PILL_WIDTH } from './DutySlider';
 import { DriveCarIcon } from './DriveCarIcon';
 import { TripTypesDialog } from './TripTypesDialog';
 import { GoToDialog } from './GoToDialog';
@@ -249,7 +249,8 @@ export function DriveHome() {
         <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy || (notReady && readiness.phase === 'starting')} notReady={notReady} onToggle={toggleOnline} />
         <View style={styles.topEnd}>
           {/* A car laps the button's edge: white while off, red while heading somewhere. */}
-          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.flat, styles.goTo, narrow && styles.goToNarrow, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
+          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.flat, styles.goTo, narrow && styles.goToNarrow, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
+            {heading ? <View style={styles.goToOn} /> : null}
             <GoToLapFace on={!!heading} width={narrow ? TOP_HEIGHT : TOP_PILL_WIDTH} height={TOP_HEIGHT} moving={focused} />
             {narrow ? null : <Text style={[styles.goToText, heading && { color: nx.white }]} numberOfLines={1}>Go-To</Text>}
           </Pressable>
@@ -500,7 +501,8 @@ const styles = StyleSheet.create({
   // The pin and the car's road are drawn behind; the word starts clear of the pin.
   goTo: { flexDirection: 'row', alignItems: 'center', paddingLeft: 46, width: TOP_PILL_WIDTH, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2 },
   goToNarrow: { width: TOP_HEIGHT, paddingLeft: 0 },
-  goToOn: { backgroundColor: nx.red },
+  // The red while heading: the same size as the outline, and as the duty button.
+  goToOn: { position: 'absolute', top: PILL_INSET, right: PILL_INSET, bottom: PILL_INSET, left: PILL_INSET, borderRadius: TOP_HEIGHT / 2 - PILL_INSET, backgroundColor: nx.red },
   goToText: { fontSize: 13, fontWeight: '800', color: nx.ink },
   note: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },

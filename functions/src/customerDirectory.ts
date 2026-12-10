@@ -34,6 +34,7 @@ export const NOTE_MAX = 200;
 const LIST_LIMIT = 5000;
 const BOOKING_SCAN = 1000;
 const DEFAULT_REVEAL_SECONDS = 60;
+const SUMMARY_SCAN = 1000;
 const GENDERS = ['', 'Male', 'Female', 'Other'];
 const LEAD_SOURCES = ['Google Search', 'WhatsApp Direct', 'Repeat / Referral', 'Justdial', 'Airport Walk-in'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -224,6 +225,62 @@ const LOG = 'customer_number_views';
 const denialsOf = async (a: AdminAccess, customerId: string, reason: string) =>
   db.collection(LOG).add({ kind: 'reveal', outcome: 'denied', customerId, actorId: a.uid, actorName: a.name, actorRole: roleLabel(a), reason, at: FieldValue.serverTimestamp() }).catch(() => null);
 
+/** Why the office is opening a customer's contact: a listed category and a short note. Throws when either is missing. */
+export function revealReason(input: any): { category: string; note: string } {
+  const category = text(input?.category, 80);
+  if (!([...REVEAL_CATEGORIES, ...ENQUIRY_REVEAL_CATEGORIES] as readonly string[]).includes(category)) throw new HttpsError('invalid-argument', 'Choose a reason category.');
+  const note = text(input?.note, NOTE_MAX);
+  if (note.length < NOTE_MIN) throw new HttpsError('invalid-argument', `Enter a note of at least ${NOTE_MIN} characters.`);
+  return { category, note };
+}
+
+/** One entry in the view record. `value` is handed back only after the entry is saved. */
+export function recordContactView<T>(a: AdminAccess, row: Record<string, unknown>, value: T): Promise<T> {
+  return releaseAfterAudit(() => db.collection(LOG).doc().create({
+    kind: 'reveal', outcome: 'granted', ...row, actorId: a.uid, actorName: a.name, actorRole: roleLabel(a), at: FieldValue.serverTimestamp(),
+  }), value);
+}
+
+export async function revealSecondsNow(): Promise<number> {
+  const secs = Number((await db.doc('settings/privacy').get().catch(() => null))?.data()?.revealSeconds);
+  return Number.isFinite(secs) && secs >= 10 && secs <= 600 ? secs : DEFAULT_REVEAL_SECONDS;
+}
+
+const REQUEST_SOURCES: Record<string, { collection: string; prefix: string }> = {
+  ticket: { collection: 'support_tickets', prefix: 'Support' },
+  sos: { collection: 'sos_alerts', prefix: 'SOS' },
+  partner: { collection: 'partner_links', prefix: 'Partner request' },
+};
+
+/**
+ * The customer's number and email on a help request. Whoever works the Support desk (or holds the temporary-reveal
+ * right) may open it, with a reason. An SOS asks for nothing, so the rider is called at once; it is still recorded.
+ */
+export const revealRequestContact = onCall({ timeoutSeconds: 30 }, async (request) => {
+  const admin = await requireAdmin(request.auth);
+  const input = request.data ?? {};
+  const source = text(input.source, 12);
+  const from = Object.prototype.hasOwnProperty.call(REQUEST_SOURCES, source) ? REQUEST_SOURCES[source] : undefined;
+  const id = text(input.id, 128);
+  if (!from || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new HttpsError('invalid-argument', 'Invalid request.');
+  if (!(viewerOf(admin).canReveal || matrixAllows(admin.matrix, 'Support', 'view'))) {
+    await denialsOf(admin, id, 'not-authorised');
+    throw new HttpsError('permission-denied', 'Your Staff ID does not include viewing full customer numbers. Ask the Master account.');
+  }
+  const why = source === 'sos' ? { category: 'Emergency SOS', note: 'Opened from an SOS alert' } : revealReason(input);
+  const snap = await db.doc(`${from.collection}/${id}`).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Request not found.');
+  const r = snap.data()!;
+  const phone = formatCustomerPhone(r.customerPhone) || text(r.customerPhone, 40);
+  const email = emailValue(r.customerEmail);
+  if (!phone && !email) throw new HttpsError('failed-precondition', 'No mobile number or email is on this request.');
+  const out = await recordContactView(admin, {
+    requestId: id, customerId: text(r.customerId, 128), customerName: text(r.customerName, 120) || 'Visitor',
+    customerCode: `${from.prefix} ${id.slice(0, 6).toUpperCase()}`, ...why, platform: 'admin',
+  }, { phone, email });
+  return { ...out, revealSeconds: await revealSecondsNow() };
+});
+
 export const revealCustomerNumber = onCall({ timeoutSeconds: 30 }, async (request) => {
   const admin = await requireAdmin(request.auth);
   const input = request.data ?? {};
@@ -294,12 +351,15 @@ export const revealEnquiryNumber = onCall({ timeoutSeconds: 30 }, async (request
 
 export const getCustomerNumberViews = onCall({ timeoutSeconds: 30 }, async (request) => {
   const admin = await requireAdmin(request.auth);
-  const limit = Math.max(1, Math.min(50, Number(request.data?.limit) || 20));
-  let q = db.collection(LOG).orderBy('at', 'desc').limit(limit * 3);
-  if (!admin.isSuper) q = db.collection(LOG).where('actorId', '==', admin.uid).orderBy('at', 'desc').limit(limit * 3);
+  const limit = Math.max(1, Math.min(200, Number(request.data?.limit) || 20));
+  // The per-person count reads further back than the list shows, so it is fetched only when asked for.
+  const summary = request.data?.summary === true;
+  const take = summary ? SUMMARY_SCAN : limit * 3;
+  let q = db.collection(LOG).orderBy('at', 'desc').limit(take);
+  if (!admin.isSuper) q = db.collection(LOG).where('actorId', '==', admin.uid).orderBy('at', 'desc').limit(take);
   const snap = await q.get();
-  const entries = snap.docs
-    .filter((d) => d.data().outcome === 'granted')
+  const granted = snap.docs.filter((d) => d.data().outcome === 'granted');
+  const entries = granted
     .slice(0, limit)
     .map((d) => {
       const x = d.data();
@@ -313,8 +373,23 @@ export const getCustomerNumberViews = onCall({ timeoutSeconds: 30 }, async (requ
     const base = admin.isSuper ? db.collection(LOG) : db.collection(LOG).where('actorId', '==', admin.uid);
     total = (await base.where('outcome', '==', 'granted').count().get()).data().count;
   } catch { /* the list stays; the count falls back to what was loaded */ }
-  return { entries, total, scope: admin.isSuper ? 'all' : 'own' };
+  return { entries, total, people: summary ? viewersOf(granted.map((d) => d.data())) : [], scope: admin.isSuper ? 'all' : 'own' };
 });
+
+/** Who viewed: how many times, how many different customers, and when last. Most views first. */
+export function viewersOf(rows: DocumentData[]) {
+  const by = new Map<string, { name: string; role: string; times: number; seen: Set<string>; lastAtMs: number }>();
+  for (const x of rows) {
+    const key = text(x.actorId, 128) || text(x.actorName, 120);
+    const p = by.get(key) ?? { name: text(x.actorName, 120) || 'Staff', role: text(x.actorRole, 30), times: 0, seen: new Set<string>(), lastAtMs: 0 };
+    p.times++;
+    const who = text(x.customerId, 128) || text(x.bookingId, 128) || text(x.enquiryId, 128) || text(x.requestId, 128);
+    if (who) p.seen.add(who);
+    p.lastAtMs = Math.max(p.lastAtMs, ms(x.at));
+    by.set(key, p);
+  }
+  return [...by.values()].map(({ seen, ...p }) => ({ ...p, customers: seen.size })).sort((a, b) => b.times - a.times);
+}
 
 // ── Directory export (Master only) ───────────────────────────────────────────
 // Every export is authorised here before the admin builds the file. A plain export is logged; one that includes full numbers is a

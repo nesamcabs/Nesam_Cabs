@@ -69,6 +69,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
     customer = [
       d("cngCustomerRate", "CNG price per km", "₹/km", base?.cng?.customerRate, "positive"),
       d("cngCustomerBata", "CNG driver allowance", allowance, base?.cng?.customerBata, "any"),
+      // Blank = the Diesel / Petrol minimum, which is what the box then shows.
+      ...(service === "One Way" ? [d("cngMinKm", "CNG minimum km charged", "km", base?.cng?.minKm ?? resolveRate(t, scope.brand, service, cls, "minKm", t?.oneWay?.minKm ?? 130).value)] : []),
       d("cngExtraKmRate", "CNG extra km price", "₹/km", base?.cng?.extraKmRate),
       ...(perDay ? [d("cngMinKmPerDay", "CNG minimum km per day", "km/day", base?.cng?.minKmPerDay)] : []),
     ];

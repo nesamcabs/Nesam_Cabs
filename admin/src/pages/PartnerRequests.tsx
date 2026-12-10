@@ -15,6 +15,7 @@ import type { Vendor } from "../types";
 import { money } from "../utils/displayFormat";
 import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
+import FindBox, { found } from "../components/ui/FindBox";
 
 // Office desk for requests that partners (owner-drivers and vendors) send from the Driver and Partner apps:
 // duty cancellation (with the charge quoted when the request was submitted), bank-detail changes and document
@@ -99,6 +100,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
   const [loadError, setLoadError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [tab, setTab] = useState<Tab>("pending");
+  const [find, setFind] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const { toast, show } = useToast(6000);
   const canFinance = useCan("finance");
@@ -141,10 +143,9 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
   );
   const vendorName = (id: string) => vendors.find((v) => v.id === id)?.companyName || id;
   const pending = requests.filter((r) => r.status === "Pending");
-  const list = useMemo(() => {
-    if (tab === "pending") return pending;
-    return requests.filter((r) => r.type === tab);
-  }, [tab, requests, pending]);
+  const list = (tab === "pending" ? pending : requests.filter((r) => r.type === tab))
+    .filter((r) => found(find, r.bookingCode, r.bookingId, r.partyName, r.entityName, r.documentLabel, r.accountHolder, r.reasonLabel, TYPE_LABEL[r.type]));
+  const shownPayments = payments.filter((r) => found(find, r.partyName, r.paymentId, r.id, r.amount));
   const current = requests.find((r) => r.id === selected) || null;
 
   const tabs: [Tab, string, number?][] = [
@@ -189,10 +190,12 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
         ))}
       </div>
 
+      <div className="find-row"><FindBox value={find} onChange={setFind} placeholder={tab === "recharges" ? "Partner, payment ID or amount" : "Booking ID or partner"} /></div>
+
       {tab !== "recharges" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           {loading && <div className="py-12 text-center text-sm text-muted" role="status">Loading requests…</div>}
-          {!loading && list.length === 0 && <div className="py-12 text-center text-sm text-muted">{tab === "pending" ? "Nothing is waiting for the office." : "No requests yet."}</div>}
+          {!loading && list.length === 0 && <div className="py-12 text-center text-sm text-muted">{find ? "Nothing matches your search." : tab === "pending" ? "Nothing is waiting for the office." : "No requests yet."}</div>}
           {!loading && list.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -226,11 +229,11 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
 
       {tab === "recharges" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          {payments.length === 0 ? <div className="py-12 text-center text-sm text-muted">No partner payments yet.</div> : (
+          {shownPayments.length === 0 ? <div className="py-12 text-center text-sm text-muted">{find ? "Nothing matches your search." : "No partner payments yet."}</div> : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2"><tr><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Amount</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Payment</th><th className="px-4 py-2.5">Started</th></tr></thead>
               <tbody className="divide-y divide-line">
-                {payments.map((r) => (
+                {shownPayments.map((r) => (
                   <tr key={r.kind + r.id}>
                     <td className="px-4 py-3">{displayName(r.partyName)}<div className="text-xs text-muted">{r.partyType} · {r.kind === "dues" ? "Outstanding dues" : "Wallet recharge"}</div></td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.amount)}</td>

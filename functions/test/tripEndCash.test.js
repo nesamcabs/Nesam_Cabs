@@ -31,6 +31,18 @@ test('nothing is recorded when the money is not the driver’s or the bill is no
   assert.equal(tripEndCash(trip(), [paid(1000)]).skip, 'nothing-due');
 });
 
+test('the pickup wait the server records by itself does not hold the cash, even at 0 minutes', () => {
+  const { pickupWaitFields } = require('../lib/domain/pickupWaiting');
+  for (const waited of [0, 12]) {
+    const reached = Date.now() - waited * 60000;
+    const fields = pickupWaitFields({ reachedPickupAt: { toMillis: () => reached } }, Date.now(), null);
+    assert.equal(fields.extraUsage.status, 'submitted');
+    assert.deepEqual(tripEndCash(trip(fields), []), { amount: 1000, skip: '' }, `${waited} min`);
+  }
+  // Usage a person recorded still waits for the office.
+  assert.equal(tripEndCash(trip({ extraUsage: { status: 'submitted', submittedRole: 'driver' } }), []).skip, 'extras-waiting');
+});
+
 test('a fare flagged for the office to check is still recorded', () => {
   assert.equal(tripEndCash(trip({ fareReview: { required: true } }), []).amount, 1000);
 });

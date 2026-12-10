@@ -5,13 +5,15 @@ import {
   subscribeToCollection,
   updateFirestoreDocument,
 } from "../services/adminFirestoreService";
-import { brandMetaOfTicket, isAiLeadTicket, parseTicketAiLead, telHref, ticketRef } from "../domain/supportLeads";
+import { brandMetaOfTicket, isAiLeadTicket, parseTicketAiLead, ticketRef } from "../domain/supportLeads";
 import { displayName } from "../utils/displayFormat";
 import { shortCode } from "../utils/recordCode";
 import { refDateTime } from "../domain/officeStage";
 import { Modal } from "../components/Feedback";
 import { Badge, Button, Icon } from "../components/ui";
 import "../styles/supportDesk.css";
+import RequestContact, { isPartnerAccount } from "../components/contact/RequestContact";
+import { maskMobile } from "../utils/maskContact";
 
 const SUPPORT_COLLECTION = "support_tickets";
 
@@ -118,7 +120,7 @@ export default function SupportTickets({ onBack }: { onBack: () => void }) {
                       </td>
                       <td>
                         <strong className="sup-one">{displayName(t.customerName) || "Customer"}</strong>
-                        {t.customerPhone && <small className="sup-one">{t.customerPhone}</small>}
+                        {t.customerPhone && <small className="sup-one">{isPartnerAccount(t.accountRole) ? t.customerPhone : maskMobile(t.customerPhone)}</small>}
                       </td>
                       <td>
                         <strong>{t.category || "General"}</strong>
@@ -159,9 +161,8 @@ export default function SupportTickets({ onBack }: { onBack: () => void }) {
             <div className="sup-pop__who">
               <div>
                 <strong>{displayName(selected.customerName) || "Customer"}</strong>
-                {selected.customerPhone && <span>{selected.customerPhone}</span>}
+                <RequestContact source="ticket" id={selected.id} name={displayName(selected.customerName)} phone={selected.customerPhone || ""} email={selected.customerEmail} accountRole={selected.accountRole} />
               </div>
-              {selected.customerPhone && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={telHref(selected.customerPhone)}><Icon name="phone" size={14} />Call now</a>}
             </div>
 
             {(selected.category || selected.bookingId) && (

@@ -1,8 +1,7 @@
 // The booking, driver and Nesam partner behind one trip photo check, so the office can read them without leaving the page.
-// A Staff ID sees the customer's number only through the same logged reveal as on Booking details.
+// The customer's number is shown only through the same logged View as on Booking details.
 import { useState, type ReactNode } from "react";
 import type { Booking, Driver, Vehicle, Vendor } from "../types";
-import { useAccess } from "./AccessContext";
 import ContactReveal from "./booking/ContactReveal";
 import { Icon } from "./ui";
 import { tripSubStatusOf } from "../domain/bookingFlow";
@@ -33,15 +32,12 @@ const dial = (phone?: string) => (phone ? <a className="ds-link" href={`tel:${ph
 export default function TripCheckDetails({ booking, driver, vehicle, partner }: {
   booking?: Booking; driver?: Driver; vehicle?: Vehicle; partner?: Vendor;
 }) {
-  const protectedContact = useAccess().kind === "staff";
   const [open, setOpen] = useState(false);
   const b = booking;
   const at = b?.pickupAt || b?.scheduledAt;
   const fare = b ? (typeof b.fare === "number" ? money(b.fare) : b.fare || "") : "";
-  const customerPhone = !b ? "" : protectedContact ? b.phoneMasked || "Protected" : dial(b.phone || b.customerPhone);
   const bookingRows: Rows = !b ? [] : [
     ["Customer", displayName(b.customerName || b.customer)],
-    ["Mobile", customerPhone],
     ["Service", displayLabel(b.service || b.serviceType || b.tripType)],
     ["Pickup", b.pickupAddress || b.pickup],
     ["Drop", b.dropAddress || b.drop],
@@ -82,7 +78,7 @@ export default function TripCheckDetails({ booking, driver, vehicle, partner }: 
       {open && <div className="grid gap-3 md:grid-cols-3">
       <Column title="Booking" rows={bookingRows}>
         {!b && <p className="text-[12px] text-muted">Booking details are not loaded.</p>}
-        {b && protectedContact && <ContactReveal booking={b} />}
+        {b && <ContactReveal booking={b} />}
       </Column>
       <Column title="Driver" rows={driverRows}>
         {!driver && <p className="text-[12px] text-muted">Driver record not found.</p>}

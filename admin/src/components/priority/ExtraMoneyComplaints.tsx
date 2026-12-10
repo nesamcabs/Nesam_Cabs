@@ -10,6 +10,7 @@ import { formatDateTime12 } from "../../utils/time";
 import { displayName } from "../../utils/displayFormat";
 import InfoTip from "../ui/InfoTip";
 import { shortCode } from "../../utils/recordCode";
+import FindBox, { found, useBookingWords } from "../ui/FindBox";
 
 type Status = Exclude<FollowUp, "None">;
 interface Complaint {
@@ -27,6 +28,8 @@ export function ExtraMoneyComplaints({ onOpenBooking }: { onOpenBooking?: (id: s
   const [rows, setRows] = useState<Complaint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Complaint | null>(null);
+  const [find, setFind] = useState("");
+  const words = useBookingWords();
   const canAct = useCanDo("Support", "edit");
   const { toast, show } = useToast(6000);
   const load = useCallback(() => {
@@ -39,14 +42,16 @@ export function ExtraMoneyComplaints({ onOpenBooking }: { onOpenBooking?: (id: s
 
   if (error) return <div className="grid gap-3"><ErrorBanner message={error} /><div className="flex justify-center"><Button size="sm" icon="refresh-cw" onClick={load}>Try again</Button></div></div>;
   if (!rows) return <p className="text-[12px] text-muted">Loading complaints…</p>;
+  const shown = rows.filter((c) => found(find, c.bookingCode, c.driverName, c.vendorName, c.customerName, c.detail, ...words(c.id)));
   return (
     <>
       <Toast toast={toast} />
-      {rows.length === 0 ? <div className="ds-panel"><EmptyState title="No extra money complaints" hint="A complaint appears here when a customer says the driver asked for extra money." /></div> : (
+      {rows.length > 0 && <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID, driver or customer" /></div>}
+      {rows.length > 0 && shown.length === 0 ? <div className="ds-panel"><EmptyState title="Nothing matches your search" /></div> : rows.length === 0 ? <div className="ds-panel"><EmptyState title="No extra money complaints" hint="A complaint appears here when a customer says the driver asked for extra money." /></div> : (
         <DataTable label="Extra money complaints" minWidth={1040} fixed hasActions>
           <colgroup><col style={{ width: 160 }} /><col style={{ width: 190 }} /><col style={{ width: 140 }} /><col style={{ width: 340 }} /><col style={{ width: 110 }} /><col style={{ width: 100 }} /></colgroup>
           <thead><tr><th>DATE</th><th>DRIVER</th><th>CUSTOMER</th><th>WHAT THE CUSTOMER SAID</th><th>FOLLOW-UP</th><th className="ds-actions">ACTION</th></tr></thead>
-          <tbody>{rows.map((c) => (
+          <tbody>{shown.map((c) => (
             <tr key={c.id} className="ds-row-stripe" data-tone={c.status === "New" || c.status === "In review" ? "red" : undefined}>
               <td><strong>{when(c.createdAtMs)}</strong><small><BookingLink id={c.id}>{c.bookingCode}</BookingLink></small></td>
               <td><strong>{displayName(c.driverName) || "No driver"}</strong><small>{displayName(c.vendorName)}</small></td>

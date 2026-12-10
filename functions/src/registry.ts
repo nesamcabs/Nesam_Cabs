@@ -91,6 +91,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   findCustomerByMobile: fns.findCustomerByMobile,
   revealCustomerNumber: fns.revealCustomerNumber,
   revealEnquiryNumber: fns.revealEnquiryNumber,
+  revealRequestContact: fns.revealRequestContact,
   getCustomerNumberViews: fns.getCustomerNumberViews,
   exportCustomerNumbers: fns.exportCustomerNumbers,
   saveCustomerProfile: fns.saveCustomerProfile,

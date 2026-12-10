@@ -96,3 +96,18 @@ test('the saved CNG fields survive parsing', () => {
   const o = tariff({ common: { 'Airport Taxi': { suv: { ...CNG_AIRPORT, cngMinKm: 45 } } } }).brandOverrides.common['Airport Taxi'].suv;
   assert.deepEqual(o, { ...CNG_AIRPORT, cngMinKm: 45 });
 });
+
+test('One Way: CNG can have its own minimum km; without one it follows Diesel / Petrol', () => {
+  const card = { cngCustomerRate: 14, cngPartnerRate: 11, cngCustomerBata: 400, cngPartnerBata: 300 };
+  const trip = (t, patch) => priceBooking(input({ tripType: 'One Way', route: { distanceKm: 80, durationMin: 120 }, drop: place('Dindigul', 10.3624, 77.9695), tariff: t, ...patch }));
+  const same = tariff({ common: { 'One Way': { suv: card } } });
+  assert.equal(trip(same, { fuel: 'cng' }).pricing.includedKm, trip(same).pricing.includedKm);
+  const own = tariff({ common: { 'One Way': { suv: { ...card, cngMinKm: 100 } } }, people_taxi: { 'One Way': { suv: { cngMinKm: 90 } } } });
+  const cng = trip(own, { fuel: 'cng' });
+  assert.equal(cng.pricing.includedKm, 100);
+  assert.equal(cng.pricing.partner.minKm, 100);
+  assert.equal(cng.pricing.partner.basePaise, (100 * 11 + 300) * 100);
+  // A brand's own figure wins over the shared one, and Diesel is untouched.
+  assert.equal(trip(own, { fuel: 'cng', brand: 'people_taxi' }).pricing.includedKm, 90);
+  assert.equal(trip(own).pricing.includedKm, trip(same).pricing.includedKm);
+});

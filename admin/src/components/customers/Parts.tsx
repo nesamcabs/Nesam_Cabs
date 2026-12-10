@@ -42,7 +42,7 @@ export const BrandMark = ({ name }: { name: string }) =>
 const dayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
 const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 
-/** "Recent Customer Number Views (Mandatory Reason Audit Log)" — newest first. Master sees every entry, anyone else only their own. */
+/** Who viewed customer numbers and emails: how many people, how many times each, and every reason, newest first. Master sees every entry, anyone else only their own. */
 export function AuditLedger({ views, error, onRetry }: { views: NumberViews | null; error: string | null; onRetry: () => void }) {
   // Closed until asked for, so the list is not followed by a second table.
   const [open, setOpen] = useState(false);
@@ -51,11 +51,37 @@ export function AuditLedger({ views, error, onRetry }: { views: NumberViews | nu
       <div className="cd-ledger-bar px-5 py-2.5">
         <div className="flex items-center gap-2.5">
           <span className="cd-ledger-icon" aria-hidden="true"><Icon name="shield-alert" size={16} /></span>
-          <h2 id="cd-ledger-title" className="text-xs leading-4 font-bold text-slate-900">Customer number views{views ? ` (${views.total})` : ""}</h2>
+          <h2 id="cd-ledger-title" className="text-xs leading-4 font-bold text-slate-900">Number &amp; email views{views ? ` · ${views.people?.length ? `${views.people.length} ${views.people.length === 1 ? "person" : "people"} · ` : ""}${views.total} ${views.total === 1 ? "time" : "times"}` : ""}</h2>
         </div>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">{open ? "Hide" : "Show"}</button>
       </div>
       {open && <>
+      {!!views?.people?.length && (
+        <div className="cdr-scroll">
+          <table className="cdr cdr--log">
+            <thead>
+              <tr className="cdr-cols">
+                <th scope="col" className="cdr-first">Person</th>
+                <th scope="col">Role</th>
+                <th scope="col">Times viewed</th>
+                <th scope="col">Customers</th>
+                <th scope="col" className="cdr-start">Last viewed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {views.people.map((p) => (
+                <tr key={`${p.name}-${p.role}`}>
+                  <td className="cdr-first"><span className="cdr-title">{p.name}</span></td>
+                  <td>{p.role || "—"}</td>
+                  <td><strong>{p.times}</strong></td>
+                  <td>{p.customers}</td>
+                  <td className="cdr-start">{p.lastAtMs ? `${dayFmt.format(new Date(p.lastAtMs))} · ${timeFmt.format(new Date(p.lastAtMs)).toLowerCase()}` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="cdr-scroll cdr-scroll--log">
         <table className="cdr cdr--log">
           <thead>

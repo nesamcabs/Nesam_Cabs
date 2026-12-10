@@ -24,6 +24,7 @@ import {
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
 import ReportingTime from "./ReportingTime";
+import { maskMobile } from "../../utils/maskContact";
 import { money as rupee } from "../../utils/displayFormat";
 import { displayName } from "../../utils/displayFormat";
 import { bookingRef, partyRef, vendorRef } from "../../utils/recordCode";
@@ -190,7 +191,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
             <span><FuelText value={requestedFuelOf(booking)} /></span>
             <ReportingTime b={booking} />
           </div>
-          <p>{code(booking)} · {displayName(booking.customer) || "Customer not supplied"} · {booking.phone || "Phone not supplied"}</p>
+          <p>{code(booking)} · {displayName(booking.customer) || "Customer not supplied"} · {maskMobile(booking.phone || booking.phoneMasked) || "Phone not supplied"}</p>
         </div>
 
         <div className="pd-body">

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { subscribeToCollection } from "../services/adminFirestoreService";
 import { Notice } from "./FormKit";
 import { displayName } from "../utils/displayFormat";
+import FindBox, { found, useBookingWords } from "./ui/FindBox";
 
 interface Due {
   id: string;
@@ -28,11 +29,14 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
   const [rows, setRows] = useState<Due[] | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Open");
+  const [find, setFind] = useState("");
+  const words = useBookingWords();
   useEffect(() => subscribeToCollection<Due>("settlement_dues", setRows, (m) => { setError(m); setRows([]); }), []);
 
   const now = Date.now();
   const shown = useMemo(() => {
     const list = (rows ?? []).filter((r) => {
+      if (!found(find, r.bookingCode, r.partnerName, r.reference, r.amount, ...words(r.id))) return false;
       const overdue = (r.dueAt?.toMillis?.() ?? Infinity) < now && !["Paid", "Wallet"].includes(r.status);
       if (filter === "All") return true;
       if (filter === "Paid") return r.status === "Paid";
@@ -41,7 +45,7 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
       return ["Due", "Processing", "Failed", "On Hold"].includes(r.status);
     });
     return list.sort((a, b) => (a.dueAt?.toMillis?.() ?? 0) - (b.dueAt?.toMillis?.() ?? 0));
-  }, [rows, filter, now]);
+  }, [rows, filter, now, find, words]);
 
   const total = shown.filter((r) => r.status !== "Paid").reduce((s, r) => s + r.amount, 0);
   return (
@@ -51,6 +55,7 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
         {FILTERS.map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${filter === f ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong"}`}>{f}</button>
         ))}
+        <FindBox value={find} onChange={setFind} placeholder="Booking ID or partner" />
         <span className="ml-2 text-sm font-semibold text-ink">Outstanding in view: ₹{total.toLocaleString("en-IN")}</span>
       </div>
       <div className="overflow-x-auto">
@@ -58,7 +63,7 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
           <thead><tr><th>Booking</th><th>Partner</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
           <tbody>
             {rows === null && <tr><td colSpan={6} className="p-6 text-center text-muted">Loading…</td></tr>}
-            {rows !== null && shown.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted">No settlements in this view.</td></tr>}
+            {rows !== null && shown.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted">{find ? "Nothing matches your search." : "No settlements in this view."}</td></tr>}
             {shown.map((r) => {
               const overdue = (r.dueAt?.toMillis?.() ?? Infinity) < now && !["Paid", "Wallet"].includes(r.status);
               return (

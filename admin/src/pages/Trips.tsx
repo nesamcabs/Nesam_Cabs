@@ -18,6 +18,7 @@ import { DateField } from "../components/DateTimePicker";
 import type { IconName } from "../components/ui/Icon";
 import "../styles/tripsLook.css";
 import { bookingRef } from "../utils/recordCode";
+import FindBox, { found, bookingWords } from "../components/ui/FindBox";
 
 const TRIP_TABS = ["Unassigned", "Assigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
 type TripTab = (typeof TRIP_TABS)[number];
@@ -32,6 +33,7 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
   const [date, setDate] = useState<"All" | "Today" | "Tomorrow" | "Date range">("All");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [find, setFind] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ kind: "assign" | "driver"; b: Booking } | { kind: "reminders" } | null>(null);
   const data = useOfficeData();
@@ -55,18 +57,19 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
   const counts = useMemo(() => {
     const c = Object.fromEntries(TRIP_TABS.map((t) => [t, 0])) as Record<TripTab, number>;
     for (const b of all) {
+      if (!found(find, ...bookingWords(b))) continue;
       const t = tabOf(b);
       if (t) c[t]++;
     }
     return c;
-  }, [all, now, ops.warningHours]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [all, find, now, ops.warningHours]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo(() => {
     const today = isoDateIST(now);
     const tomorrow = isoDateIST(new Date(now.getTime() + 86400000));
     const t = (b: Booking) => bookingPickupDate(b)?.getTime() ?? 0;
     return all
-      .filter((b) => tabOf(b) === tab)
+      .filter((b) => tabOf(b) === tab && found(find, ...bookingWords(b)))
       .filter((b) => {
         const p = bookingPickupDate(b);
         const day = p ? isoDateIST(p) : "";
@@ -76,9 +79,9 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
         return true;
       })
       .sort((a, b) => (tab === "Completed" || tab === "Cancelled" ? t(b) - t(a) : t(a) - t(b)));
-  }, [all, tab, date, from, to, now, ops.warningHours]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [all, tab, date, from, to, find, now, ops.warningHours]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const paging = usePaging(rows, [tab, date, from, to]);
+  const paging = usePaging(rows, [tab, date, from, to, find]);
   const done = (text: string) => { setSheet(null); show(text); };
 
   const actions = (b: Booking) => (
@@ -97,6 +100,7 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
       <PageHeader title="Trips" />
       <StageBar className="trx-board" label="Trip status" tabs={TRIP_TABS.map((t) => ({ id: t, label: t, count: counts[t], icon: TAB_ICONS[t] }))} value={tab} onChange={(t) => { setTab(t); setExpanded(null); }} />
       <div className="ds-filterbar trx-bar">
+        <FindBox value={find} onChange={setFind} placeholder="Booking ID, customer or driver" />
         <div className="trx-dates" role="group" aria-label="Pickup date">
           <span aria-hidden="true">Pickup date</span>
           {(["All", "Today", "Tomorrow", "Date range"] as const).map((x) => <button key={x} type="button" aria-pressed={date === x} onClick={() => setDate(x)}>{x}</button>)}
@@ -113,7 +117,7 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
       </div>
       {data.bookings === null ? <div className="ds-panel"><TableSkeleton rows={4} cols={6} /></div> : rows.length === 0 ? (
         <div className="ds-panel trx-empty">
-          <EmptyState icon={TAB_ICONS[tab]} title="No bookings in this view" hint="Check your filters or return when a new booking arrives." action={date !== "All" ? <Button size="sm" onClick={() => setDate("All")}>Clear filters</Button> : undefined} />
+          <EmptyState icon={TAB_ICONS[tab]} title={find ? "Nothing matches your search" : "No bookings in this view"} hint={find ? "If another tab above shows a count, the trip is there." : "Check your filters or return when a new booking arrives."} action={date !== "All" ? <Button size="sm" onClick={() => setDate("All")}>Clear filters</Button> : undefined} />
         </div>
       ) : (
         <DataTable label="Trips table; scroll horizontally for more columns" minWidth={1290} fixed hasActions>

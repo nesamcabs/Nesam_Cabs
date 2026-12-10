@@ -13,6 +13,7 @@ import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
 import ReportingTime from "./ReportingTime";
+import ContactReveal from "./ContactReveal";
 import { useBookingDistricts } from "../../hooks/useBookingDistricts";
 import { displayName } from "../../utils/displayFormat";
 import { bookingRef } from "../../utils/recordCode";
@@ -212,7 +213,6 @@ export function AssignmentCell({ b, data, deadlineHours, now }: { b: Booking; da
 }
 
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, "")}`;
-const wa = (n: string) => `https://wa.me/${(n.replace(/\D/g, "").length === 10 ? "91" : "") + n.replace(/\D/g, "")}`;
 
 /** "Details" expansion under a booking row: partner & acceptance · driver / cab · customer / passenger. */
 export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeData; onOpen: () => void }) {
@@ -221,8 +221,6 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
   const v = b.assignedVehicleId ? data.vehicleById.get(b.assignedVehicleId) : undefined;
   const at = toDate((b as { acceptedAt?: never }).acceptedAt) ?? toDate((b as { assignedVendorAt?: never }).assignedVendorAt);
   const otherFuel = differingVehicleFuel(b, v);
-  const phone = b.phone || b.customerPhone || "";
-  const whats = b.customerWhatsapp?.e164 || phone;
   const pickup = bookingPickupDate(b);
   const row = (k: string, val: ReactNode) => (
     <>
@@ -263,14 +261,9 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
           <h3>Customer / passenger</h3>
           <dl>
             {row("Customer", b.customer || b.customerName || "Not supplied")}
-            {row("Mobile", phone || "Not supplied")}
-            {row("WhatsApp", whats || "Not supplied")}
             {row("Passenger", "Same as customer")}
           </dl>
-          <div className="flex flex-wrap gap-2">
-            {phone ? <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(phone)}><Icon name="phone" size={14} />Call customer</a> : <Button size="sm" icon="phone" disabled>Call customer</Button>}
-            {whats ? <a className="ds-btn ds-btn-ghost ds-btn-sm" href={wa(whats)} target="_blank" rel="noreferrer"><Icon name="eye" size={14} />WhatsApp detail</a> : null}
-          </div>
+          <ContactReveal booking={b} />
         </section>
       </div>
       <div className="ds-expand-foot">

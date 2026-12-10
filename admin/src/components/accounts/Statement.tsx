@@ -18,6 +18,7 @@ import InfoTip from "../ui/InfoTip";
 import AccountSummary from "./AccountSummary";
 import FullLedger from "./FullLedger";
 import "../../styles/statementSheet.css";
+import FindBox, { found } from "../ui/FindBox";
 
 /** Where a line sits in the account summary's A–E working. */
 export type StatementGroup = "opening" | "earnings" | "paid" | "adjustments" | "collections";
@@ -83,6 +84,7 @@ export default function Statement({ account, code, picker, summary = false }: { 
   const [month, setMonth] = useState(isoDateIST(new Date()).slice(0, 7));
   const [sheet, setSheet] = useState<"opening" | "adjustment" | "settlement" | "deposit" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [find, setFind] = useState("");
   const partner = account.type === "vendor" || account.type === "driver";
   const bookingState = useBookings(!partner);
   const bookings = bookingState.rows ?? [];
@@ -111,6 +113,8 @@ export default function Statement({ account, code, picker, summary = false }: { 
     : 'No opening balance has been recorded for this account. Enter the reconciled opening amount and date; enter 0 only if you have verified that no opening amount is owed.';
   let run = opening;
   const shown = rows.map((l) => ({ ...l, bal: (run += l.debit - l.credit) }));
+  const listed = shown.filter((l) => found(find, l.ref, l.bookingId, l.entry, l.sub, l.debit || "", l.credit || ""));
+  const findRow = rows.length > 0 && <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID, reference or amount" /></div>;
   const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const exp = (fmt: "xlsx" | "print") => exportRows(`${account.name} statement ${month}`, ["Date", "Entry", "Reference", "Source", "Debit", "Credit", "Running balance"], [
     [`${month}-01`, "Opening balance", "", "", "", "", opening], ...shown.map((l) => [l.date, l.entry, l.ref, l.source, l.debit || "", l.credit || "", l.bal]), [`${month}-${last}`, "Closing balance", "", "", debits, credits, closing],
@@ -173,11 +177,12 @@ export default function Statement({ account, code, picker, summary = false }: { 
               {partner && !showSummary && <span className="stm-deposit">Security deposit <b>{deposit ? rupee(deposit) : "Not recorded"}</b>{depositTip}</span>}
               {canFinance && <span className="stm-actions">{openingButton}{adjustmentButton}{settlementButton}{partner && <Button size="sm" variant="ghost" onClick={() => setSheet("deposit")}>Record deposit</Button>}</span>}
             </div>
+            {!showSummary && findRow}
             {showSummary ? <AccountSummary account={account} lines={lines} ledger={ledger} registerDeposit={deposit} /> : <DataTable label="Statement" minWidth={760} hideTools>
               <thead><tr><th>DATE</th><th>ENTRY</th><th>{partner ? "TRIP / REFERENCE" : "REFERENCE"}</th>{!partner && <th>SOURCE</th>}<th className="ds-num">DEBIT</th><th className="ds-num">CREDIT</th><th className="ds-num">BALANCE</th></tr></thead>
               <tbody>
                 <tr className="stm-edge"><td>{shortDate(`${month}-01`)}</td><td><strong>Opening balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">—</td><td className="ds-num">—</td><td className="ds-num">{balance(opening)}</td></tr>
-                {shown.map((l, i) => <tr key={i}><td>{shortDate(l.date)}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{balance(l.bal)}</td></tr>)}
+                {listed.map((l, i) => <tr key={i}><td>{shortDate(l.date)}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{balance(l.bal)}</td></tr>)}
                 <tr className="stm-edge"><td>{shortDate(`${month}-${last}`)}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{balance(closing)}</td></tr>
               </tbody>
             </DataTable>}
@@ -223,11 +228,12 @@ export default function Statement({ account, code, picker, summary = false }: { 
           {canFinance && <Button size="sm" variant="ghost" onClick={() => setSheet("deposit")}>Record deposit</Button>}
         </div>
       )}
+      {findRow}
       <DataTable label="Statement" minWidth={820} hideTools>
         <thead><tr><th>DATE</th><th>ENTRY</th><th>{partner ? "TRIP / REFERENCE" : "REFERENCE"}</th>{!partner && <th>SOURCE</th>}<th className="ds-num">DEBIT</th><th className="ds-num">CREDIT</th><th className="ds-num">RUNNING BALANCE</th></tr></thead>
         <tbody>
           <tr><td>{month}-01</td><td><strong>Opening balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">—</td><td className="ds-num">—</td><td className="ds-num">{rupee(Math.abs(opening))} · {word(opening, partner)}</td></tr>
-          {shown.map((l, i) => <tr key={i}><td>{l.date}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{rupee(Math.abs(l.bal))} · {word(l.bal, partner)}</td></tr>)}
+          {listed.map((l, i) => <tr key={i}><td>{l.date}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{rupee(Math.abs(l.bal))} · {word(l.bal, partner)}</td></tr>)}
           <tr><td>{month}-{last}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{rupee(Math.abs(closing))} · {word(closing, partner)}</td></tr>
         </tbody>
       </DataTable>

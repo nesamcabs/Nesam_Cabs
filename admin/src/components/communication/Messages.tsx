@@ -28,6 +28,7 @@ import { POPUP_STYLES, popupStyleOf } from "./NoticePopupCard";
 import { noticeAnimation } from "../../domain/noticeAnimations";
 import { loadDesignFonts, noticeDesign, noticeDesignDataUrl, noticeDesignFile } from "../../domain/noticeDesigns";
 import { shortRef, vendorRef } from "../../utils/recordCode";
+import { maskMobile } from "../../utils/maskContact";
 import "../../styles/dutyMail.css";
 import "../../styles/deliveryLogSheet.css";
 
@@ -307,7 +308,7 @@ function CreateSheet({ editing, onClose, onSaved }: { editing?: Campaign; onClos
               <div className="cn-people__list max-h-56 overflow-auto grid gap-1">
                 {matches.map((p) => {
                   const key = `${p.account.type}:${p.account.id}`;
-                  return <label key={key} className="cn-person"><input type={personal ? "radio" : "checkbox"} name="notice-person" checked={picked.has(key)} onChange={() => toggle(key)} /><span><strong>{displayName(p.name)}</strong><small>{ROLE[p.group]} · {p.code}{p.phone ? ` · ${p.phone}` : ""}</small></span></label>;
+                  return <label key={key} className="cn-person"><input type={personal ? "radio" : "checkbox"} name="notice-person" checked={picked.has(key)} onChange={() => toggle(key)} /><span><strong>{displayName(p.name)}</strong><small>{ROLE[p.group]} · {p.code}{p.phone ? ` · ${p.account.type === "customer" ? maskMobile(p.phone) : p.phone}` : ""}</small></span></label>;
                 })}
                 {!matches.length && <small className="text-muted">No matching people.</small>}
               </div>

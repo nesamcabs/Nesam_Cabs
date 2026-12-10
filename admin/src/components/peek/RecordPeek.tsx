@@ -12,7 +12,6 @@ import { serviceLabel } from "../../domain/serviceNames";
 import { bookingPickupDate } from "../../utils/time";
 import { displayName } from "../../utils/displayFormat";
 import { copyText } from "../../utils/clipboard";
-import { useAccess } from "../AccessContext";
 import { BookingSourceBadge } from "../booking/BookingBadges";
 import ContactReveal from "../booking/ContactReveal";
 import ReportingTime from "../booking/ReportingTime";
@@ -62,7 +61,6 @@ export function RecordPeekProvider({ can, onFull, children }: {
 
 function BookingPeek({ refText, onClose, onBack, onFull }: { refText: string; onClose: () => void; onBack?: () => void; onFull: (id: string) => void }) {
   const data = useOfficeData();
-  const staff = useAccess().kind === "staff";
   const [booking, setBooking] = useState<Booking | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -103,13 +101,13 @@ function BookingPeek({ refText, onClose, onBack, onFull }: { refText: string; on
       ) : booking === null ? (
         <p className="text-sm text-muted" role="status">The booking “{shortCode(refText)}” does not exist or was removed.</p>
       ) : (
-        <PeekBody booking={booking} data={data} staff={staff} />
+        <PeekBody booking={booking} data={data} />
       )}
     </Modal>
   );
 }
 
-function PeekBody({ booking: b, data, staff }: { booking: Booking; data: ReturnType<typeof useOfficeData>; staff: boolean }) {
+function PeekBody({ booking: b, data }: { booking: Booking; data: ReturnType<typeof useOfficeData> }) {
   const market = data.marketById.get(b.id);
   const driver = b.assignedDriverId ? data.driverById.get(b.assignedDriverId) : undefined;
   const vendor = b.assignedVendorId ? data.vendorById.get(b.assignedVendorId) : undefined;
@@ -118,7 +116,6 @@ function PeekBody({ booking: b, data, staff }: { booking: Booking; data: ReturnT
   const pay = paymentOf(b);
   const sub = tripSubStatusOf(b);
   const status = officeStatusLabel(b, market);
-  const phone = b.phone || b.customerPhone || "";
   const driverName = b.assignedDriverName || b.driver || driver?.name || "";
   const driverPhone = b.driverPhone || driver?.phone || "";
   const vendorName = b.assignedVendorName || vendor?.companyName || vendor?.name || "";
@@ -155,11 +152,8 @@ function PeekBody({ booking: b, data, staff }: { booking: Booking; data: ReturnT
         ["Balance", rupee(pay.balanceDue)],
       ]} />
 
-      <Section title="Customer" rows={[
-        ["Name", displayName(b.customer || b.customerName)],
-        ["Mobile", staff ? null : phone ? <Phone key="c" number={phone} /> : "Not supplied"],
-      ].filter((r) => r[1] !== null) as [string, ReactNode][]}>
-        {staff && <ContactReveal booking={b} />}
+      <Section title="Customer" rows={[["Name", displayName(b.customer || b.customerName)]]}>
+        <ContactReveal booking={b} />
       </Section>
 
       <Section title="Driver & vehicle" rows={b.assignedDriverId || driverName || vendorName ? [

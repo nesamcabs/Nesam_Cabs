@@ -14,6 +14,7 @@ import {
   subscribeVendors,
 } from "../services/adminFirestoreService";
 import { displayName } from "../utils/displayFormat";
+import { maskEmail, maskMobile } from "../utils/maskContact";
 import InfoTip from "../components/ui/InfoTip";
 
 interface NotificationsPageProps {
@@ -107,7 +108,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
         ...prev.filter((u) => u.type !== "customer"),
         ...custs.map((c) => ({
           id: c.id,
-          name: `${c.name || "Customer"} (${c.phone || c.email || "No contact"})`,
+          name: `${c.name || "Customer"} (${maskMobile(c.phone || c.phoneMasked) || maskEmail(c.email) || "No contact"})`,
           type: "customer" as const,
         })),
       ]),

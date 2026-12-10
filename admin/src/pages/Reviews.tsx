@@ -27,6 +27,7 @@ import { useCanDo } from "../components/AccessContext";
 import PowerSwitch from "../components/PowerSwitch";
 import InfoTip from "../components/ui/InfoTip";
 import { customerRef } from "../utils/recordCode";
+import { maskMobile } from "../utils/maskContact";
 
 export default function Reviews() {
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
@@ -444,7 +445,7 @@ export default function Reviews() {
                     <tr key={rev.id}>
                       <td>
                         <strong>{displayName(rev.customerName) || "Anonymous Customer"}</strong>
-                        <small>{rev.customerPhone || customerRef(rev.customerId)}</small>
+                        <small>{maskMobile(rev.customerPhone) || customerRef(rev.customerId)}</small>
                       </td>
                       <td>
                         <strong>{serviceLabel(rev.serviceName || "Taxi Ride")}</strong>
@@ -538,7 +539,7 @@ export default function Reviews() {
                         {displayName(selectedReview.customerName)}
                       </h4>
                       <p className="text-xs text-gray-500">
-                        {selectedReview.customerPhone ||
+                        {maskMobile(selectedReview.customerPhone) ||
                           selectedReview.customerId}
                       </p>
                     </div>

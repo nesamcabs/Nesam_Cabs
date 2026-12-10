@@ -8,6 +8,7 @@ import { ActionError } from "../../services/callables";
 import { sendVerificationCode, verifyCustomerCode, type ChannelResult } from "../../services/bookingOpsService";
 import { formatDateTime12, toDate } from "../../utils/time";
 import { PaymentBadge } from "./BookingBadges";
+import { maskEmail, maskMobile } from "../../utils/maskContact";
 import { paymentOf } from "../../domain/bookingFlow";
 import { cancelTag } from "../../domain/cancellation";
 import { money } from "../../utils/displayFormat";
@@ -241,16 +242,16 @@ export function VerifyCustomerModal({ booking, onClose, onDone }: { booking: Boo
   };
   const statusText = (s: ChannelResult) => (s.status === "sent" ? "sent" : s.status === "not_configured" ? "not set up on the server" : `failed${s.error ? ` — ${s.error}` : ""}`);
   return (
-    <Modal title="Verify customer" subtitle={`${booking.customer} · ${booking.phone}`} onClose={onClose} busy={busy}
+    <Modal title="Verify customer" subtitle={`${booking.customer} · ${maskMobile(booking.phone || booking.phoneMasked)}`} onClose={onClose} busy={busy}
       footer={<><button onClick={onClose} disabled={busy} className={secondaryBtn}>Close</button>{sent ? <button onClick={verify} disabled={busy || code.trim().length !== 6} className={primaryBtn}>{busy ? "Checking…" : "Verify code"}</button> : <button onClick={send} disabled={busy} className={primaryBtn}>{busy ? "Sending…" : "Send code"}</button>}</>}>
       <div className="space-y-3 text-sm">
         {error && <Notice tone="error">{error}</Notice>}
         {!sent ? (
           <>
             <p>Send a 6-digit code to the customer. They read it back to you to confirm their contact details.</p>
-            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={channels.whatsapp} onChange={(e) => setChannels({ ...channels, whatsapp: e.target.checked })} className="w-4 h-4 accent-brand" />WhatsApp {booking.customerWhatsapp?.e164 ? `(${booking.customerWhatsapp.e164})` : ""}</label>
-            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={channels.sms} onChange={(e) => setChannels({ ...channels, sms: e.target.checked })} className="w-4 h-4 accent-brand" />SMS ({booking.phone})</label>
-            <label className={`flex items-center gap-2 font-semibold ${hasEmail ? "" : "text-faint"}`}><input type="checkbox" disabled={!hasEmail} checked={channels.email} onChange={(e) => setChannels({ ...channels, email: e.target.checked })} className="w-4 h-4 accent-brand" />Email {hasEmail ? `(${booking.customerEmail})` : "— no email on this booking"}</label>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={channels.whatsapp} onChange={(e) => setChannels({ ...channels, whatsapp: e.target.checked })} className="w-4 h-4 accent-brand" />WhatsApp {booking.customerWhatsapp?.e164 ? `(${maskMobile(booking.customerWhatsapp.e164)})` : ""}</label>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={channels.sms} onChange={(e) => setChannels({ ...channels, sms: e.target.checked })} className="w-4 h-4 accent-brand" />SMS ({maskMobile(booking.phone || booking.phoneMasked)})</label>
+            <label className={`flex items-center gap-2 font-semibold ${hasEmail ? "" : "text-faint"}`}><input type="checkbox" disabled={!hasEmail} checked={channels.email} onChange={(e) => setChannels({ ...channels, email: e.target.checked })} className="w-4 h-4 accent-brand" />Email {hasEmail ? `(${maskEmail(booking.customerEmail)})` : "— no email on this booking"}</label>
           </>
         ) : (
           <>

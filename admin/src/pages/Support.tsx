@@ -14,7 +14,6 @@ import {
   brandMetaOfTicket,
   isAiLeadTicket,
   parseTicketAiLead,
-  telHref,
   ticketRef,
   type CustomerBrandId,
   type ParsedAiLead,
@@ -24,10 +23,14 @@ import SupportTickets from "./SupportTickets";
 import "../styles/supportDesk.css";
 import { displayName } from "../utils/displayFormat";
 import { shortCode } from "../utils/recordCode";
+import RequestContact from "../components/contact/RequestContact";
+import FindBox, { found } from "../components/ui/FindBox";
 
 type Kind = "customer" | "ai_lead" | "sos" | "partner";
 type StatusFilter = "Open" | "Resolved" | "All";
 type SourceFilter = "all" | "ai_lead" | CustomerBrandId;
+
+const sourceOf = (k: Kind) => (k === "sos" ? "sos" : k === "partner" ? "partner" : "ticket");
 
 interface Request {
   id: string;
@@ -84,6 +87,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [open, setOpen] = useState<Request | null>(null);
   const [desk, setDesk] = useState(false);
+  const [find, setFind] = useState("");
   const { toast, show } = useToast(6000);
   useEffect(() => subscribeSettings((d) => setPhone(s(d?.phone))), []);
 
@@ -155,7 +159,8 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
     return out.sort((a, b) => b.at - a.at);
   }, [tickets, sos, links]);
 
-  const bySource = useMemo(() => rows.filter((r) => matchesSource(r, sourceFilter)), [rows, sourceFilter]);
+  const matched = useMemo(() => rows.filter((r) => found(find, r.ref, r.trip, shortCode(r.trip), r.customerName, r.type, r.reason)), [rows, find]);
+  const bySource = useMemo(() => matched.filter((r) => matchesSource(r, sourceFilter)), [matched, sourceFilter]);
   const shown = bySource.filter((r) => filter === "All" || (filter === "Open" ? r.open : !r.open));
   const bookingIdOf = (code: string) => (bookings.rows ?? []).find((b) => b.id === code || (b.bookingId ?? "").toUpperCase() === code.toUpperCase())?.id;
 
@@ -191,7 +196,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
 
         <div className="sup-channels" role="group" aria-label="Channel">
           {SOURCE_FILTERS.map((sf) => {
-            const count = rows.filter((r) => matchesSource(r, sf.id) && (filter === "All" || (filter === "Open" ? r.open : !r.open))).length;
+            const count = matched.filter((r) => matchesSource(r, sf.id) && (filter === "All" || (filter === "Open" ? r.open : !r.open))).length;
             return (
               <button key={sf.id} type="button" className={`sup-channel sup-channel--${sf.id}`} aria-pressed={sourceFilter === sf.id} onClick={() => setSourceFilter(sf.id)}>
                 {sf.id === "ai_lead" ? <Icon name="sparkles" size={13} /> : <span className="sup-channel__dot" aria-hidden="true" />}
@@ -202,6 +207,8 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
           })}
         </div>
 
+        <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID, reference or customer" /></div>
+
         {shown.length ? (
           <div className="sup-scroll">
             <table className="sup-table">
@@ -211,7 +218,6 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
               <tbody>
                 {shown.map((q) => {
                   const bid = q.kind !== "partner" && q.trip ? (s(q.raw.bookingId) && bookingIdOf(s(q.raw.bookingId))) || bookingIdOf(q.trip) : undefined;
-                  const callHref = q.customerPhone ? telHref(q.customerPhone) : "";
                   return (
                     <tr key={`${q.kind}-${q.id}`} className={q.kind === "sos" && q.open ? "sup-row--sos" : undefined}>
                       <td className="sup-request">
@@ -233,8 +239,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
                       </td>
                       <td>
                         {q.customerName && <strong className="sup-one">{displayName(q.customerName)}</strong>}
-                        {q.customerPhone && <small className="sup-one">{q.customerPhone}</small>}
-                        {q.customerEmail && <small>{q.customerEmail}</small>}
+                        <RequestContact source={sourceOf(q.kind)} id={q.id} name={displayName(q.customerName)} phone={q.customerPhone} email={q.customerEmail} accountRole={q.raw.accountRole} />
                         {!q.customerName && !q.customerPhone && !q.customerEmail && <span className="sup-muted">—</span>}
                       </td>
                       <td>
@@ -246,7 +251,6 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
                       <td>
                         <div className="sup-actions">
                           {q.open && <Button size="sm" variant="primary" onClick={() => setOpen(q)}>Open request</Button>}
-                          {callHref && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref} title={q.customerPhone}><Icon name="phone" size={13} />Call</a>}
                           {q.kind === "partner"
                             ? <Button size="sm" onClick={() => onNavigate("partner-links")}>View partner link</Button>
                             : bid && <Button size="sm" onClick={() => onOpenBooking(bid)}>View booking</Button>}
@@ -261,7 +265,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
         ) : (
           <div className="sup-empty" role="status">
             <Icon name="inbox" size={22} />
-            <strong>{filter === "Open" || !rows.length ? "No open requests" : "No matching records"}</strong>
+            <strong>{!find && (filter === "Open" || !rows.length) ? "No open requests" : "No matching records"}</strong>
           </div>
         )}
       </section>
@@ -276,7 +280,6 @@ function AssistanceSheet({ q, onClose, onDone }: { q: Request; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isTicket = q.kind === "customer" || q.kind === "ai_lead";
-  const callHref = q.customerPhone ? telHref(q.customerPhone) : "";
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -332,10 +335,8 @@ function AssistanceSheet({ q, onClose, onDone }: { q: Request; onClose: () => vo
           <div className="sup-pop__who">
             <div>
               {q.customerName && <strong>{displayName(q.customerName)}</strong>}
-              {q.customerPhone && <span>{q.customerPhone}</span>}
-              {q.customerEmail && <small>{q.customerEmail}</small>}
+              <RequestContact source={sourceOf(q.kind)} id={q.id} name={displayName(q.customerName)} phone={q.customerPhone} email={q.customerEmail} accountRole={q.raw.accountRole} />
             </div>
-            {callHref && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref}><Icon name="phone" size={14} />Call now</a>}
           </div>
         )}
 

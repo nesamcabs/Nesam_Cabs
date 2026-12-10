@@ -8,6 +8,7 @@ import { Button, DataTable } from "./ui";
 import { Notice } from "./FormKit";
 import { displayName, money } from "../utils/displayFormat";
 import { formatDateTime12 } from "../utils/time";
+import FindBox, { found, useBookingWords } from "./ui/FindBox";
 
 interface DutyPayment {
   id: string; bookingId: string; bookingCode: string; party: "driver" | "vendor"; partyName: string;
@@ -25,13 +26,15 @@ export default function PayPayments() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [find, setFind] = useState("");
+  const words = useBookingWords();
   useEffect(() => {
     if (!canSee) return undefined;
     return subscribeToCollection<DutyPayment>("duty_payments", (list) => { setRows(list); setError(""); }, (m) => setError(m));
   }, [canSee]);
   if (!canSee) return null;
   const at = (r: DutyPayment) => r.paidAt?.toDate?.() ?? null;
-  const shown = [...(rows ?? [])].sort((a, b) => (at(b)?.getTime() ?? 0) - (at(a)?.getTime() ?? 0)).slice(0, 100);
+  const shown = (rows ?? []).filter((r) => found(find, r.bookingCode, r.partyName, r.amount, ...words(r.bookingId))).sort((a, b) => (at(b)?.getTime() ?? 0) - (at(a)?.getTime() ?? 0)).slice(0, 100);
   const retry = async (id: string) => {
     setBusy(id); setMsg(null);
     try {
@@ -49,7 +52,8 @@ export default function PayPayments() {
       {error ? <div className="rb-note"><Notice tone="error">{error}</Notice></div> : null}
       {msg ? <div className="rb-note"><Notice tone={msg.ok ? "ok" : "error"}>{msg.text}</Notice></div> : null}
       {rows === null && !error ? <p className="up-empty">Loading…</p> : null}
-      {rows && !shown.length ? <p className="up-empty">No payments yet.</p> : null}
+      {rows?.length ? <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID or partner" /></div> : null}
+      {rows && !shown.length ? <p className="up-empty">{find ? "Nothing matches your search." : "No payments yet."}</p> : null}
       {shown.length ? (
         <DataTable label="Duty payments" minWidth={720} hideTools>
           <thead><tr><th>PAID ON</th><th>BOOKING</th><th>PAID BY</th><th className="ds-num">AMOUNT</th><th>NOW</th><th /></tr></thead>

@@ -20,7 +20,7 @@ export const RENTAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] 
 export const DEFAULT_RENTAL_MIN_HOURS: Record<TariffClass, number> = { hatchback: 1, sedan: 1, suv: 1, suv7: 1, innova: 1, crysta: 1 };
 
 /** A class's CNG rate card as saved on the base rates (the server keeps it only when complete). */
-export interface CngRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; extraKmRate?: number; minKmPerDay?: number }
+export interface CngRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; extraKmRate?: number; minKmPerDay?: number; minKm?: number }
 export interface OneWayRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; cng?: Partial<CngRates> }
 /** Time-based round trip (Customer UX v8): 5-hour / 8-hour / Morning Return amounts of one class, in rupees. */
 export interface TimeBasedAmounts { fiveFare: number; fiveKm: number; fivePartner: number; eightFare: number; eightKm: number; eightPartner: number; morningFare?: number; morningKm?: number; morningPartner?: number; extra?: Record<string, { fare: number; km: number; partner: number }>; fullFare?: number; fullKm?: number; fullPartner?: number }

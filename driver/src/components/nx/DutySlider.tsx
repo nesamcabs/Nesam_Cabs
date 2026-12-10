@@ -10,6 +10,9 @@ import { nx } from '../../theme/nx';
 /** The size every control on the Drive page's top line shares; the button and Go-To are both this wide. */
 export const TOP_HEIGHT = 40;
 export const TOP_PILL_WIDTH = 112;
+/** Go-To's outline is drawn this far inside its box (GoToLapFace): the duty button is drawn the same, so the two look one size. */
+export const PILL_INSET = 4;
+const PILL_HEIGHT = TOP_HEIGHT - PILL_INSET * 2;
 const OFF = '#6B7280';
 const ON = '#12A150';
 
@@ -47,6 +50,6 @@ export function DutySlider({ on, onTrip, busy, onToggle, notReady }: Props) {
 }
 
 const styles = StyleSheet.create({
-  button: { width: TOP_PILL_WIDTH, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: OFF, shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  button: { width: TOP_PILL_WIDTH - PILL_INSET * 2, height: PILL_HEIGHT, margin: PILL_INSET, borderRadius: PILL_HEIGHT / 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: OFF, shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
   word: { fontSize: 13, lineHeight: 17, fontWeight: '800', color: nx.white },
 });

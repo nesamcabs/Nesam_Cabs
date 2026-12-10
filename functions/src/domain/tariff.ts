@@ -83,7 +83,7 @@ function withBaseFareLine(fare: FareBreakdown, basePaise: number): FareBreakdown
 // ── Configuration ───────────────────────────────────────────────────────────
 
 /** The CNG rate card of one vehicle class. All four rates together, or no CNG option; the extra-km rate falls back to the CNG customer rate. */
-export interface CngRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; extraKmRate?: number; /** Round Trip: the daily minimum KM on the CNG card; absent = the class's normal daily minimum. */ minKmPerDay?: number }
+export interface CngRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; extraKmRate?: number; /** Round Trip: the daily minimum KM on the CNG card; absent = the class's normal daily minimum. */ minKmPerDay?: number; /** One Way: the minimum KM billed on the CNG card; absent = the normal One Way minimum. */ minKm?: number }
 export interface OneWayRates { customerRate: number; customerBata: number; partnerRate: number; partnerBata: number; cng?: CngRates }
 export interface RoundTripRates extends OneWayRates {
   minKmPerDay: number;
@@ -351,7 +351,7 @@ function sanitizeCng<T extends OneWayRates>(m: Partial<Record<TariffClass, T>>):
     const g = (r as { cng?: Partial<CngRates> }).cng;
     const { cng: _drop, ...rest } = r as T & { cng?: unknown };
     m[c] = (g && isPos(g.customerRate) && isNum(g.customerBata) && isNum(g.partnerRate) && isNum(g.partnerBata)
-      ? { ...rest, cng: { customerRate: g.customerRate, customerBata: g.customerBata, partnerRate: g.partnerRate, partnerBata: g.partnerBata, ...(isPos(g.extraKmRate) ? { extraKmRate: g.extraKmRate } : {}), ...(isPos(g.minKmPerDay) ? { minKmPerDay: g.minKmPerDay } : {}) } }
+      ? { ...rest, cng: { customerRate: g.customerRate, customerBata: g.customerBata, partnerRate: g.partnerRate, partnerBata: g.partnerBata, ...(isPos(g.extraKmRate) ? { extraKmRate: g.extraKmRate } : {}), ...(isPos(g.minKmPerDay) ? { minKmPerDay: g.minKmPerDay } : {}), ...(isPos(g.minKm) ? { minKm: g.minKm } : {}) } }
       : rest) as unknown as T;
   }
   return m;
@@ -511,7 +511,7 @@ export function scopedTariffForBrand(
     if (serviceKey === 'One Way' || serviceKey === 'Round Trip') {
       const trip = serviceKey;
       const common = trip === 'One Way' ? classRates(base.oneWay.classes, cls) : classRates(base.roundTrip.classes, cls);
-      if (ov.customerRate !== undefined || ov.partnerRate !== undefined || ov.customerBata !== undefined || ov.partnerBata !== undefined || ov.cngCustomerRate !== undefined || ov.cngCustomerBata !== undefined || ov.cngPartnerRate !== undefined || ov.cngPartnerBata !== undefined || ov.cngExtraKmRate !== undefined || ov.cngMinKmPerDay !== undefined || (trip === 'Round Trip' && ov.minKmPerDay !== undefined)) {
+      if (ov.customerRate !== undefined || ov.partnerRate !== undefined || ov.customerBata !== undefined || ov.partnerBata !== undefined || ov.cngCustomerRate !== undefined || ov.cngCustomerBata !== undefined || ov.cngPartnerRate !== undefined || ov.cngPartnerBata !== undefined || ov.cngExtraKmRate !== undefined || ov.cngMinKmPerDay !== undefined || (trip === 'One Way' && ov.cngMinKm !== undefined) || (trip === 'Round Trip' && ov.minKmPerDay !== undefined)) {
         const merged = {
           customerRate: pick(ov, 'customerRate', common?.customerRate),
           partnerRate: pick(ov, 'partnerRate', common?.partnerRate),
@@ -526,9 +526,10 @@ export function scopedTariffForBrand(
           partnerBata: pick(ov, 'cngPartnerBata', common?.cng?.partnerBata),
           extraKmRate: pick(ov, 'cngExtraKmRate', common?.cng?.extraKmRate),
           minKmPerDay: trip === 'Round Trip' ? pick(ov, 'cngMinKmPerDay', common?.cng?.minKmPerDay) : undefined,
+          minKm: trip === 'One Way' ? pick(ov, 'cngMinKm', common?.cng?.minKm) : undefined,
         };
         const cng: CngRates | undefined = isPos(cngMerged.customerRate) && isNum(cngMerged.customerBata) && isNum(cngMerged.partnerRate) && isNum(cngMerged.partnerBata)
-          ? { customerRate: cngMerged.customerRate, customerBata: cngMerged.customerBata, partnerRate: cngMerged.partnerRate, partnerBata: cngMerged.partnerBata, ...(isPos(cngMerged.extraKmRate) ? { extraKmRate: cngMerged.extraKmRate } : {}), ...(isPos(cngMerged.minKmPerDay) ? { minKmPerDay: cngMerged.minKmPerDay } : {}) }
+          ? { customerRate: cngMerged.customerRate, customerBata: cngMerged.customerBata, partnerRate: cngMerged.partnerRate, partnerBata: cngMerged.partnerBata, ...(isPos(cngMerged.extraKmRate) ? { extraKmRate: cngMerged.extraKmRate } : {}), ...(isPos(cngMerged.minKmPerDay) ? { minKmPerDay: cngMerged.minKmPerDay } : {}), ...(isPos(cngMerged.minKm) ? { minKm: cngMerged.minKm } : {}) }
           : undefined;
         if (trip === 'One Way') {
           if (isNum(merged.customerRate) && isNum(merged.partnerRate) && isNum(merged.customerBata) && isNum(merged.partnerBata)) next.oneWay.classes[cls] = { ...(merged as OneWayRates), ...(cng ? { cng } : {}) };
@@ -983,7 +984,10 @@ export function quoteOneWay(i: QuoteInput): QuoteResult {
   const standard = classRates(i.config.oneWay.classes, i.tariffClass);
   if (!standard) throw new TariffError('rate-missing', 'The one-way tariff for this vehicle class is not configured.');
   const r = fuelRates(standard, i.fuel);
-  const included = Math.max(i.config.oneWay.minKm, Math.round(i.routeKm * 10) / 10);
+  // A CNG trip may have its own minimum; without one it is the same as Diesel / Petrol.
+  const cngMinKm = i.fuel === 'cng' ? r.cng?.minKm : undefined;
+  const minKm = isPos(cngMinKm) ? cngMinKm : i.config.oneWay.minKm;
+  const included = Math.max(minKm, Math.round(i.routeKm * 10) / 10);
   const ratePaise = paise(r.customerRate), bataPaise = paise(r.customerBata);
   const standardExtra = extraUsage(i.config, i.tariffClass, ratePaise, 'One Way');
   const extra = i.fuel === 'cng' ? { ...standardExtra, extraKmRatePaise: paise(r.cng?.extraKmRate ?? r.customerRate) } : standardExtra;
@@ -1006,10 +1010,10 @@ export function quoteOneWay(i: QuoteInput): QuoteResult {
     pricing: {
       schema: 2, source: 'tariff_v2', model: 'one_way_standard', tariffVersion: i.config.version, tariffClass: i.tariffClass, gstRate: i.config.gstRate,
       quotedKm: included, includedKm: included, extraKmRatePaise: extra.extraKmRatePaise, customerRatePaise: ratePaise, customerBataPaise: bataPaise,
-      ...(i.fuel === 'cng' ? { fuelType: 'cng' as const } : {}), ...extra.waiting, days: 1, minKmPerDay: i.config.oneWay.minKm, packagePaise, discount: fare.discount, adminAdjustment: 0,
+      ...(i.fuel === 'cng' ? { fuelType: 'cng' as const } : {}), ...extra.waiting, days: 1, minKmPerDay: minKm, packagePaise, discount: fare.discount, adminAdjustment: 0,
       adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase',
       ...(bf ? { baseFare: bf } : {}),
-      partner: { mode: 'NORMAL_RATE', ratePaise: partnerRatePaise, bataPaise: paise(r.partnerBata), minKm: i.config.oneWay.minKm, days: 1, basePaise: partnerDistancePaise + paise(r.partnerBata) },
+      partner: { mode: 'NORMAL_RATE', ratePaise: partnerRatePaise, bataPaise: paise(r.partnerBata), minKm, days: 1, basePaise: partnerDistancePaise + paise(r.partnerBata) },
       pickupDate: istDate(i.pickupMs), endDate: null, gates: [...GATES_ONE_WAY],
     },
   };

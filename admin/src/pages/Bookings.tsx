@@ -34,6 +34,7 @@ import { bookingPickupDate, formatDate, formatTime12, isoDateIST } from "../util
 import { DateField } from "../components/DateTimePicker";
 import { displayName } from "../utils/displayFormat";
 import { bookingRef } from "../utils/recordCode";
+import { maskEmail, maskMobile } from "../utils/maskContact";
 
 const STAGE_META: Record<OfficeStage, { icon: IconName; tone: TabTone }> = {
   "New bookings": { icon: "bell-ring", tone: "orange" },
@@ -184,7 +185,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer fare", "Nesam Partner payout", "Payment status"];
     const rows = filtered.map((b) => {
       const p = bookingPickupDate(b);
-      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
+      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, maskMobile(b.phone || b.phoneMasked), groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
     });
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -496,15 +497,19 @@ function rowTone(b: Booking, stage: string | null, group?: string): "green" | "a
 }
 
 function ContactModal({ booking, onClose, onSaved }: { booking: Booking; onClose: () => void; onSaved: () => void }) {
-  const [c, setC] = useState<ContactForm>({ customer: booking.customer || "", phone: booking.phone || "", email: booking.customerEmail || "", notes: booking.notes || "" });
+  // The saved number and email are locked, so their boxes start empty: blank keeps what is saved.
+  const [c, setC] = useState<ContactForm>({ customer: booking.customer || "", phone: "", email: "", notes: booking.notes || "" });
+  const savedPhone = maskMobile(booking.phone || booking.phoneMasked);
+  const savedEmail = maskEmail(booking.customerEmail);
   const [errors, setErrors] = useState<Partial<Record<keyof ContactForm, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     const e: Partial<Record<keyof ContactForm, string>> = {};
     if (c.customer.trim().length < 2) e.customer = "Enter the customer name.";
-    const phone = normalizePhone(c.phone);
-    if (!phone) e.phone = "Enter a valid 10-digit Indian mobile number.";
+    const keepPhone = !c.phone.trim() && !!savedPhone;
+    const phone = keepPhone ? "" : normalizePhone(c.phone);
+    if (!keepPhone && !phone) e.phone = "Enter a valid 10-digit Indian mobile number.";
     const em = emailError(c.email);
     if (em) e.email = em;
     setErrors(e);
@@ -512,7 +517,7 @@ function ContactModal({ booking, onClose, onSaved }: { booking: Booking; onClose
     setSaving(true);
     setError(null);
     try {
-      await updateBookingContact(booking.id, { customer: c.customer.trim(), phone, notes: c.notes.trim(), email: c.email.trim().toLowerCase() });
+      await updateBookingContact(booking.id, { customer: c.customer.trim(), phone: phone || "", notes: c.notes.trim(), email: c.email.trim().toLowerCase(), keepEmail: true });
       onSaved();
     } catch (err) {
       setError(err instanceof AdminBookingError ? err.message : "The changes were not saved. Please try again.");
@@ -525,8 +530,8 @@ function ContactModal({ booking, onClose, onSaved }: { booking: Booking; onClose
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {error && <div role="alert" className="sm:col-span-2 ds-error" style={{ margin: 0 }}>{error}</div>}
         <Field label="Customer name" required error={errors.customer}><input value={c.customer} onChange={(e) => setC({ ...c, customer: e.target.value })} maxLength={80} className={inputCls} /></Field>
-        <Field label="Mobile number" required error={errors.phone}><input value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} inputMode="tel" className={inputCls} /></Field>
-        <Field label="Email address" hint="Optional" error={errors.email} className="sm:col-span-2"><input type="email" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} maxLength={120} className={inputCls} /></Field>
+        <Field label="Mobile number" required={!savedPhone} error={errors.phone}><input value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} inputMode="tel" placeholder={savedPhone ? `${savedPhone} · blank keeps it` : ""} className={inputCls} /></Field>
+        <Field label="Email address" hint="Optional" error={errors.email} className="sm:col-span-2"><input type="email" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} maxLength={120} placeholder={savedEmail ? `${savedEmail} · blank keeps it` : ""} className={inputCls} /></Field>
         <Field label="Notes" className="sm:col-span-2"><input value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} maxLength={300} className={inputCls} /></Field>
       </div>
     </Modal>
