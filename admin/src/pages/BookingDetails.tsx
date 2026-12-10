@@ -17,6 +17,7 @@ import { Modal, Toast, useToast } from "../components/Feedback";
 import { BookingSourceBadge } from "../components/booking/BookingBadges";
 import { cancelTag, officeCancelReason } from "../domain/cancellation";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RecordPaymentModal, RefundModal, RejectDialog, VoidPaymentDialog } from "../components/booking/BookingActions";
+import { CorrectPaymentDialog, CorrectionsList } from "../components/booking/PaymentCorrection";
 import { AssignmentHistory, PaymentsPanel, VehicleVerificationPanel, VerifyCustomerModal, type AssignmentRow, type PaymentRow, type VerificationDoc } from "../components/booking/BookingPanels";
 import { AssignOnBehalfDrawer, PublishDutyDrawer, PublishedDutyDrawer } from "../components/booking/DutyDrawers";
 import { PricingPanel, ReachedOverrideDialog, SettlementPanel } from "../components/booking/TripMoneyPanels";
@@ -107,6 +108,8 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   const [tab, setTab] = useState<Tab>("Overview");
   const [sheet, setSheet] = useState<Sheet>(null);
   const [voiding, setVoiding] = useState<PaymentRow | null>(null);
+  const [correcting, setCorrecting] = useState<PaymentRow | null>(null);
+  const canApproveAccounts = useCanDo("Accounts", "approve");
   const [busy, setBusy] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [openedAt, setOpenedAt] = useState(() => Date.now());
@@ -480,7 +483,8 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             <ExtraUsagePanel booking={booking} />
           </div>
           <div className="bkd-payments lg:col-span-2">
-            <PaymentsPanel booking={booking} rows={payments} error={paymentsError} canRecord={canFinance} canVoid={canFinance} onRecord={() => setSheet("pay")} onVoid={setVoiding} onRefund={() => setSheet("refund")} />
+            <PaymentsPanel booking={booking} rows={payments} error={paymentsError} canRecord={canFinance} canVoid={canFinance} onRecord={() => setSheet("pay")} onVoid={setVoiding} onRefund={() => setSheet("refund")} onCorrect={setCorrecting}
+              corrections={canFinance ? <CorrectionsList booking={booking} myUid={auth.currentUser?.uid ?? ""} canApprove={canFinance && canApproveAccounts} onDone={done} /> : null} />
           </div>
         </div>
       )}
@@ -568,6 +572,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
       {sheet === "refund" && <RefundModal booking={booking} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "verify" && <VerifyCustomerModal booking={booking} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "fare" && <FareOverrideModal booking={booking} onClose={() => setSheet(null)} onDone={(f) => done(`Fare updated to ${rupee(f)}`)} />}
+      {correcting && <CorrectPaymentDialog booking={booking} row={correcting} rows={payments ?? []} onClose={() => setCorrecting(null)} onDone={(t) => { setCorrecting(null); done(t); }} />}
       {voiding && <VoidPaymentDialog booking={booking} paymentId={voiding.id} amountLabel={`${rupee(voiding.amount)} ${voiding.method}`} onClose={() => setVoiding(null)} onDone={done} />}
       {sheet === "handler" && <HandlerSheet bookingId={booking.id} current={owner} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "issue" && <IssueSheet booking={booking} issues={issues} onClose={() => setSheet(null)} onDone={done} />}

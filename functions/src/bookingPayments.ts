@@ -274,10 +274,12 @@ export const voidPayment = onCall(async (request) => {
     const target = all.docs.find((d) => d.id === txId);
     if (!target) throw new HttpsError('not-found', 'Payment not found.');
     if (target.data().status === 'Voided') throw new HttpsError('failed-precondition', 'This payment is already voided.');
+    if (target.data().status === 'Reversed') throw new HttpsError('failed-precondition', 'This payment has already been corrected.');
+    if (target.data().correctionPending === true) throw new HttpsError('failed-precondition', 'A correction of this payment is waiting for approval.');
     const b = snap.data()!;
     // A wallet receipt moved the rider's balance: voiding it here would lose that money. The refund flow returns it.
     if (target.data().method === 'Wallet') throw new HttpsError('failed-precondition', 'A wallet payment cannot be voided. Cancel or refund the booking to the wallet.');
-    if (b.finance && b.finance.schema === 1) throw new HttpsError('failed-precondition', 'This trip is financially finalized. Record an adjustment instead of voiding.');
+    if (b.finance && b.finance.schema === 1) throw new HttpsError('failed-precondition', 'This trip is financially finalized. Use Correct payment instead of voiding (it keeps the original and adjusts the partner ledger).');
     const rows = all.docs.map((d) => (d.id === txId ? { ...d.data(), status: 'Voided' } : d.data()));
     const { summary, fields } = derivedPaymentFields(b, rows);
     tx.update(target.ref, { status: 'Voided', voidedAt: FieldValue.serverTimestamp(), voidedBy: admin.uid, voidReason: reason });

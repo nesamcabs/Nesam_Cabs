@@ -143,6 +143,28 @@ export const recordPayment = (i: PaymentInput) =>
 export const voidPayment = (bookingId: string, paymentId: string, reason: string) =>
   callFunction<unknown, unknown>("voidPayment", { bookingId, paymentId, reason });
 
+// FIN-09: correcting a receipt after the trip is final (functions/src/paymentCorrections.ts). Nothing is deleted: the
+// original is marked Reversed, a new receipt is added where the money really arrived, the partner ledger is compensated.
+export type CorrectionKind = "recorded_in_error" | "paid_to_company" | "method_changed" | "duplicate_entry" | "amount_corrected" | "dispute";
+export interface CorrectionInput {
+  bookingId: string;
+  paymentId: string;
+  kind: CorrectionKind;
+  reason: string;
+  amount?: number;
+  method?: string;
+  reference?: string;
+  /** "YYYY-MM-DD" (India) the money reached NESAM, for "paid to company". */
+  paymentDate?: string;
+  duplicateOfId?: string;
+}
+export interface CorrectionRisk { affectsLedger: boolean; afterPeriodClose: boolean; overLimit: boolean; highRisk: boolean; reasons: string[] }
+export const requestPaymentCorrection = (i: CorrectionInput) =>
+  callFunction<CorrectionInput & { requestId: string }, { id: string; status: "Applied" | "Requested"; duplicate: boolean; risk: CorrectionRisk | null }>(
+    "requestPaymentCorrection", { ...i, ...(i.paymentDate ? { paymentDate: `${i.paymentDate}T12:00:00+05:30` } : {}), requestId: newId("corr") });
+export const decidePaymentCorrection = (correctionId: string, decision: "approve" | "reject", note: string) =>
+  callFunction<unknown, { id: string; status: string }>("decidePaymentCorrection", { correctionId, decision, note });
+
 export interface FareAdjustmentInput {
   enabled: boolean;
   name: string;

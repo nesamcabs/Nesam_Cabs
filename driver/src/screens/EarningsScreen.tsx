@@ -46,6 +46,7 @@ const ENTRY_LABEL: Record<string, string> = {
   duty_refund: 'Duty payment refunded',
   office_adjustment: 'NESAM office adjustment',
   deposit_transfer: 'Moved to security deposit',
+  cash_correction: 'Cash record corrected by NESAM',
 };
 const ENTRY_STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment',

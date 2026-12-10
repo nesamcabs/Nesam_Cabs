@@ -80,7 +80,8 @@ export function approvedExtraCharges(x: unknown): number {
 }
 
 export function summarizePayments(amountDue: number, txns: PaymentTxn[], refund?: { status?: string; amount?: number } | null): PaymentSummary {
-  const live = txns.filter((t) => t.status !== "Voided" && Number.isFinite(t.amount) && t.amount > 0);
+  // Same rule as the server (functions/src/domain/bookingFlow.ts countsAsPaid): only recorded receipts count, never Voided or Reversed ones.
+  const live = txns.filter((t) => (t.status === undefined || t.status === "Success") && Number.isFinite(t.amount) && t.amount > 0);
   const paidByMethod: Record<string, number> = {};
   let totalPaid = 0, partnerCashHeld = 0, advancePaid = 0;
   for (const t of live) {

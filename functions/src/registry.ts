@@ -305,6 +305,10 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // local taxi
   rateDriver: fns.rateDriver, reviewDriverRating: fns.reviewDriverRating,
   customerDriverPhotos: fns.customerDriverPhotos,
+  // Phase 0 FIN-09: payment corrections after a trip is final (paymentCorrections.ts)
+  requestPaymentCorrection: fns.requestPaymentCorrection,
+  decidePaymentCorrection: fns.decidePaymentCorrection,
+  setFinancePeriodLock: fns.setFinancePeriodLock,
 });
 
 /** Names whose result changes a booking, so the booking is reconciled right after the call. */
@@ -316,6 +320,7 @@ export const RECONCILES_BOOKING = new Set([
   'assignDriver', 'recordPayment', 'voidPayment', 'advanceTrip', 'driverCustomerNoShow', 'reportDriverMissing', 'overrideReachedPickup', 'officeCloseTrip', 'verifyBoarding', 'awardMarketplaceBid', 'rejectMarketplaceBid', 'postBookingToMarketplace',
   'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'decideDriverTripRequest', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
   'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment', 'payBookingFromWallet',
+  'requestPaymentCorrection',
 ]);
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 

@@ -21,6 +21,7 @@ import { approvedPartnerExtraPaise, loadPrivatePricing } from './pricingPrivate'
 import { approved, requestIdOf, requireSuperAdmin, text } from './shared';
 import { tdsFields } from './domain/updates';
 import { syncAgentShare } from './agentMoney';
+import { ledgerCash } from './domain/paymentCorrection';
 
 const ledgerRef = (id: string) => db.doc(`wallet_ledger/${id}`);
 export const walletId = (type: PartnerType, id: string) => `${type}_${id}`;
@@ -56,6 +57,8 @@ export async function syncBookingFinance(bookingId: string): Promise<{ type: Par
       tx.get(ref), tx.get(ledgerRef(`trip_${bookingId}`)), tx.get(ledgerRef(`toll_${bookingId}`)), tx.get(ledgerRef(`cash_${bookingId}`)),
       tx.get(ledgerRef(`extra_${bookingId}`)), loadPrivatePricing(tx, bookingId),
     ]);
+    // FIN-09: compensating entries of payment corrections count with the cash debit.
+    const cashCorrections = cashE.exists ? (await tx.get(db.collection('wallet_ledger').where('bookingId', '==', bookingId).where('type', '==', 'cash_correction'))).docs.map((d) => d.data()) : [];
     if (!snap.exists) return null;
     const b = snap.data()!;
     agentBooking = b.agentBooking === true;
@@ -123,9 +126,11 @@ export async function syncBookingFinance(bookingId: string): Promise<{ type: Par
         ...common, type: 'cash_collected', direction: 'debit', netAmount: cashHeld, grossAmount: cashHeld,
         commissionAmount: 0, status: 'completed', source: 'payment_confirmation', createdAt: stamp, finalizedAt: stamp,
       });
-    } else if (txnBased && paid && cashE.exists && cashE.data()!.schema === 2 && cashHeld > money(cashE.data()!.netAmount) + 0.005) {
+    } else if (txnBased && paid && cashE.exists && cashE.data()!.schema === 2 && cashHeld > ledgerCash(cashE.data(), cashCorrections) + 0.005) {
       // The partner collected more after the trip was first paid (extra charges approved later): the debit follows the cash on record.
-      tx.update(ledgerRef(`cash_${bookingId}`), { netAmount: cashHeld, grossAmount: cashHeld, finalizedAt: stamp });
+      // Corrections (cashcorr_ entries) stay as they are: the debit grows by what the ledger lacks.
+      const grown = Math.round((money(cashE.data()!.netAmount) + cashHeld - ledgerCash(cashE.data(), cashCorrections)) * 100) / 100;
+      tx.update(ledgerRef(`cash_${bookingId}`), { netAmount: grown, grossAmount: grown, finalizedAt: stamp });
     }
     return { type: finance.partnerType, id: finance.partnerId };
   });

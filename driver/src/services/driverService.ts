@@ -1031,7 +1031,8 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     boardingVerified: !!data.boardingVerifiedAt || (!!data.startedAt && !data.tripStartedAt),
     balanceDue: typeof data.paymentSummary?.balanceDue === "number" ? data.paymentSummary.balanceDue : undefined,
     totalPaid: typeof data.paymentSummary?.totalPaid === "number" ? data.paymentSummary.totalPaid : undefined,
-    cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" ? data.cashAutoRecorded.amount : undefined,
+    // Not shown once NESAM has corrected that cash record (the customer paid another way).
+    cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" && data.cashAutoRecorded.reversed !== true ? data.cashAutoRecorded.amount : undefined,
     cashAtTripEndMethod: data.cashAutoRecorded?.method === "UPI" ? "UPI" : undefined,
     endOdometerPhoto: str(data.endOdometerPhoto) || undefined,
     finalBill: Array.isArray(data.finalFare?.bill?.lines) && Array.isArray(data.finalFare.bill.tax)

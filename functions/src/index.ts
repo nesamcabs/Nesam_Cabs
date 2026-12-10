@@ -16,6 +16,7 @@ export { approveBooking, rejectBooking, cancelBooking, updateRefund, assignDrive
 export { runBookingAutoCancel } from './autoCancel';
 export { previewUnallocation, saveUnallocationReasons } from './unallocation';
 export { recordPayment, voidPayment, setAutoRecordCash, onBookingMoneyChange } from './bookingPayments';
+export { requestPaymentCorrection, decidePaymentCorrection, setFinancePeriodLock } from './paymentCorrections';
 export { saveFareAdjustment } from './fareConfig';
 export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';
