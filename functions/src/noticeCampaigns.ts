@@ -138,9 +138,14 @@ export const sendNoticeCampaign = onCall({ timeoutSeconds: 540, memory: '512MiB'
   return { status: 'Sent', ...res };
 });
 
-/** Called by periodicJobs: sends scheduled campaigns that are due. */
+/** A scheduled campaign more than this late is not sent by itself (old news); the office can still send it by hand. */
+export const SCHEDULED_NOTICE_LATE_MS = 24 * 3600_000;
+
+/** Called by periodicJobs: sends scheduled campaigns that are due (and not more than a day late). */
 export async function runScheduledNotices(): Promise<number> {
-  const due = await db.collection('notice_campaigns').where('status', '==', 'Scheduled').where('sendAt', '<=', Timestamp.now()).limit(5).get();
+  const now = Date.now();
+  const due = await db.collection('notice_campaigns').where('status', '==', 'Scheduled')
+    .where('sendAt', '>=', Timestamp.fromMillis(now - SCHEDULED_NOTICE_LATE_MS)).where('sendAt', '<=', Timestamp.fromMillis(now)).limit(5).get();
   let n = 0;
   for (const d of due.docs) {
     try {

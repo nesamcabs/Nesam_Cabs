@@ -78,7 +78,7 @@ export { setPayoutHold, setPartnerPayoutRules } from './partnerControls';
 export { officeDeleteDriver } from './partnerDelete';
 export { registerDevice, listDevices, logoutDevices, getDeviceRules, saveDeviceRules, setAccountDeviceRule, sharedPhones } from './deviceControl';
 export { sendNotification } from './broadcast';
-export { onPartnerNoticeRequested } from './notificationTriggers';
+export { onPartnerNoticeRequested, sendPartnerNotice } from './notificationTriggers';
 export { sendNoticeCampaign, retryFailedDeliveries } from './noticeCampaigns';
 export { saveStaffProfile, resetStaffPassword, setStaffStatus, revokeStaffSessions } from './staffProfiles';
 export { getStaffBookings } from './staffReads';

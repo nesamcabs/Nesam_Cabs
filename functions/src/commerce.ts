@@ -49,6 +49,7 @@ import { partnerRulesOf } from './domain/partnerRules';
 import { stopProblem } from './domain/stopLimits';
 import { calendarDays } from './domain/tariff';
 import { distanceKm } from './domain/verification';
+import { assignCustomerCode } from './customerCodes';
 
 function place(v: any): GeoPlace {
   if (!v || !inIndia(v.lat, v.lng)) throw new HttpsError('invalid-argument', 'Choose valid pickup and drop locations in India.');
@@ -363,8 +364,13 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   if ('release' in result && result.release) await releaseLocalBooking(result.id, result.instant ? 'instant' : 'booked');
   // Auto Approve New Bookings (Booking Rules & Penalties): an eligible new booking goes to To Publish. No-op while it is off.
   else if ('created' in result) await autoApproveIfEnabled(result.id);
-  // Both swallow their own failures (a booking is never failed by a notification), so they run side by side.
-  await Promise.all([pushAfterCommit(pushes), 'created' in result ? mailNewBooking(result.id) : Promise.resolve()]);
+  // Both swallow their own failures (a booking is never failed by a notification), so they run side by side. A customer who
+  // signed up on a website and has no NSM-123456 number yet gets it with the first booking (a no-op when they have one).
+  await Promise.all([
+    pushAfterCommit(pushes),
+    'created' in result ? mailNewBooking(result.id) : Promise.resolve(),
+    'created' in result ? assignCustomerCode(uid).catch((err) => console.warn('customer number not given', uid, err)) : Promise.resolve(),
+  ]);
   return { id: result.id, fare: result.fare };
 });
 

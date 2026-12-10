@@ -390,13 +390,20 @@ export const retryDutyRefund = onCall({ secrets: SECRETS }, async (request) => {
 
 // ── Triggers and the periodic job ────────────────────────────────────────
 
+/** An unpaid duty released later than this after its time ran out goes back without the penalty. */
+export const LATE_PENALTY_MS = 60 * 60_000;
+
 export async function runDutyPaymentJobs(nowMs = Date.now()): Promise<{ expired: number; settled: number }> {
   const pending = await db.collection('bookings').where('payToConfirm.status', '==', 'pending').limit(300).get();
   let expired = 0;
   for (const d of pending.docs) {
-    if (millis(d.data().payToConfirm?.payBy) > nowMs) continue;
-    // With online payment not set up nobody could have paid: the duty goes back, without a penalty.
-    await expireDutyPayment(d.id, nowMs, !!gateway()).then(() => { expired++; }).catch((err) => console.error('unpaid duty release failed', d.id, err));
+    const payBy = millis(d.data().payToConfirm?.payBy);
+    if (payBy > nowMs) continue;
+    // With online payment not set up nobody could have paid: the duty goes back, without a penalty. Nor is there one when the
+    // server finds the duty more than an hour after its time ran out (its clock was not running): the duty stayed with the
+    // partner all that time, so a penalty that late would be unfair.
+    const penaltyAllowed = !!gateway() && nowMs - payBy <= LATE_PENALTY_MS;
+    await expireDutyPayment(d.id, nowMs, penaltyAllowed).then(() => { expired++; }).catch((err) => console.error('unpaid duty release failed', d.id, err));
   }
   const open = await payments().where('status', 'in', ['paid', 'refund_due']).limit(300).get();
   const ids = [...new Set(open.docs.map((d) => String(d.data().bookingId)))];

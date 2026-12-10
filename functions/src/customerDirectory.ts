@@ -16,6 +16,7 @@ import { auditInTx } from './audit';
 import { matrixAllows, matrixFlag, type AdminAccess } from './permissions';
 import { requireAdmin, text } from './shared';
 import { parseIndianMobile } from './phone';
+import { assignCustomerCode } from './customerCodes';
 
 export const REVEAL_CATEGORIES = [
   'New booking confirmation call',
@@ -506,6 +507,8 @@ export const saveCustomerProfile = onCall({ timeoutSeconds: 30 }, async (request
       tx.set(index, { customerId: id, createdAt: FieldValue.serverTimestamp() });
       auditInTx(tx, { action: 'customer_created', entity: 'customer', entityId: id, performedBy: admin.uid, performedByName: admin.name, role: 'admin', next: { name: patch.name, phoneMasked: maskCustomerPhone(key) } });
     });
+    // The NSM-123456 number right away (the API has no Firestore trigger to give it later).
+    await assignCustomerCode(id).catch((err) => console.warn('customer number not given', id, err));
     return { id, created: true };
   }
 
@@ -545,4 +548,6 @@ export async function ensureCustomerRecord(admin: { uid: string; name: string },
     tx.set(index, { customerId: id, createdAt: FieldValue.serverTimestamp() });
     auditInTx(tx, { action: 'customer_created', entity: 'customer', entityId: id, performedBy: admin.uid, performedByName: admin.name, role: 'admin', next: { name: name.trim(), phoneMasked: maskCustomerPhone(key), from: 'booking' } });
   });
+  // Nothing is given when the record was not created after all (another booking created it first: that one numbered it).
+  await assignCustomerCode(id).catch((err) => console.warn('customer number not given', id, err));
 }

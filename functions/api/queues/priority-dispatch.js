@@ -4,9 +4,15 @@
 const { QueueClient } = require('@vercel/queue');
 const { handlePriorityQueueMessage } = require('../../lib/priorityDispatch');
 const { sendDepositWave } = require('../../lib/jobs');
+const { handleHeartbeatMessage, HEARTBEAT_KIND } = require('../../lib/heartbeat');
 
 module.exports = new QueueClient().handleNodeCallback(
   async (message) => {
+    // The server's clock (src/heartbeat.ts): every 10 minutes the periodic jobs, whether or not the admin panel is open.
+    if (message && message.kind === HEARTBEAT_KIND) {
+      await handleHeartbeatMessage(message);
+      return;
+    }
     // Security Deposit → "Paid first": the later notice for partners who have not paid (src/depositWave.ts).
     if (message && message.kind === 'deposit-wave') {
       if ((await sendDepositWave(String(message.bookingId))).early) throw new Error('deposit wave not due yet');

@@ -34,8 +34,14 @@ import { sweepGstReview } from './gstDocuments';
 import { sweepCommissionInvoices } from './gstCommission';
 import { runIncentives } from './incentives';
 import { DISPATCHING, endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
+import { deliverPendingPartnerNotices } from './notificationTriggers';
+import { notifyNewVendorApplications } from './vendorOnboarding';
+import { numberNewCustomers } from './customerCodes';
+import { sweepIfStale } from './leadSweep';
 
 const STATE_DOC = 'system/reconcile_state';
+/** Something a job finds more than this long after it happened is still put right, but nobody is alerted about it. */
+export const LATE_NEWS_MS = 24 * 3600_000;
 
 export interface BacklogReport { retried: number; swept: number; failed: number; watermarkMs: number; hasMore: boolean }
 
@@ -118,7 +124,8 @@ export async function expireMarketplaceOffers(now = Date.now()): Promise<number>
     if (!done) continue;
     closed++;
     await endPriorityDispatch(m.id, { why: 'unassigned' }).catch(() => null);
-    await notify({
+    // An offer found more than a day after its cut-off (the server's clock was not running) is closed quietly: old news.
+    if (now - cutoff < LATE_NEWS_MS) await notify({
       recipientType: 'admin', recipientId: 'admin', category: 'bookings', severity: 'critical', sound: 'general', push: true,
       title: 'Marketplace offer closed with no partner', message: `${text(m.data().bookingId) || m.id} reached its cut-off unassigned. Assign a partner directly or publish again.`,
       bookingId: m.id, bookingCode: text(m.data().bookingId), cta: { label: 'Open booking', page: 'booking-detail', bookingId: m.id }, dedupeKey: `offer_cutoff_${m.id}`,
@@ -261,37 +268,72 @@ export async function runDocumentExpiryReminders(now = Date.now()): Promise<{ ch
 
 // ── Runner ──────────────────────────────────────────────────────────────────
 
-export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
+export interface PeriodicRunOptions {
+  /** Stop starting new jobs after this long (a server that may run only a minute). Unset: run them all. */
+  budgetMs?: number;
+  /** The job to begin with (where the last run stopped), so every job gets its turn. */
+  startAt?: number;
+  /** Time for the backlog reconcile (default 40 s). */
+  reconcileBudgetMs?: number;
+  /** Told the job to begin with next time, before each job starts (saved, so a run cut off mid-job resumes there). */
+  onNext?: (next: number) => Promise<unknown>;
+}
+
+/** The jobs in the order they run, beginning with `startAt` and going round once. Pure, for the tests. */
+export function jobOrder(count: number, startAt = 0): number[] {
+  const start = count ? ((Math.trunc(startAt) % count) + count) % count : 0;
+  return Array.from({ length: count }, (_, i) => (start + i) % count);
+}
+
+export async function runPeriodicJobs(opts: PeriodicRunOptions = {}): Promise<Record<string, unknown>> {
   const report: Record<string, unknown> = {};
-  const step = async (name: string, fn: () => Promise<unknown>) => {
+  const steps: [string, () => Promise<unknown>][] = [
+    ['reconcile', () => reconcileBacklog(opts.reconcileBudgetMs)],
+    ['autoApprove', () => runAutoApprovals()],
+    ['autoPublish', () => runQueuedAutoPublishes()],
+    ['autoCancel', () => runAutoCancel()],
+    ['startAlerts', () => runStartAlerts()],
+    ['unassigned', async () => { const r = await runUnassignedAlerts(); await clearResolvedFlags(); return r; }],
+    // What Firestore triggers do on Firebase, for the API (no triggers there).
+    ['partnerNotices', () => deliverPendingPartnerNotices()],
+    ['vendorApplications', () => notifyNewVendorApplications()],
+    ['customerNumbers', () => numberNewCustomers()],
+    ['escalation', () => runOfferEscalation()],
+    ['bidAllot', () => runBidAllot()],
+    ['cutoff', () => expireMarketplaceOffers()],
+    ['waves', () => runReleaseWaves()],
+    ['depositWaves', () => runDepositWaves()],
+    ['priorityDispatch', () => runPriorityDispatchSweep()],
+    ['localRelease', () => releaseDueLocalBookings()],
+    ['roundTripDays', () => backfillRoundTripDays()],
+    ['offerPlaces', () => backfillOfferPlaces()],
+    ['offerAudience', () => backfillOfferAudience()],
+    ['settlementOverdue', () => runSettlementOverdue()],
+    ['documentExpiry', () => runDocumentExpiryReminders()],
+    ['scheduledNotices', () => runScheduledNotices()],
+    ['publicContent', () => reconcilePublicContent()],
+    ['localDuty', () => runLocalShiftSweep()],
+    ['timePackages', () => runTimePackageUpgrades()],
+    ['gstDocuments', () => sweepGstReview()],
+    ['commissionInvoices', () => sweepCommissionInvoices()],
+    ['dutyPayments', () => runDutyPaymentJobs()],
+    ['weeklyIncentive', () => runIncentives()],
+    // Customer Leads (does nothing while Lead Settings has the system off). Shares the admin page's two-minute lock, so the
+    // page and this job never sweep at the same time.
+    ['leads', async () => { await sweepIfStale(); return 'checked'; }],
+  ];
+  const started = Date.now();
+  const order = jobOrder(steps.length, opts.startAt);
+  for (let i = 0; i < order.length; i++) {
+    const [name, fn] = steps[order[i]];
+    if (opts.budgetMs && i > 0 && Date.now() - started > opts.budgetMs) {
+      report._next = order[i];
+      report._left = order.length - i;
+      break;
+    }
+    if (opts.onNext) await opts.onNext(order[i]).catch(() => null);
     try { report[name] = await fn(); } catch (err) { report[name] = { error: String((err as Error).message ?? err).slice(0, 200) }; console.error(`[jobs] ${name} failed`, err); }
-  };
-  await step('reconcile', () => reconcileBacklog());
-  await step('autoApprove', () => runAutoApprovals());
-  await step('autoPublish', () => runQueuedAutoPublishes());
-  await step('autoCancel', () => runAutoCancel());
-  await step('startAlerts', () => runStartAlerts());
-  await step('unassigned', async () => { const r = await runUnassignedAlerts(); await clearResolvedFlags(); return r; });
-  await step('escalation', () => runOfferEscalation());
-  await step('bidAllot', () => runBidAllot());
-  await step('cutoff', () => expireMarketplaceOffers());
-  await step('waves', () => runReleaseWaves());
-  await step('depositWaves', () => runDepositWaves());
-  await step('priorityDispatch', () => runPriorityDispatchSweep());
-  await step('localRelease', () => releaseDueLocalBookings());
-  await step('roundTripDays', () => backfillRoundTripDays());
-  await step('offerPlaces', () => backfillOfferPlaces());
-  await step('offerAudience', () => backfillOfferAudience());
-  await step('settlementOverdue', () => runSettlementOverdue());
-  await step('documentExpiry', () => runDocumentExpiryReminders());
-  await step('scheduledNotices', () => runScheduledNotices());
-  await step('publicContent', () => reconcilePublicContent());
-  await step('localDuty', () => runLocalShiftSweep());
-  await step('timePackages', () => runTimePackageUpgrades());
-  await step('gstDocuments', () => sweepGstReview());
-  await step('commissionInvoices', () => sweepCommissionInvoices());
-  await step('dutyPayments', () => runDutyPaymentJobs());
-  await step('weeklyIncentive', () => runIncentives());
+  }
   return report;
 }
 

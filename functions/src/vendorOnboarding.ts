@@ -36,6 +36,32 @@ export const onVendorApplicationSubmitted = onDocumentWritten({ document: 'vendo
   });
 });
 
+/**
+ * Periodic job (jobs.ts): the same office notice where there is no Firestore trigger (the API). An application submitted in
+ * the last 3 days is announced once per submission (a resubmission is announced again); older ones are already in the list.
+ */
+export async function notifyNewVendorApplications(now = Date.now()): Promise<{ checked: number; notified: number }> {
+  // By submission time (a single-field index), so old applications still waiting never crowd out a new one.
+  const recent = await db.collection('vendors').where('submittedAt', '>=', Timestamp.fromMillis(now - 3 * 86400000)).limit(300).get();
+  let notified = 0, checked = 0;
+  for (const d of recent.docs) {
+    const v = d.data();
+    const at = v.submittedAt instanceof Timestamp ? v.submittedAt.toMillis() : 0;
+    if (v.status !== 'PENDING_APPROVAL' || !at || now - at > 3 * 86400000) continue;
+    checked++;
+    const phone = text(v.phone, 30);
+    const id = await notify({
+      recipientType: 'admin', recipientId: 'admin', category: 'approvals', severity: 'info', sound: 'general',
+      title: 'Vendor application submitted',
+      message: `${phone || 'A fleet partner'} submitted a vendor application. Review and approve it under Vendors.`,
+      cta: { label: 'Review vendor', page: 'vendors' },
+      dedupeKey: `vendor_application_${d.id}_submitted_${at}`, push: true,
+    }).catch((err) => { console.warn('vendor application notice failed', d.id, err); return null; });
+    if (id) notified++;
+  }
+  return { checked, notified };
+}
+
 export const hashInvitationToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 /** Accepts a bare code or a pasted link ("…/?invite=CODE"). */

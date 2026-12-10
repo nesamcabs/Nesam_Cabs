@@ -9,6 +9,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CALLABLES, PUBLIC_CALLABLES, RECONCILES_BOOKING, RECONCILES_PAYOUT } from '../registry';
 import { reconcileBooking, reconcilePayout } from '../reconcile';
+import { kickHeartbeat } from '../heartbeat';
 import { runLeadHook } from '../leadHooks';
 import { sessionEnded } from '../deviceControl';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, header, rateLimited, sendError, sendJson } from './util';
@@ -146,7 +147,10 @@ export async function handler(req: ApiRequest, res: ApiResponse): Promise<void> 
     await runLeadHook(name, { data, uid: decoded?.uid, rawRequest: req }, result);
 
     sendJson(res, 200, { data: result ?? null });
+    // The answer is out: if the server's clock has stopped (no periodic run for 10 minutes), this call restarts it.
+    kickHeartbeat(startedAt);
   } catch (err) {
+    kickHeartbeat(startedAt);
     if (name === 'quoteBooking') await runLeadHook(name, { data, uid: decoded?.uid, rawRequest: req }, null, true);
     if (err instanceof HttpsError) {
       if (name === 'chatWithBot') console.warn('[api/chat] callable error', { requestId, durationMs: Date.now() - startedAt, code: err.code, message: err.message });

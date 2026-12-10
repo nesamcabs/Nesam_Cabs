@@ -85,10 +85,12 @@ Firebase callables (the native Android builds can keep using those).
 
 ## Limits to know about
 
-- **Cron:** `vercel.json` schedules both jobs **daily** because the Hobby plan allows
-  nothing more frequent. On Pro change them to `*/10 * * * *`, or call the endpoints
-  from a free pinger (e.g. cron-job.org) with the header `Authorization: Bearer <CRON_SECRET>`.
-  Day-to-day settlement does not depend on cron — it happens right after each action.
+- **Periodic jobs:** no cron is scheduled (`vercel.json` has none). The API keeps its own clock
+  (`src/heartbeat.ts`): a delayed Vercel Queues message on the `priority-dispatch` topic runs every
+  periodic job (`jobs.ts`) every 10 minutes, and any API call restarts the clock if it has stopped.
+  `system/heartbeat` shows the last run (`lastFinishedAt`, `lastFailed`). Set `HEARTBEAT=off` to stop
+  it. The `/api/cron/*` endpoints still work with `Authorization: Bearer <CRON_SECRET>`.
+  Day-to-day settlement does not depend on it — it happens right after each action.
 - **Duration:** functions are capped at 60 s. `rebuildPartnerLedger` (a rare back-fill, up to
   9 min on Firebase) needs a plan with longer limits or must be run in chunks.
 - **Request size:** Vercel caps request bodies at 4.5 MB. Vehicle photos go to Storage first,

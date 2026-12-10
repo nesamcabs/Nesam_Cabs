@@ -1000,7 +1000,9 @@ export async function runLocalShiftSweep(budgetMs = 30000): Promise<{ ending: nu
     const s = d.data();
     if (s.status === 'Scheduled') {
       await d.ref.update({ status: 'Missed', endedAt: FieldValue.serverTimestamp(), endedBy: 'system', updatedAt: FieldValue.serverTimestamp() });
-      if (s.vendorId) await notify(dutyNotice(s, d.id, 'vendor', 'Local duty not started', `${text(s.driverName)} did not start the local duty in ${text(s.cityName)}.`, 'warning', false)).catch(() => null);
+      // A duty found more than a day after its end (the server's clock was not running) is marked quietly: old news.
+      const endedMs = s.endsAt instanceof Timestamp ? s.endsAt.toMillis() : 0;
+      if (s.vendorId && now.toMillis() - endedMs < 24 * 3600_000) await notify(dutyNotice(s, d.id, 'vendor', 'Local duty not started', `${text(s.driverName)} did not start the local duty in ${text(s.cityName)}.`, 'warning', false)).catch(() => null);
       missed++;
     } else if (!s.endRequestedAt) {
       await d.ref.update({ endRequestedAt: FieldValue.serverTimestamp(), endRequestedBy: 'system', endReason: 'Duty time over', updatedAt: FieldValue.serverTimestamp() });

@@ -270,12 +270,12 @@ describe('tab screens render', () => {
     expect(imageWidth(full)).toBeGreaterThan(imageWidth(rail) * 2);
   });
 
-  it('navigation: owner-drivers get every page, fleet drivers only theirs; trip pages highlight My Trips', () => {
+  it('navigation: owner-drivers and fleet drivers get the same five pages (8 Dec: fleet drivers have Earnings too); trip pages highlight My Trips', () => {
     // Drive · Bookings · My Trips · Earnings · Profile (+ the sidebar-only Overview).
     expect(navItemsFor(false).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Earnings', 'Home', 'Profile']);
     expect(navItemsFor(false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
-    expect(navItemsFor(true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Profile']);
-    expect(navItemsFor(true).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Home', 'Profile']);
+    expect(navItemsFor(true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
+    expect(navItemsFor(true).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Earnings', 'Home', 'Profile']);
     expect(navOwner('TripFlow')).toBe('Trip');
     expect(navOwner('PreTrip')).toBe('Trip');
     expect(navOwner('Notifications')).toBeNull();
@@ -283,10 +283,10 @@ describe('tab screens render', () => {
 
   it('navigation: only auto and bike lose the Bookings and My Trips buttons; My Trips then sits under Profile', () => {
     expect(navItemsFor(false, true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Earnings', 'Profile']);
-    expect(navItemsFor(true, true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Profile']);
+    expect(navItemsFor(true, true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Earnings', 'Profile']);
     // A car driver's bar is as it was.
     expect(navItemsFor(false, false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
-    expect(navItemsFor(true, false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Profile']);
+    expect(navItemsFor(true, false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
     setAutoOrBikeNav(true);
     expect(navOwner('Trip')).toBe('Profile');
     expect(navOwner('TripFlow')).toBe('Local');
