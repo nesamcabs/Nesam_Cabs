@@ -101,7 +101,7 @@ test('a vehicle the office already added without choosing the driver is paired, 
 test('a number registered to another partner is never taken over', async () => {
   await H.db.doc('vehicles/ovVendors').set({ vehicleNumber: 'TN03EF9012', vendorId: 'someVendor', vendorName: 'Kongu Travels', assignedDriverId: 'theirDriver', assignedDriverName: 'Ravi', docStatus: 'Approved', status: 'Active' });
   await H.db.doc('drivers/ovThird').set({ role: 'driver', name: 'Third', vendorId: '', status: 'Approved', vehicleNumber: 'TN03EF9012' });
-  assert.match(await P.attachRegisteredVehicle(await driverRecord('ovThird')), /already registered to another partner: vendor Kongu Travels · driver Ravi\./);
+  assert.match(await P.attachRegisteredVehicle(await driverRecord('ovThird')), /already registered to another partner: Nesam partner Kongu Travels · driver Ravi\./);
   assert.equal((await driverRecord('ovThird')).assignedVehicleId, undefined);
   assert.equal((await H.db.doc('vehicles/ovVendors').get()).data().assignedDriverId, 'theirDriver');
 

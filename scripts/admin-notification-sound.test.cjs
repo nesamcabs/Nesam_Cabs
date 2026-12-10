@@ -219,11 +219,12 @@ test('a real alert stops an in-progress Live Test that is still loading', async 
 
 // ── Follow-up reminder category ───────────────────────────────────────────
 
+// Updated 11 Dec 2026 (Phase 0 TEST-01): 'Trip not started' became the fifth category after this test was written.
 test('Follow-up reminder is the fourth category with its defaults; the other three are unchanged', () => {
   const sound = loadSound();
-  assert.deepEqual([...sound.ALERT_KINDS], ['New booking', 'Urgent booking', 'Unassigned booking', 'Follow-up reminder']);
+  assert.deepEqual([...sound.ALERT_KINDS], ['New booking', 'Urgent booking', 'Unassigned booking', 'Follow-up reminder', 'Trip not started']);
   assert.deepEqual(sound.DEFAULT_SOUNDS['Follow-up reminder'], { tone: 'Soft Chime', volume: 80, on: true, repeat: 'Once only' });
-  assert.deepEqual(sound.ALERT_SECONDS, { 'New booking': 5, 'Urgent booking': 10, 'Unassigned booking': 5, 'Follow-up reminder': 2 });
+  assert.deepEqual(sound.ALERT_SECONDS, { 'New booking': 5, 'Urgent booking': 10, 'Unassigned booking': 5, 'Follow-up reminder': 2, 'Trip not started': 5 });
   assert.deepEqual(sound.loadSoundConfig(), sound.DEFAULT_SOUNDS); // nothing saved yet
 });
 

@@ -13,8 +13,10 @@ const refused = (value, pattern) => { assert.equal(value.ok, false, JSON.stringi
 const spot = (name, pin, lat, lng) => ({ name, address: `${name}, Theni, Tamil Nadu ${pin}`, lat, lng, type: 'other' });
 const PICKUP = spot('Allinagaram', '625531', 10.0104, 77.4768);
 const DROP = spot('Veerapandi', '625534', 9.9695, 77.4393);
-const rule = (p = {}) => ({ minimumFare: 100, includedKm: 3, extraPerKm: 20, freeWaitMins: 5, waitPerMin: 2, ...p });
-const partner = { minimumFare: 80, includedKm: 3, extraPerKm: 15, freeWaitMins: 10, waitPerMin: 1 };
+// Updated 11 Dec 2026 (Phase 0 TEST-01): every rate now carries baseFare (domain/localPricing.ts RULE_FIELDS). Older rows were
+// read with baseFare = minimumFare, so the same value keeps every fare this test expects.
+const rule = (p = {}) => { const r = { minimumFare: 100, includedKm: 3, extraPerKm: 20, freeWaitMins: 5, waitPerMin: 2, ...p }; return { baseFare: r.minimumFare, ...r }; };
+const partner = { minimumFare: 80, baseFare: 80, includedKm: 3, extraPerKm: 15, freeWaitMins: 10, waitPerMin: 1 };
 const row = { customerFare: 900, partnerPayout: 700, includedKm: 40, extraKmRate: 14, extraHourRate: 150 };
 const district = () => ({ district: { customer: { sedan: rule() }, partner: { sedan: partner }, rental: { sedan: { 4: row } } }, zones: {}, areas: {} });
 const settings = () => {

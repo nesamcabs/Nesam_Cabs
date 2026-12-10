@@ -51,7 +51,9 @@ test('the directory projection reaches Staff without any raw number', async () =
     assert.equal(legacy.phone, '');
     assert.equal(legacy.phoneMasked, '+91 98765 •••••');
     assert.equal(legacy.email, '');
-    assert.equal(legacy.customerCode, 'NSM-CU-LEGACY');
+    // Updated 11 Dec 2026 (Phase 0 TEST-01): a customer without a number is now numbered by the server (NSM-1xxxxx) as
+    // soon as the directory is read, instead of being shown the temporary NSM-CU-… label.
+    assert.match(legacy.customerCode, /^NSM-1\d{5}$/);
     assert.ok(!('bookings' in legacy) && !('spent' in legacy));
   }
   const master = (await H.call(MASTER, 'getCustomerDirectory', { directory: true })).data;
