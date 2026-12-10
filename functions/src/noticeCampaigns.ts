@@ -89,7 +89,7 @@ async function deliverCampaign(id: string, sentBy: string, sentByName: string): 
         await log(template ? await sendWhatsApp(p.phone!, { name: template, bodyParams: [p.name || 'there', `${title}: ${message}`.slice(0, 900)] })
           : { ok: false, channel: 'whatsapp', status: 'not_configured', provider: 'whatsapp_cloud', error: 'No WhatsApp template is configured.' });
       }
-      if (channels.has('sms') && toDigits(p.phone ?? '').length >= 10) await log(await sendSms(p.phone!, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` } }));
+      if (channels.has('sms') && toDigits(p.phone ?? '').length >= 10) await log(await sendSms(p.phone!, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` }, purpose: 'notice', values: { title: String(title), message: String(message) } }));
       if (channels.has('email') && p.email) await log(await sendEmail(p.email, { subject: title, text: `Hello ${p.name || ''},\n\n${message}\n\nNesam Tours & Travels` }));
     }));
   }
@@ -194,7 +194,7 @@ export const retryFailedDeliveries = onCall({ timeoutSeconds: 300 }, async (requ
       res = await sendEmail(email, { subject: title, text: `Hello ${name},\n\n${message}\n\nNesam Tours & Travels` });
     } else if (r.channel === 'sms') {
       if (toDigits(phone).length < 10) continue;
-      res = await sendSms(phone, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` } });
+      res = await sendSms(phone, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` }, purpose: 'notice', values: { title: String(title), message: String(message) } });
     } else {
       const template = (process.env.WHATSAPP_TEMPLATE_BROADCAST ?? process.env.WHATSAPP_TEMPLATE_BOOKING_UPDATE ?? '').trim();
       if (toDigits(phone).length < 10) continue;

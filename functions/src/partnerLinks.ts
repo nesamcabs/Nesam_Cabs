@@ -166,7 +166,7 @@ async function issueCode(linkId: string, purpose: string, toE164: string, receiv
   });
 
   const sms = `${message} Code ${code} is valid for 5 minutes. Share it only if you agree.`;
-  const jobs: Promise<SendResult>[] = [sendSms(toE164, { text: sms, variables: { otp: code, var1: code } })];
+  const jobs: Promise<SendResult>[] = [sendSms(toE164, { text: sms, variables: { otp: code, var1: code }, purpose: 'partner_link_code', values: { otp: code } })];
   const tpl = (process.env.WHATSAPP_TEMPLATE_OTP ?? '').trim();
   if (tpl) jobs.push(sendWhatsApp(toE164, { name: tpl, bodyParams: [code], otpButton: code }));
   const results = await Promise.all(jobs);

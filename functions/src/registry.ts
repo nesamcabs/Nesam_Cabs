@@ -309,6 +309,11 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   requestPaymentCorrection: fns.requestPaymentCorrection,
   decidePaymentCorrection: fns.decidePaymentCorrection,
   setFinancePeriodLock: fns.setFinancePeriodLock,
+  // Phase 0 SEC-02 / COM-01 / COM-02: SMS limits, DLT templates and consent (smsGuard.ts)
+  getCommHub: fns.getCommHub,
+  saveCommConfig: fns.saveCommConfig,
+  saveCommTemplate: fns.saveCommTemplate,
+  setMessageConsent: fns.setMessageConsent,
 });
 
 /** Names whose result changes a booking, so the booking is reconciled right after the call. */

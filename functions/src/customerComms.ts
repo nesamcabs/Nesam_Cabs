@@ -49,6 +49,19 @@ export function finalBillRows(b: DocumentData): [string, string][] {
   ];
 }
 
+/**
+ * The values an approved DLT template for this message can carry (COM-01). Each is short (DLT allows 30 characters per
+ * variable); which of them a template uses is set in the Communication Hub.
+ */
+export function dltValues(kind: CustomerMessageKind, b: DocumentData, extra: { otp?: string; reason?: string } = {}): Record<string, string> {
+  const cut = (v: unknown) => String(v ?? '').trim().slice(0, 30);
+  return {
+    brand: cut(brandOf(b).name), bookingId: cut(b.bookingId), pickupTime: cut(pickupWhen(b)), fare: cut(rupees(b.fare)),
+    driverName: cut(b.assignedDriverName ?? b.driver), vehicleNumber: cut(b.assignedVehicleNumber), otp: cut(extra.otp),
+    reason: cut(extra.reason), kind,
+  };
+}
+
 export function contactOf(b: DocumentData): CustomerContact {
   const wa = b.customerWhatsapp && typeof b.customerWhatsapp === 'object' ? b.customerWhatsapp : null;
   const phone = typeof b.phone === 'string' ? b.phone : '';
@@ -183,7 +196,7 @@ export async function sendCustomerMessage(
       ? sendWhatsApp(c.whatsapp, { name: template, bodyParams: [c.name || 'Customer', m.line] })
       : Promise.resolve({ ok: false, channel: 'whatsapp' as Channel, status: 'not_configured' as const, provider: 'whatsapp_cloud', error: 'No WhatsApp template is configured for this message.' }));
   }
-  if (use('sms') && toDigits(c.phone).length >= 10) jobs.push(sendSms(c.phone, { text: m.line, variables: { message: m.line, var1: m.line } }));
+  if (use('sms') && toDigits(c.phone).length >= 10) jobs.push(sendSms(c.phone, { text: m.line, variables: { message: m.line, var1: m.line }, purpose: kind, values: dltValues(kind, b, extra) }));
   if (use('email') && c.email) {
     const brand = brandOf(b);
     await refreshSupportNumbers();
