@@ -986,7 +986,8 @@ service cloud.firestore {
       // above (a collection-group read would otherwise let any active staff member list every bid).
       allow read: if staffFlag('sensitive', 'vendorPayout')
                   || (isVendor() && resource.data.get('vendorId', '') == uid())
-                  || (isDriver() && resource.data.get('driverId', '') == uid());
+                  // DVF-07: the same lock as the bids rule above (a fleet driver reads its bids through getFleetDriverFeed).
+                  || (isDriver() && resource.data.get('driverId', '') == uid() && !fleetLocked());
     }
 
     // ── Customer contact privacy ───────────────────────────────────────────
