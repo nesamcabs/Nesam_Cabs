@@ -139,11 +139,11 @@ export const createCaptureSession = onCall(async (request) => {
   const platform = text(request.data?.platform, 12) || 'android';
   if (typeof request.data?.shiftId === 'string' && request.data.shiftId) {
     const shiftId = docId(request.data.shiftId, 'duty');
-    await assertDeviceTrusted(driver.uid, platform);
+    await assertDeviceTrusted(driver.uid, platform, request.rawRequest);
     return createShiftSession(driver, shiftId, platform);
   }
   const bookingId = docId(request.data?.bookingId, 'booking');
-  await assertDeviceTrusted(driver.uid, platform);
+  await assertDeviceTrusted(driver.uid, platform, request.rawRequest);
   if (request.data?.phase === 'end') return createEndOdometerSession(driver, bookingId, platform);
   const withOdometer = request.data?.odometerPhoto === true;
   const bookingRef = db.doc(`bookings/${bookingId}`);

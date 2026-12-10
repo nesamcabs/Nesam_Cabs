@@ -267,6 +267,30 @@ export function pushTargets(recipientType: RecipientType, docs: { id: string; da
   return out;
 }
 
+const createdMs = (v: unknown): number => (v as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
+
+/**
+ * DVF-03: the recipient's token records that another account registered later on the same phone (the same FCM token).
+ * Signing in on a phone that someone else used makes it that person's phone: the older records are removed and skipped.
+ * Records without a time (older apps) are compared as the oldest. Pure apart from the reads and the clean-up.
+ */
+export async function handedOverTokens(docs: { id: string; data: () => Record<string, unknown>; ref?: FirebaseFirestore.DocumentReference }[], ownerId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const d of docs.slice(0, 20)) {
+    const x = d.data();
+    const token = typeof x.token === 'string' ? x.token : '';
+    if (!token) continue;
+    const same = await db.collection('device_tokens').where('token', '==', token).limit(20).get().catch(() => null);
+    if (!same) continue;
+    const mine = createdMs(x.createdAt);
+    const newer = same.docs.some((o) => o.id !== d.id && o.data().ownerId !== ownerId && createdMs(o.data().createdAt) > mine);
+    if (!newer) continue;
+    out.add(d.id);
+    await db.doc(`device_tokens/${d.id}`).delete().catch(() => null);
+  }
+  return out;
+}
+
 /**
  * Sends the push for a stored notification to every device the recipient
  * registered from this audience's app (`device_tokens`, written by the apps).
@@ -280,7 +304,9 @@ export async function deliverPush(notificationId: string, n: NotifyInput): Promi
     return;
   }
   const snap = await db.collection('device_tokens').where('ownerId', '==', n.recipientId).limit(50).get();
-  const targets = pushTargets(n.recipientType, snap.docs).slice(0, 20);
+  // DVF-03: a phone that a newer account has signed in on no longer gets this account's notifications.
+  const handedOver = await handedOverTokens(snap.docs, n.recipientId);
+  const targets = pushTargets(n.recipientType, snap.docs.filter((d) => !handedOver.has(d.id))).slice(0, 20);
   if (!targets.length) {
     await db.collection('notification_deliveries').add(deliveryRow(notificationId, n, 'push', 'skipped', { error: `No registered ${n.recipientType} app device.` }));
     return;

@@ -9,6 +9,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth } from '../config/firebase';
+import { unregisterPush } from './notificationService';
 import type { NativeRecaptchaVerifier } from '../components/RecaptchaVerifier';
 
 export async function sendOtpToPhone(phoneE164: string, verifier: NativeRecaptchaVerifier): Promise<ConfirmationResult> {
@@ -27,6 +28,8 @@ export function subscribeToAuthUser(callback: (user: User | null) => void): () =
 }
 
 export async function signOutUser(): Promise<void> {
+  // DVF-03: this phone stops receiving the account's notifications (best effort; never blocks Log out).
+  await unregisterPush().catch(() => undefined);
   await firebaseSignOut(auth);
 }
 

@@ -23,7 +23,7 @@ import { assertDriverEligible, assertVehicleEligible, loadScheduleConfig } from 
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { autoRecordCashOn, derivedPaymentFields, recordTripEndCash, tripPaymentsRef, txnsRef } from './bookingPayments';
-import { assertDeviceTrusted, logSecurityEvent, requestIp } from './security';
+import { assertDeviceTrusted, assertDriverAppVersion, effectivePlatform, logSecurityEvent, requestIp, securitySettings } from './security';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { sendCustomerMessage } from './customerComms';
 import { approved, inIndia, requirePermission, text, requireAction } from './shared';
@@ -231,10 +231,10 @@ function meterOf(b: DocumentData, privatePricing: DocumentData | null | undefine
 }
 
 /** The driver of a running Local trip, for the two meter calls. */
-async function meteredTrip(auth: { uid: string } | undefined, input: Record<string, any>) {
+async function meteredTrip(auth: { uid: string } | undefined, input: Record<string, any>, raw?: { headers?: Record<string, unknown>; ip?: string }) {
   const driver = await activeDriver(auth?.uid);
   const bookingId = docId(input.bookingId, 'booking');
-  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android');
+  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android', raw);
   const snap = await db.doc(`bookings/${bookingId}`).get();
   if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
   const b = snap.data()!;
@@ -247,7 +247,7 @@ async function meteredTrip(auth: { uid: string } | undefined, input: Record<stri
 /** GPS readings of a running Local trip, sent by the Driver app about once a minute. */
 export const recordTripTrack = onCall(async (request) => {
   const input = request.data ?? {};
-  const { bookingId, b } = await meteredTrip(request.auth, input);
+  const { bookingId, b } = await meteredTrip(request.auth, input, request.rawRequest);
   const points = cleanPoints(Array.isArray(input.points) ? input.points.slice(-MAX_POINTS_PER_CALL) : [], millisOf(b.tripStartedAt), Date.now());
   // Keyed by the first reading's time: the same batch sent again replaces itself.
   if (points.length) await trackRef(bookingId).doc(String(points[0]!.t)).set({ points, at: Timestamp.now() });
@@ -263,10 +263,10 @@ const kmReviewReason = (totalKm: number, c: KmCheck) => `Driver entered ${totalK
 const kmBlockedText = (c: KmCheck) => `That is far more than the ${c.bookedKm} km booked. Check the kilometres, or call the NESAM office.`;
 
 /** The bill of a typed-kilometre trip as it would be if closed now. Nothing is changed. */
-async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<string, any>) {
+async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<string, any>, raw?: { headers?: Record<string, unknown>; ip?: string }) {
   const driver = await activeDriver(auth?.uid);
   const bookingId = docId(input.bookingId, 'booking');
-  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android');
+  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android', raw);
   const snap = await db.doc(`bookings/${bookingId}`).get();
   if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
   const b = snap.data()!;
@@ -295,8 +295,8 @@ async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<
 /** The bill of a Local trip as it would be if it ended now. Nothing is changed except saving the readings sent with it. */
 export const previewTripEnd = onCall({ timeoutSeconds: 60 }, async (request) => {
   const input = request.data ?? {};
-  if (typeof input.totalKm === 'number') return previewTypedEnd(request.auth, input);
-  const { bookingId, b } = await meteredTrip(request.auth, input);
+  if (typeof input.totalKm === 'number') return previewTypedEnd(request.auth, input, request.rawRequest);
+  const { bookingId, b } = await meteredTrip(request.auth, input, request.rawRequest);
   const tail = batchOf(input.points);
   if (tail.length) await trackRef(bookingId).doc(String(tail[0]!.t)).set({ points: tail, at: Timestamp.now() });
   const endMs = Date.now();
@@ -325,7 +325,11 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
   const platform = text(input.platform, 12) || 'android';
   const requestId = text(input.requestId, 100);
   const fix = fixOf(input.location);
-  await assertDeviceTrusted(driver.uid, platform);
+  await assertDeviceTrusted(driver.uid, platform, request.rawRequest);
+  // DVF-05: the office's minimum app version holds on the server too, so an old or modified app cannot step round it.
+  await assertDriverAppVersion(input.appVersion, effectivePlatform(platform, request.rawRequest));
+  // DVF-05: whether the office has allowed the older trip-closing screen for a while (off by default).
+  const legacyClose = to === 'Trip Ended' ? (await securitySettings()).legacyTripClose : false;
 
   const ref = db.doc(`bookings/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -457,6 +461,11 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       // The newer closing screen (flow 2) of a typed-kilometre trip: the ending odometer photo and the kilometre check. An
       // older app sends no flow and closes as before.
       let kmFlag: KmCheck | null = null;
+      // DVF-05: a typed-kilometre trip is closed only through the closing screen that takes the end odometer photo and
+      // checks the kilometres, whatever app sends it. The office may allow the older way for a while (legacyTripClose).
+      if (!meter && !localModeOf(b) && input.flow !== 2 && !legacyClose) {
+        throw new HttpsError('failed-precondition', 'Update the NESAM Driver app to close this trip: it needs the end odometer photo and the kilometre check. Tap Check bill, take the photo, then end the trip. If you cannot, call the NESAM office to close it.', { code: 'closing-check-required' });
+      }
       if (input.flow === 2 && !meter && !localModeOf(b)) {
         if (driverDoc?.data()?.photoCheckTest !== true && !String(b.endOdometerPhoto ?? '').startsWith(`drivers/${driver.uid}/`)) {
           throw new HttpsError('failed-precondition', 'Take the ending odometer photo first.', { code: 'end-photo-required' });

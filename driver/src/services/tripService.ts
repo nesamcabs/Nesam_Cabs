@@ -3,6 +3,7 @@
  * the time, records where it happened and ignores a repeated tap. The app never
  * writes a trip's status or step itself.
  */
+import * as Application from 'expo-application';
 import { CLIENT_PLATFORM } from './platform';
 import { callFunction, newId } from './callables';
 import type { TollReceipt, TripSubStatus } from '../types/driver';
@@ -31,6 +32,8 @@ export function advanceTrip(args: { bookingId: string; to: TripStep; location?: 
     to: args.to,
     location: fixOf(args.location),
     platform: CLIENT_PLATFORM,
+    // DVF-05: the server keeps the office's minimum app version for trip steps (none on the web).
+    appVersion: Application.nativeApplicationVersion ?? '',
     requestId: args.requestId,
     ...(args.endOdometer !== undefined ? { endOdometer: args.endOdometer } : {}),
     ...(args.totalKm !== undefined ? { totalKm: args.totalKm } : {}),
