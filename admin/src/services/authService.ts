@@ -14,6 +14,7 @@ import {
 } from "firebase/auth";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { closeSharedBookings } from "./adminFirestoreService";
 import { NO_ACCESS, accessFromAdminDoc, type AdminAccess } from "../config/permissions";
 
 export const ADMINS_COLLECTION = "admins";
@@ -133,6 +134,7 @@ export async function signUpAdmin(
 }
 
 export async function signOutAdmin(): Promise<void> {
+  closeSharedBookings();
   await firebaseSignOut(auth);
 }
 
