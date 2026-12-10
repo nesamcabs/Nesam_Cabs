@@ -12,16 +12,28 @@ import { NxButton } from './primitives';
 import { nx } from '../../theme/nx';
 
 type Step = 'ready' | 'confirm' | 'sending' | 'sent' | 'failed';
+type Reach = { officeInbox: boolean; officeContacts: number; vendor: boolean };
+
+/** An older server answers without 'reached': it is read as before. */
+const reachedSomeone = (r: Reach | null) => !r || r.officeContacts > 0 || r.vendor;
+const sentText = (r: Reach | null) => {
+  if (!r) return 'Alert sent to the NESAM office.';
+  if (!reachedSomeone(r)) return `Alert saved for the NESAM office, but no phone or e-mail contact was reached. Call ${EMERGENCY_NUMBER} or the office now.`;
+  return r.vendor ? 'Alert sent to the NESAM office and your Nesam partner.' : 'Alert sent to the NESAM office.';
+};
 
 export function SosChoice({ tripCode }: { tripCode?: string }) {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(true);
+  // DVF-14: what the server says it reached, so the message never claims more than happened.
+  const [reach, setReach] = useState<Reach | null>(null);
   const [step, setStep] = useState<Step>('ready');
   const [error, setError] = useState('');
   useEffect(
     () => onSnapshot(
       doc(db, 'settings', 'updates'),
-      (snap) => setOn((snap.data() as { sos?: { driverSos?: boolean } } | undefined)?.sos?.driverSos === true),
-      () => setOn(false),
+      (snap) => setOn((snap.data() as { sos?: { driverSos?: boolean } } | undefined)?.sos?.driverSos !== false),
+      // DVF-14: when the settings cannot be read the button still shows; the server decides.
+      () => setOn(true),
     ),
     [],
   );
@@ -32,9 +44,10 @@ export function SosChoice({ tripCode }: { tripCode?: string }) {
     setStep('sending');
     try {
       const here = await getCurrentPosition(6000).catch(() => null);
-      await callFunction<{ tripCode: string; lat: number | null; lng: number | null }, { sent: boolean }>('raiseDriverSos', {
+      const res = await callFunction<{ tripCode: string; lat: number | null; lng: number | null }, { sent: boolean; reached?: Reach }>('raiseDriverSos', {
         tripCode: tripCode ?? '', lat: here?.lat ?? null, lng: here?.lng ?? null,
       });
+      setReach(res.reached ?? null);
       setStep('sent');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The alert could not be sent.');
@@ -46,7 +59,7 @@ export function SosChoice({ tripCode }: { tripCode?: string }) {
   return (
     <View style={styles.box}>
       <NxButton title={title} icon="alert" loading={step === 'sending'} onPress={() => void press()} />
-      {step === 'sent' ? <Text style={styles.ok} accessibilityRole="alert">Alert sent to the NESAM office.</Text> : null}
+      {step === 'sent' ? <Text style={reachedSomeone(reach) ? styles.ok : styles.bad} accessibilityRole="alert">{sentText(reach)}</Text> : null}
       {step === 'failed' ? <Text style={styles.bad} accessibilityRole="alert">{`${error} Call ${EMERGENCY_NUMBER} now.`}</Text> : null}
     </View>
   );

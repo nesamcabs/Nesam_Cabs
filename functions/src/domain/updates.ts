@@ -31,7 +31,9 @@ const skipOf = (v: unknown): AutoPublishTripType[] => AUTO_PUBLISH_TRIP_TYPES.fi
 
 export function sosRuleOf(settings: unknown): SosRule {
   const r = obj(obj(settings).sos);
-  return { officeAlert: r.officeAlert === true, driverSos: r.driverSos === true, skip: skipOf(r.skip) };
+  // DVF-14 (11 Dec 2026): SOS is on unless the office switches it off (explicit false). A safety button must not
+  // depend on someone remembering to turn it on.
+  return { officeAlert: r.officeAlert !== false, driverSos: r.driverSos !== false, skip: skipOf(r.skip) };
 }
 
 export function lowRatingRuleOf(settings: unknown): LowRatingRule {
