@@ -13,6 +13,7 @@ import { tripSubStatusOf } from './domain/bookingFlow';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { assertDriverEligible, assertScheduleFree, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assignableVehicle, docId } from './marketplace';
+import { assertPartnerVehicleCategory, loadCategoryFacts } from './categoryGuard';
 import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
 import { approved, text } from './shared';
 import { dutyAttachment, refreshShiftSummary } from './localShifts';
@@ -55,6 +56,8 @@ export const vendorAssignDriver = onCall({ timeoutSeconds: 60 }, async (request)
     const when = pickupInstant(b);
     assertDriverEligible(driver, b, scheduleCfg);
     const vehicle = await assignableVehicle(tx, vehicleId, uid, driverId, b);
+    // DVF-34: the booked cab category, as when a driver takes a duty himself (a hatchback never serves a sedan booking).
+    assertPartnerVehicleCategory(vehicle.data, vehicle.id, b, await loadCategoryFacts(tx, b));
     assertScheduleFree(driverHeld, text(driver.name) || 'This driver', b, bookingId, scheduleCfg);
     assertScheduleFree(vehicleHeld, vehicle.number ? `Vehicle ${vehicle.number}` : 'This vehicle', b, bookingId, scheduleCfg);
     // A driver on local duty in this vehicle: a local order of the kind the duty serves joins the duty (and its photo check).

@@ -24,6 +24,7 @@ import { PAYOUT_NOT_SET, CommissionPolicy, partnerPayoutFor, resolveCommission }
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { loadCommissionPolicy } from './commission';
 import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertPartnerVehicleCategory, loadCategoryFacts } from './categoryGuard';
 import { fuelBrandOf, fuelRuleBlocker, fuelRuleOf, fuelServiceOf } from './domain/fuelRule';
 import { CLASS_MATRIX, DutyClass, VEHICLE_CLASSES } from './domain/eligibility';
 import { releaseConfigOf } from './release';
@@ -985,6 +986,8 @@ export async function awardBid(tripId: string, bidId: string, by: { uid: string;
       assertDriverEligible(driver, bk, cfg);
       if (!driver.assignedVehicleId) throw new HttpsError('failed-precondition', 'The driver has no approved vehicle attached.');
       const vehicle = await assignableVehicle(tx, driver.assignedVehicleId, fleetVendorId, bid.driverId, bk);
+      // DVF-34: the vehicle may have changed since the bid was placed; the booked category is checked again.
+      assertPartnerVehicleCategory(vehicle.data, vehicle.id, bk, await loadCategoryFacts(tx, bk), fleetVendorId ? 'vendor_driver' : 'owner');
       const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', bid.driverId), loadHeldDuties(tx, 'assignedVehicleId', vehicle.id)]);
       assertScheduleFree(driverHeld, text(driver.name) || 'The driver', bk, tripId, cfg);
       assertScheduleFree(vehicleHeld, `Vehicle ${vehicle.number}`, bk, tripId, cfg);
