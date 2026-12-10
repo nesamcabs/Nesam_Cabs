@@ -738,6 +738,18 @@ service cloud.firestore {
     }
 
     // ── Bookings ────────────────────────────────────────────────────────────
+    // DVF-07: with settings/security.fleetRedaction on, a vendor's (fleet) driver reads its trips, the open duties, its
+    // priority offers and its bids through getFleetDriverFeed (functions/src/fleetFeed.ts), which leaves out the partner's
+    // payout, commission and margin. The records themselves are then not readable by that driver. Off by default, so the
+    // Driver app build that uses the function can go out first.
+    function fleetRedactionOn() {
+      // A missing settings document means off (a get() on it would fail the whole read).
+      return exists(docPath('settings', 'security'))
+             && get(docPath('settings', 'security')).data.get('fleetRedaction', false) == true;
+    }
+    function fleetLocked() {
+      return isDriver() && get(docPath('drivers', uid())).data.get('vendorId', '') != '' && fleetRedactionOn();
+    }
     function booking(id) {
       return get(docPath('bookings', id)).data;
     }
@@ -838,7 +850,7 @@ service cloud.firestore {
       allow read: if staffFlag('sensitive', 'vendorPayout')
                   || (isSignedIn() && resource.data.customerId == uid())
                   || (isVendor() && resource.data.assignedVendorId == uid())
-                  || (isDriver() && resource.data.assignedDriverId == uid());
+                  || (isDriver() && resource.data.assignedDriverId == uid() && !fleetLocked());
       // A completed trip is financially finalized: operations may only
       // correct its contact details.
       // Operations staff correct contact details here. Approval, rejection,
@@ -912,7 +924,7 @@ service cloud.firestore {
                   || (isApprovedIndependentDriver()
                       && (resource.data.get('assignedDriverId', '') == uid()
                           || (resource.data.status in ['Open', 'Bidding'] && resource.data.audience in ['all', 'drivers'])))
-                  || (isApprovedVendorDriver()
+                  || (isApprovedVendorDriver() && !fleetRedactionOn()
                       && (resource.data.get('assignedDriverId', '') == uid()
                           || (resource.data.status in ['Open', 'Bidding'] && resource.data.audience in ['all', 'drivers'])));
       // Created, priced, claimed and escalated only by the marketplace functions. The one client
@@ -931,7 +943,7 @@ service cloud.firestore {
         allow create, update, delete: if false;
         allow read: if staffFlag('sensitive', 'vendorPayout')
                     || (isVendor() && resource.data.get('vendorId', '') == uid())
-                    || (isDriver() && resource.data.get('driverId', '') == uid());
+                    || (isDriver() && resource.data.get('driverId', '') == uid() && !fleetLocked());
       }
     }
 
@@ -940,7 +952,7 @@ service cloud.firestore {
     // partner (a driver, or on an All-partners duty a vendor) reads only their own offer; every write is the server's.
     match /dispatch_offers/{offerId} {
       allow read: if staffFlag('sensitive', 'vendorPayout')
-                  || (isDriver() && resource.data.get('driverId', '') == uid())
+                  || (isDriver() && resource.data.get('driverId', '') == uid() && !fleetLocked())
                   || (isApprovedVendor() && resource.data.get('vendorPartyId', '') == uid());
       allow write: if false;
     }

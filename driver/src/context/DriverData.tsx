@@ -4,6 +4,7 @@
 import { setPartnerRules } from '../utils/partnerRules';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { refreshFleetFeed } from '../services/fleetFeed';
 import type {
   DriverAccount,
   DriverEarningsSummary,
@@ -141,6 +142,8 @@ export function useDriverData(): DriverDataValue {
 
 export function DriverDataProvider({ account, children }: { account: DriverAccount; children: React.ReactNode }) {
   const driverId = account.driver.id;
+  // DVF-07: a vendor's driver reads trips, duties, offers and bids through the server (no partner money in them).
+  const fleet = !!account.driver.vendorId;
   const presence = account.driver.presenceStatus;
   const dutySince = useDutySince(driverId, presence !== 'Offline');
   // An online driver is shown on riders' maps, whichever page is open.
@@ -165,8 +168,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
           setDispatchOffersError('');
         },
         (e) => setDispatchOffersError(describeError(e, 'Open trips are unavailable right now.')),
+        fleet,
       ),
-    [driverId],
+    [driverId, fleet],
   );
   // When a first-stage countdown ends on this phone, the server is asked to open the duty (it decides by its own clock).
   const priorityDeadlines = priorityOffers.filter((o) => o.priority?.status === 'Offered' && o.priority.stage === 1 && o.priority.endsAtMs > 0).map((o) => `${o.id}:${o.priority!.endsAtMs}`).join(',');
@@ -208,8 +212,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
           setBookingsLoaded(true);
           setBookingsError(describeError(e, 'We couldn’t load your trips.'));
         },
+        fleet,
       ),
-    [driverId],
+    [driverId, fleet],
   );
   useEffect(() => subscribeToPayoutRequests(driverId, setPayouts), [driverId]);
   useEffect(() => subscribeToTripRules(setRules), []);
@@ -231,6 +236,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   );
   useEffect(() => subscribeToDriverLedger(driverId, setLedger, (e) => setWalletError(describeError(e, 'We couldn’t load your earnings.'))), [driverId]);
   useEffect(() => subscribeToDriverNotifications(driverId, setNotifications), [driverId]);
+  // DVF-07: a fleet driver's lists are fetched, not live: a new notification (an assignment, a priority offer) fetches them now.
+  const newestNotice = notifications[0]?.id ?? '';
+  useEffect(() => { if (fleet && newestNotice) void refreshFleetFeed(); }, [fleet, newestNotice]);
   useEffect(() => subscribeToDriverPenalties(driverId, setPenalties), [driverId]);
   // The vehicle this driver drives decides which duties they see. The paired record comes first; an owner driver whose
   // vehicle is not linked yet is judged by the one on their profile, a vendor driver only by the one their vendor paired.
@@ -334,8 +342,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
           setOffersError('');
         },
         (e) => setOffersError(describeError(e, 'Open trips are unavailable right now.')),
+        fleet,
       ),
-    [],
+    [fleet],
   );
   // The live duties (on-demand local/rental) is only shown while the driver can take a trip right now: on duty, with no
   // trip in hand. (A booking for later also marks the driver "On Trip", so the status alone cannot tell.)

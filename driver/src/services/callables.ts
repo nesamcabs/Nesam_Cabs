@@ -22,10 +22,19 @@ export function describeCallError(err: unknown): string {
   return 'The server could not complete the request. Check your connection and try again.';
 }
 
+/** Told after every successful call (services/fleetFeed.ts refreshes a fleet driver's lists after an action). */
+const afterCalls = new Set<(name: string) => void>();
+export function onCallDone(fn: (name: string) => void): () => void {
+  afterCalls.add(fn);
+  return () => { afterCalls.delete(fn); };
+}
+
 /** Calls a booking-server function; a failure becomes an ActionError with a readable message. */
 export async function callFunction<Req, Res>(name: string, data: Req, timeout = 60000): Promise<Res> {
   try {
-    return await callBackend<Req, Res>(name, data, timeout);
+    const result = await callBackend<Req, Res>(name, data, timeout);
+    for (const fn of afterCalls) { try { fn(name); } catch { /* a listener never breaks a call */ } }
+    return result;
   } catch (err) {
     const message = describeCallError(err);
     // The browser console only shows "400 (Bad Request)": in development the server's reason is printed beside it.
