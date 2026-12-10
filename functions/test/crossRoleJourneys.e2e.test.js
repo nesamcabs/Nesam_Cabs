@@ -293,15 +293,22 @@ test('CJ1: Complete 12-step booking-to-completion journey with vendor dispatch a
   assert.ok(Math.abs(bCompleted.fare - 2650) <= 0.011, `fare ${bCompleted.fare}`);
 
   // Customer pays driver directly via UPI
-  const payTotal = bCompleted.fare + 85; // fare + toll = 2867.50
-  const payRes = await call(U.driverFleet, 'recordPayment', {
-    bookingId,
-    amount: payTotal,
-    method: 'UPI',
-    collectorType: 'driver',
-    reference: 'UPI_PAY_001',
-    requestId: rid('pay'),
-  });
+  const payTotal = bCompleted.fare + 85; // fare + toll
+  // Updated 11 Dec 2026 (Phase 0 TEST-01): Trip End now records the balance as the driver's cash by itself (on by default).
+  // The customer paid the driver by UPI, so finance changes the method with a FIN-09 correction (one asks, another approves).
+  const autoCash = await db.doc(`bookings/${bookingId}/payment_transactions/trip_end_cash`).get();
+  let payRes;
+  if (autoCash.exists) {
+    assert.deepEqual([autoCash.data().amount, autoCash.data().collectorType, autoCash.data().method], [payTotal, 'driver', 'Cash']);
+    const asked = await call(U.adminFin, 'requestPaymentCorrection', {
+      requestId: rid('corr'), bookingId, paymentId: 'trip_end_cash', kind: 'method_changed', method: 'UPI', reference: 'UPI_PAY_001',
+      reason: 'Customer paid the driver by UPI, not cash (end-to-end test)',
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked));
+    payRes = asked.data.status === 'Applied' ? asked : await call(U.adminSuper, 'decidePaymentCorrection', { correctionId: asked.data.id, decision: 'approve', note: 'UPI reference checked (end-to-end test)' });
+  } else {
+    payRes = await call(U.driverFleet, 'recordPayment', { bookingId, amount: payTotal, method: 'UPI', collectorType: 'driver', reference: 'UPI_PAY_001', requestId: rid('pay') });
+  }
   assert.equal(payRes.ok, true, JSON.stringify(payRes));
 
   const bPaid = await booking(bookingId);
