@@ -30,6 +30,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   acknowledgeUnassignedAlert: fns.acknowledgeUnassignedAlert,
   migrateMarketplaceVisibility: fns.migrateMarketplaceVisibility,
   backfillFulfilmentRoute: fns.backfillFulfilmentRoute,
+  fillBookingDistricts: fns.fillBookingDistricts,
   // money
   recordPayment: fns.recordPayment,
   setAutoRecordCash: fns.setAutoRecordCash,
@@ -54,6 +55,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   saveFixedRouteFare: fns.saveFixedRouteFare,
   saveServiceRule: fns.saveServiceRule,
   setServiceRuleStatus: fns.setServiceRuleStatus,
+  saveServiceAvailability: fns.saveServiceAvailability,
   quoteBooking: fns.quoteBooking,
   requestPartnerPayout: fns.requestPartnerPayout,
   rebuildPartnerLedger: fns.rebuildPartnerLedger,
@@ -87,6 +89,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // trips
   getCustomerContact: fns.getCustomerContact,
   getCustomerDirectory: fns.getCustomerDirectory,
+  backfillCustomerCodes: fns.backfillCustomerCodes,
   getCustomerSavedPlaces: fns.getCustomerSavedPlaces,
   findCustomerByMobile: fns.findCustomerByMobile,
   revealCustomerNumber: fns.revealCustomerNumber,
@@ -99,6 +102,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   migrateBookingContacts: fns.migrateBookingContacts,
   advanceTrip: fns.advanceTrip,
   setFleetBidding: fns.setFleetBidding,
+  setFleetDuties: fns.setFleetDuties,
   startMetaConnect: fns.startMetaConnect, disconnectMeta: fns.disconnectMeta,
   recordTripTrack: fns.recordTripTrack,
   previewTripEnd: fns.previewTripEnd,
@@ -122,6 +126,8 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   assignIndependentDriver: fns.assignIndependentDriver,
   assignVendor: fns.assignVendor,
   vendorAssignDriver: fns.vendorAssignDriver,
+  requestRoundTripDuty: fns.requestRoundTripDuty,
+  decideDriverTripRequest: fns.decideDriverTripRequest,
   // local duty (continuous local orders for fleet drivers)
   localDutyOptions: fns.localDutyOptions,
   createLocalShift: fns.createLocalShift,
@@ -265,6 +271,11 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   changeVehicleNumber: fns.changeVehicleNumber,
   attachDriverVehicle: fns.attachDriverVehicle,
   backfillIdentityClaims: fns.backfillIdentityClaims,
+  // licence, registration, Aadhaar and PAN: one account each (identityNumbers.ts)
+  checkIdentityNumbers: fns.checkIdentityNumbers,
+  holdIdentityNumbers: fns.holdIdentityNumbers,
+  releaseIdentityNumber: fns.releaseIdentityNumber,
+  listDuplicateNumbers: fns.listDuplicateNumbers,
   // notifications
   sendNotification: fns.sendNotification,
   sendNoticeCampaign: fns.sendNoticeCampaign,
@@ -301,7 +312,7 @@ export const BOOKING_ID_FIELDS = ['bookingId', 'requestId', 'tripId', 'id'] as c
 export const RECONCILES_BOOKING = new Set([
   'createBooking', 'createAdminBooking', 'overrideBookingFare', 'approveBooking', 'rejectBooking', 'cancelBooking', 'updateRefund',
   'assignDriver', 'recordPayment', 'voidPayment', 'advanceTrip', 'driverCustomerNoShow', 'reportDriverMissing', 'overrideReachedPickup', 'officeCloseTrip', 'verifyBoarding', 'awardMarketplaceBid', 'rejectMarketplaceBid', 'postBookingToMarketplace',
-  'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
+  'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'decideDriverTripRequest', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
   'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment', 'payBookingFromWallet',
 ]);
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);

@@ -163,7 +163,7 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
       };
       pushes.push({ id: notifyInTx(tx, toDriver), input: toDriver });
       tellVendor('Round trip request declined', `The NESAM office declined ${text(r.driverName) || 'your driver'}’s round trip request ${text(r.bookingCode)}: ${reason}`);
-      return { status: 'Rejected' as const };
+      return { status: 'Rejected' as const, bookingId: text(r.bookingId) };
     }
 
     // Approve: re-validate everything vendorAssignDriver validates — the booking may have moved on
@@ -232,8 +232,9 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
       bookingId, bookingCode: mine, cta: { label: 'Open trip', page: 'trip', bookingId }, push: true, sentBy: uid,
     };
     pushes.push({ id: notifyInTx(tx, toDriver), input: toDriver });
-    return { status: 'Approved' as const, driverId, driverName: text(driver.name) };
+    return { status: 'Approved' as const, bookingId, driverId, driverName: text(driver.name) };
   });
   await pushAfterCommit(pushes);
-  return { ok: true, status: out.status };
+  // The booking id lets the HTTP API settle the booking straight after the decision.
+  return { ok: true, status: out.status, bookingId: out.bookingId };
 });
