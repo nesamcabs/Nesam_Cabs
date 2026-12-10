@@ -429,7 +429,8 @@ export const decidePartnerRequest = onCall({ timeoutSeconds: 60 }, async (reques
         const entity = db.doc(`${r.entityType === 'driver' ? 'drivers' : 'vehicles'}/${text(r.entityId)}`);
         tx.update(entity, {
           [text(r.field)]: text(r.expiry),
-          ...(r.entityType === 'driver' ? { 'licenseInfo.expiryDate': text(r.expiry) } : {}),
+          // The office approved this date: duty checks trust it from now on (DVF-01).
+          ...(r.entityType === 'driver' ? { 'licenseInfo.expiryDate': text(r.expiry), verifiedLicenseExpiry: text(r.expiry) } : {}),
           ...(text(r.urlField) && text(r.fileUrl) ? { [text(r.urlField)]: text(r.fileUrl) } : {}),
           [`renewals.${text(r.document)}`]: { path: text(r.filePath), url: text(r.fileUrl), expiry: text(r.expiry), approvedAt: stamp, approvedBy: admin.uid },
           updatedAt: stamp,

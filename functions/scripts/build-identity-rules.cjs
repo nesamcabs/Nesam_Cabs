@@ -8,6 +8,14 @@ const path = require('node:path');
 
 function buildIdentityRules(source) {
   let rules = source.replace(/\r\n/g, '\n');
+  // Phase 0 (SEC-13, 11 Dec 2026): firestore.rules now holds the strict identity rules itself, so there is nothing left to
+  // build. The rules are only checked for the markers the identity tests depend on.
+  if (rules.includes('match /identity_claims/{claim}')) {
+    for (const marker of ["allow create: if false; // submitDriverRegistration", "allow create: if false; // registerVehicle", "allow create: if false; // createDriverInvite", 'function driverIdentityOk(id)', 'function vehicleIdentityOk(id)']) {
+      if (!rules.includes(marker)) throw new Error(`identity rules: firestore.rules has the identity block but lacks "${marker}".`);
+    }
+    return rules;
+  }
   const once = (label, find, put) => {
     const parts = rules.split(find);
     if (parts.length !== 2) throw new Error(`identity rules: "${label}" matched ${parts.length - 1} times in firestore.rules. Update this script.`);
@@ -81,7 +89,8 @@ function buildIdentityRules(source) {
   once('driver update closes', "                                        'fleetStatus', 'updatedAt']));\n      allow delete: if can('people') && (isSuperAdmin() || isLegacyStaff());\n",
     "                                        'fleetStatus', 'updatedAt'])));\n      allow delete: if can('people') && (isSuperAdmin() || isLegacyStaff());\n");
 
-  between('driver invites', "      allow create: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver'))) || (\n", '    match /vendor_invites/{phone} {',
+  // Ends before the driver_invite_private block (added after this script was written), which must be kept.
+  between('driver invites', "      allow create: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver'))) || (\n", '    // Aadhaar / PAN a fleet added with an invitation.',
     `      allow create: if false; // createDriverInvite
       allow update: if samePath('licenseNumber') && samePath('phone')
                     && ((changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver')))

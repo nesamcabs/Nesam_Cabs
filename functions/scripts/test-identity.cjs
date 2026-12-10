@@ -1,4 +1,4 @@
-// npm run test:e2e:identity — runs the identity tests (test/identity*.e2e.test.js) against local emulators with the STRICT rules built from
+// npm run test:e2e:identity — runs the identity tests (test/identity*.e2e.test.js, test/sec13Hardening.e2e.test.js) against local emulators with the STRICT rules built from
 // the current firestore.rules, in a temporary folder with its own ports. Needs Java on the PATH. Nothing outside the
 // temporary folder is written, and no service credential is passed on.
 const fs = require('node:fs');
@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(dir, 'firebase.json'), JSON.stringify({
 
 const env = { ...process.env, IDENTITY_LIB: path.join(functionsDir, 'lib'), METADATA_SERVER_DETECTION: 'none' };
 for (const key of ['NESAM_SERVICE_ACCOUNT', 'FIREBASE_SERVICE_ACCOUNT', 'GOOGLE_APPLICATION_CREDENTIALS']) delete env[key];
-const tests = ['identity.e2e.test.js', 'identityBackfill.e2e.test.js'].map((name) => `\\"${path.join(functionsDir, 'test', name)}\\"`).join(' ');
+const tests = ['identity.e2e.test.js', 'identityBackfill.e2e.test.js', 'sec13Hardening.e2e.test.js'].map((name) => `\\"${path.join(functionsDir, 'test', name)}\\"`).join(' ');
 const run = spawnSync(`npx firebase-tools@13 emulators:exec --config firebase.json --project demo-nesam-ocr --only auth,firestore "node --test --test-concurrency=1 ${tests}"`, { cwd: dir, env, stdio: 'inherit', shell: true });
 fs.rmSync(dir, { recursive: true, force: true });
 process.exit(run.status ?? 1);

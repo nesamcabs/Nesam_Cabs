@@ -267,7 +267,9 @@ service cloud.firestore {
         partnerApprove(type, 'approveDriverDocs'),
         partnerEdit(type),
         ['status', 'fleetStatus'],
-        ['approvalStatus', 'docStatus', 'verified', 'rejectionReason', 'reviewedAt', 'approvedAt']);
+        // verifiedLicenseExpiry: the licence date the office approved, which duty checks use while a newer date waits
+        // for review (DVF-01). Written only with an approval decision, never by the driver or the fleet.
+        ['approvalStatus', 'docStatus', 'verified', 'rejectionReason', 'reviewedAt', 'approvedAt', 'verifiedLicenseExpiry']);
     }
     // Financial records: payments, payouts, ledger, invoices, penalties.
     function canReadFinance() {
@@ -404,15 +406,15 @@ service cloud.firestore {
       allow read: if isAdmin()
                   || (isSignedIn() && authPhone() == phone)
                   || (isVendor() && resource.data.vendorId == uid());
-      allow create: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver'))) || (
-                       isApprovedVendor()
-                       && request.resource.data.vendorId == uid()
-                       && request.resource.data.get('preApproved', false) == false
-                     );
-      allow update, delete: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver')))
-                             || (isVendor() && resource.data.vendorId == uid()
-                                 && request.resource.data.get('vendorId', uid()) == uid()
-                                 && request.resource.data.get('preApproved', false) == false);
+      // SEC-13: an invitation is made and withdrawn only by the server (createDriverInvite / revokeDriverInvite), which holds
+      // its licence number for that phone. Nobody, the Master included, writes one or changes its number or phone here.
+      allow create: if false; // createDriverInvite
+      allow update: if samePath('licenseNumber') && samePath('phone')
+                    && ((changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver')))
+                        || (isVendor() && resource.data.vendorId == uid()
+                            && request.resource.data.get('vendorId', uid()) == uid()
+                            && request.resource.data.get('preApproved', false) == false));
+      allow delete: if false; // revokeDriverInvite
     }
 
     // Aadhaar / PAN a fleet added with an invitation. Written by the server only; read like driver_private.
@@ -494,15 +496,11 @@ service cloud.firestore {
               'totalFleetSize', 'gstin', 'panNumber', 'submittedAt',
               'createdAt', 'updatedAt'];
     }
-    function vendorInvitePreApproved() {
-      return authPhone() != ''
-             && exists(docPath('vendor_invites', authPhone()))
-             && get(docPath('vendor_invites', authPhone())).data.get('preApproved', false) == true;
-    }
     // Submission (spec page 13): business + account details and at least one
-    // vehicle with its documents, stamped with server time. Goes to
-    // PENDING_APPROVAL, or straight to APPROVED for an admin pre-approved
-    // phone number on a first submission.
+    // vehicle with its documents, stamped with server time. Always goes to
+    // PENDING_APPROVAL: only NESAM staff approve a partner (SEC-13). The older
+    // "pre-approved invitation" shortcut let the partner's own app write APPROVED;
+    // the Partner app has submitted PENDING_APPROVAL only since it was retired.
     function vendorSubmitOk() {
       let d = request.resource.data;
       return d.submittedAt == request.time
@@ -510,10 +508,7 @@ service cloud.firestore {
              && d.fleet.vehicles is list
              && d.fleet.vehicles.size() > 0
              && d.fleet.vehicles.size() <= 100
-             && (d.status == 'PENDING_APPROVAL'
-                 || (d.status == 'APPROVED'
-                     && resource.data.status in ['INCOMPLETE', 'Pending']
-                     && vendorInvitePreApproved()));
+             && d.status == 'PENDING_APPROVAL';
     }
     // Sign-up with a vehicle number: a phone-verified owner creates its own vendor document,
     // already submitted for review (PENDING_APPROVAL) and listing at least one vehicle. Only the
@@ -604,35 +599,68 @@ service cloud.firestore {
       allow delete: if can('people') && canAct('Vendors', 'edit');
     }
 
+    // ── One licence, one Driver ID; one registration number, one Car ID (SEC-13) ──
+    // Records are created and numbers written only by the server (functions/src/identityRegistration.ts). These hold
+    // for everyone in a browser or app, the Master account included. Existing records need their claims filled in
+    // (backfillIdentityClaims) before these rules are published: see NESAM_PHASE_0_IMPLEMENTATION/10_PRODUCTION_DEPLOYMENT_PLAN.md.
+    match /identity_claims/{claim} {
+      allow read, write: if false;
+      match /events/{event} { allow read, write: if false; }
+    }
+    match /identity_owners/{record} { allow read, write: if false; }
+    function samePath(path) {
+      return request.resource.data.get(path, null) == resource.data.get(path, null);
+    }
+    function becomes(key) {
+      return request.resource.data.get(key, '') == 'Approved' && resource.data.get(key, '') != 'Approved';
+    }
+    // The record's number is the one it was claimed with.
+    function claimProven(id, field, value) {
+      return exists(docPath('identity_owners', id))
+             && value is string
+             // The server writes lower-case hex; toHexString() here gives upper case.
+             && get(docPath('identity_owners', id)).data.get(field, '') == hashing.sha256(value).toHexString().lower()
+             && get(docPath('identity_owners', id)).data.get('blocked', false) == false;
+    }
+    function driverNumbersKept() {
+      return samePath('licenseNumber') && samePath(['licenseInfo', 'number'])
+             && (samePath('license') || request.resource.data.get('license', '') == 'Submitted')
+             && samePath('vehicleNumber') && samePath(['vehicleInfo', 'vehicleNumber']);
+    }
+    function driverApprovalProven(id) {
+      return !(becomes('status') || becomes('docStatus') || becomes('approvalStatus'))
+             || claimProven(id, 'licenceDigest', request.resource.data.get('licenseNumber', ''));
+    }
+    function vehicleApprovalProven(id) {
+      return !(becomes('docStatus') || becomes('approvalStatus'))
+             || claimProven(id, 'vehicleDigest', request.resource.data.get('vehicleNumber', ''));
+    }
+
+    // The comparisons are made only when a request touches those fields: a staff save has little room left under the
+    // limit of 1,000 expressions for one request.
+    function driverIdentityOk(id) {
+      let touched = request.resource.data.diff(resource.data).affectedKeys();
+      return (!touched.hasAny(['licenseNumber', 'licenseInfo', 'license', 'vehicleNumber', 'vehicleInfo']) || driverNumbersKept())
+             && (!touched.hasAny(['status', 'docStatus', 'approvalStatus']) || driverApprovalProven(id));
+    }
+    function vehicleIdentityOk(id) {
+      let touched = request.resource.data.diff(resource.data).affectedKeys();
+      return !touched.hasAny(['vehicleNumber', 'number'])
+             && (!touched.hasAny(['docStatus', 'approvalStatus']) || vehicleApprovalProven(id));
+    }
+
     // ── Drivers ─────────────────────────────────────────────────────────────
-    function driverInvite() {
-      return get(docPath('driver_invites', authPhone())).data;
-    }
-    function hasDriverInvite() {
-      return authPhone() != '' && exists(docPath('driver_invites', authPhone()));
-    }
-    // A self-registering driver may only claim a vendor link / pre-approval
-    // that an invite for their own verified phone number grants.
-    function driverSelfCreateOk() {
-      let d = request.resource.data;
-      let vendorOk = d.get('vendorId', '') == ''
-                     || (hasDriverInvite() && driverInvite().get('vendorId', '') == d.vendorId);
-      let statusOk = d.status == 'Pending'
-                     || (d.status == 'Approved' && hasDriverInvite()
-                         && driverInvite().get('preApproved', false) == true);
-      return d.role == 'driver' && vendorOk && statusOk
-             && d.get('verified', false) == false
-             && d.get('walletBalance', 0) == 0
-             && d.get('docStatus', 'Pending') == 'Pending'
-             // The review history is the office's: the admin trusts the document decisions saved in it.
-             && !d.keys().hasAny(['bank', 'identity', 'approvalStatus', 'approvalHistory'])
-             && d.get('rating', 5) == 5 && d.get('totalTrips', 0) == 0;
-    }
     match /drivers/{id} {
-      allow create: if (can('people') && staffFlag('partnerRights', 'createDriver')) || (isOwner(id) && driverSelfCreateOk());
+      // Only the server creates a Driver ID: submitDriverRegistration (the driver's own sign-up, including an invitation,
+      // whose approval it checks against the licence the office approved) and officeCreateDriver. A client never writes
+      // its own status, fleet, role or money at sign-up.
+      allow create: if false; // submitDriverRegistration / officeCreateDriver
       allow read: if isOwner(id) || isAdmin()
                   || (isVendor() && resource.data.vendorId == uid());
-      allow update: if (can('people') && staffDriverOk())
+      // The Master has a statement of their own, first. It allows nothing the long statement would not, and keeps within
+      // the rules' limit of 1,000 expressions for one request. The identity conditions are on both.
+      allow update: if isSuperAdmin() && driverIdentityOk(id);
+      allow update: if driverIdentityOk(id) && ((can('people') && staffDriverOk())
                     // Vehicle pairing from the admin fleet screen.
                     || ((changes('fleet', 'Vehicles') || changes('fleet', 'Partners & Fleet') || (can('fleet') && staffFlag('fleetSwap', 'vehicle'))) && onlyChanges(['assignedVehicleId', 'assignedVehicleNumber', 'updatedAt']))
                     // The driver edits profile/KYC/presence, never approval —
@@ -652,6 +680,8 @@ service cloud.firestore {
                             && unchanged('licenseExpiry') && unchanged('vehicleNumber') && unchanged('vehicleType')
                             || request.resource.data.docStatus == 'Pending')
                         && (unchanged('docStatus') || request.resource.data.docStatus == 'Pending')
+                        // Presence is one of the driver app's three states (DVF-08); the server decides who is really on a trip.
+                        && (unchanged('presenceStatus') || request.resource.data.presenceStatus in ['Online', 'Offline', 'On Trip'])
                         // A saved cab fuel type is changed only by the office.
                         && (!(resource.data.get('vehicleInfo', null) is map)
                             || resource.data.vehicleInfo.get('fuelType', '') == ''
@@ -659,7 +689,7 @@ service cloud.firestore {
                     // The owning vendor manages fleet-side fields only.
                     || (isApprovedVendor() && resource.data.get('vendorId', '') == uid()
                         && onlyChanges(['assignedVehicleId', 'assignedVehicleNumber',
-                                        'fleetStatus', 'updatedAt']));
+                                        'fleetStatus', 'updatedAt'])));
       allow delete: if can('people') && (isSuperAdmin() || isLegacyStaff());
     }
 
@@ -688,16 +718,13 @@ service cloud.firestore {
       allow read: if isAdmin()
                   || (isVendor() && resource.data.get('vendorId', '') == uid())
                   || (isDriver() && resource.data.get('assignedDriverId', '') == uid());
-      allow create: if (can('fleet') && staffFlag('partnerRights', 'createVehicle')) || (
-                       isApprovedVendor()
-                       && request.resource.data.vendorId == uid()
-                       && request.resource.data.docStatus == 'Pending'
-                       && !request.resource.data.keys().hasAny(vehicleReviewKeys())
-                     );
+      // Only the server creates a Car ID and writes its registration number (registerVehicle / changeVehicleNumber).
+      allow create: if false; // registerVehicle
       // A vendor may change operational fields freely; any other change
-      // (number, category, documents, expiries…) sends the vehicle back to
-      // document review.
-      allow update: if (can('fleet')
+      // (category, documents, expiries…) sends the vehicle back to
+      // document review. The number never changes here, and approval needs the record's own claim.
+      allow update: if isSuperAdmin() && vehicleIdentityOk(vehicleId);
+      allow update: if vehicleIdentityOk(vehicleId) && ((can('fleet')
                         && staffPartnerOk('Vehicles',
                                           partnerApprove('Vehicles', 'approveVehicleDocs'),
                                           partnerEdit('Vehicles') || idHasRight('createVehicle'),
@@ -720,7 +747,7 @@ service cloud.firestore {
                         && (unchanged('status') || resource.data.get('accountStatus', 'Active') == 'Active')
                         && ((unchanged('docStatus')
                              && onlyChanges(['status', 'assignedDriverId', 'assignedDriverName', 'updatedAt']))
-                            || request.resource.data.docStatus == 'Pending'));
+                            || request.resource.data.docStatus == 'Pending')));
       // Approved or driver-paired vehicles may be referenced by trips: the
       // vendor deactivates them instead of deleting.
       allow delete: if (can('fleet') && (isSuperAdmin() || isLegacyStaff()))

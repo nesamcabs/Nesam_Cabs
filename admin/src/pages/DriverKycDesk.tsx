@@ -218,6 +218,8 @@ export default function DriverKycDesk() {
         verified: true,
         rejectionReason: "",
         approvedAt: new Date().toISOString(),
+        // The licence date the office has now seen: duty checks use it while a newer upload waits for review (DVF-01).
+        ...(d.licenseExpiry !== undefined ? { verifiedLicenseExpiry: d.licenseExpiry } : {}),
       });
       if (ok) {
         await notifyDriver(
