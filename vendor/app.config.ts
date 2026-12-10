@@ -26,6 +26,9 @@ const config: ExpoConfig = {
   android: {
     package: 'com.nesamtours.vendor',
     versionCode: 1,
+    // DVF-24 (11 Dec 2026): no Android cloud backup of app data (it would carry the sign-in session and stored trip data to
+    // another phone). A reinstall asks the user to sign in again.
+    allowBackup: false,
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
