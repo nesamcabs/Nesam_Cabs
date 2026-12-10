@@ -38,6 +38,8 @@ import { bookingRulesOf, endPointOf, lateArrivalChargeOf, reachedBlocker, tripEn
 import { distanceKm } from './domain/verification';
 import { KmCheck, kmCheck } from './domain/kmCheck';
 import { tripEndCash } from './domain/tripEndCash';
+import { HELD_REASON_TEXT, sortTolls, storagePathOf, receiptIsForTrip, tollRulesOf } from './domain/tollEvidence';
+import { findUploadedPhoto } from './photoStorage';
 
 // Operational limits. All are staff-configurable in settings/operations; these defaults are the
 // working values in the Tariff & Operations spec (pickup radius 3 km, subject to confirmation).
@@ -119,7 +121,9 @@ function partnerPayoutAtEnd(b: DocumentData, pricing: PricingSnapshot, partnerPa
  */
 export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | null | undefined, input: Record<string, any>, stamp: unknown, geo: unknown,
   // A metered Local ride (domain/tripMeter.ts): the instant it ended and the rental extra hours to bill.
-  auto?: { endMs: number; extraHours: number }): Record<string, unknown> {
+  auto?: { endMs: number; extraHours: number },
+  // DVF-02: what decides which toll lines reach the customer's bill (domain/tollEvidence.ts).
+  evidence?: TollEvidence): Record<string, unknown> {
   // The driver's input at Trip End is the total trip kilometres. A closing odometer reading is
   // optional and is used only to flag an unusual entry for review.
   const end = input.endOdometer;
@@ -137,6 +141,10 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
     throw new HttpsError('invalid-argument', 'Enter the total kilometres driven for the whole trip.', { code: 'total-km-required' });
   }
   const tolls = input.tolls != null ? tollsOf(input.tolls) : (Array.isArray(b.tolls) ? (b.tolls as TollIn[]) : []);
+  // DVF-02: only lines with evidence are billed; the rest are kept as held for the office.
+  const sorted = evidence
+    ? sortTolls(tolls, { driverId: String(b.assignedDriverId ?? ''), bookingId: evidence.bookingId, reviewAbove: evidence.reviewAbove, approved: Array.isArray(b.tollApprovals) ? b.tollApprovals.map(String) : [], missing: evidence.missing })
+    : { billed: tolls, held: [] };
   const driven = start > 0 && hasEnd ? end - start : null;
   const discrepancy = typeof totalKm === 'number' && driven !== null && Math.abs(driven - totalKm) > Math.max(5, totalKm * 0.1);
   let money: Record<string, unknown> = {};
@@ -184,8 +192,8 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
   // A district local fare says which receipts are billed on top: a toll the fare already includes is never billed twice.
   const local = pricing?.localFare;
   const receiptTotal = local
-    ? billableReceipts(tolls, { tollsAtActuals: local.tollsAtActuals, parkingAtActuals: local.parkingAtActuals, prepaidToll: local.tollPaise / 100, prepaidEntry: local.airportPaise / 100 })
-    : tolls.reduce((s, t) => s + t.amount, 0);
+    ? billableReceipts(sorted.billed, { tollsAtActuals: local.tollsAtActuals, parkingAtActuals: local.parkingAtActuals, prepaidToll: local.tollPaise / 100, prepaidEntry: local.airportPaise / 100 })
+    : sorted.billed.reduce((s, t) => s + t.amount, 0);
   // An Hourly Rental keeps a record of the time it used against the package, measured from the server's own start stamp.
   // On a metered ride the extra hours are already inside the fare; otherwise the office bills them at actuals.
   let rentalUsage = rentalUsageOf(b, (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null, endMs) as unknown as Record<string, unknown> | null;
@@ -197,7 +205,37 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
     ...(rentalUsage ? { rentalUsage } : {}),
     ...(typeof totalKm === 'number' ? { totalKm, ...(discrepancy ? { distanceDiscrepancy: { odometerKm: driven, enteredKm: totalKm, flaggedAt: Timestamp.now() } } : {}) } : {}),
     ...money, tolls, tollCharges: receiptTotal,
+    // DVF-02: lines not billed, with the reason; the office reviews them (FIN-09 correction workflow after completion).
+    tollsHeld: sorted.held.map((h) => ({ id: h.id, name: h.name, amount: h.amount, reason: h.reason, reasonText: HELD_REASON_TEXT[h.reason] })),
+    ...(sorted.held.length ? { tollReview: { required: true, count: sorted.held.length, amount: Math.round(sorted.held.reduce((s, h) => s + h.amount, 0) * 100) / 100 } } : {}),
   };
+}
+
+export interface TollEvidence { bookingId: string; reviewAbove: number; missing: ReadonlySet<string> }
+
+type ReceiptLookup = (path: string) => Promise<'found' | 'missing' | 'unknown'>;
+/** Whether a receipt photo is really in Storage. A Storage error is 'unknown': it never holds a toll back by itself. */
+let receiptLookup: ReceiptLookup = async (path) => {
+  const r = await findUploadedPhoto(path);
+  return r.found ? 'found' : r.problem === 'missing' ? 'missing' : 'unknown';
+};
+/** Tests only: answers the Storage question without Storage. */
+export const setReceiptLookup = (fn: ReceiptLookup) => { receiptLookup = fn; };
+
+/**
+ * DVF-02: the facts the toll sorting needs, gathered before the transaction (Storage is not part of it): the office's
+ * approval limit and the receipt photos that are not in Storage.
+ */
+export async function tollEvidenceFor(bookingId: string, driverId: string, tolls: unknown, ops: Record<string, unknown> | undefined): Promise<TollEvidence> {
+  const missing = new Set<string>();
+  const lines = (Array.isArray(tolls) ? tolls : []).slice(0, 20) as { receiptPhotoUrl?: unknown }[];
+  await Promise.all(lines.map(async (l) => {
+    if (!receiptIsForTrip(l.receiptPhotoUrl, driverId, bookingId)) return;
+    const path = storagePathOf(l.receiptPhotoUrl);
+    const seen = await Promise.race([receiptLookup(path).catch(() => 'unknown' as const), new Promise<'unknown'>((r) => setTimeout(() => r('unknown'), 5000))]);
+    if (seen === 'missing') missing.add(path);
+  }));
+  return { bookingId, reviewAbove: tollRulesOf(ops).reviewAbove, missing };
 }
 
 
@@ -275,7 +313,8 @@ async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<
   if (localModeOf(b)) throw new HttpsError('failed-precondition', 'A Local or Rental ride is billed by the trip meter.');
   const [privatePricing, payments, cashSwitch] = await Promise.all([db.runTransaction((tx) => loadPrivatePricing(tx, bookingId)), txnsRef(bookingId).get(), tripPaymentsRef().get()]);
   const totalKm = Number(input.totalKm);
-  const update = buildTripEnd(b, privatePricing, { totalKm, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null);
+  const evidence = await tollEvidenceFor(bookingId, driver.uid, input.tolls ?? b.tolls, (await db.doc('settings/operations').get()).data());
+  const update = buildTripEnd(b, privatePricing, { totalKm, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null, undefined, evidence);
   const check = typedKmCheck(b, privatePricing, totalKm);
   if (check.level === 'block') throw new HttpsError('invalid-argument', kmBlockedText(check), { code: 'km-blocked', bookedKm: check.bookedKm });
   const after: DocumentData = { ...b, ...update, ...(check.level === 'confirm' ? { fareReview: { required: true } } : {}) };
@@ -288,6 +327,8 @@ async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<
     ...(final?.bill ? { bill: final.bill, coveredKm: final.coveredKm, extraKm: final.extraKm, paid: summary.totalPaid } : {}),
     ok: true, km: totalKm, bookedKm: check.bookedKm, kmCheck: check.level, fare: Number(after.fare) || 0,
     tolls: Number(after.tollCharges) || 0, toCollect: summary.balanceDue, autoRecord: record.amount > 0,
+    // DVF-02: receipts that will not be billed, with the reason, so the driver can fix them before ending the trip.
+    heldTolls: after.tollsHeld ?? [],
     companyPays: record.skip === 'company-pays', method: b.paymentMethod === 'UPI' ? 'UPI' : 'Cash',
   };
 }
@@ -306,13 +347,14 @@ export const previewTripEnd = onCall({ timeoutSeconds: 60 }, async (request) => 
     txnsRef(bookingId).get(),
   ]);
   const meter = meterOf(b, privatePricing, trackPointsOf(track.docs), endMs, fixOf(input.location))!;
-  const update = buildTripEnd(b, privatePricing, { totalKm: meter.km, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null, { endMs, extraHours: meter.extraHours });
+  const evidence = await tollEvidenceFor(bookingId, String(b.assignedDriverId ?? ''), input.tolls ?? b.tolls, (await db.doc('settings/operations').get()).data());
+  const update = buildTripEnd(b, privatePricing, { totalKm: meter.km, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null, { endMs, extraHours: meter.extraHours }, evidence);
   const after: DocumentData = { ...b, ...update };
   const { summary } = derivedPaymentFields(after, payments.docs.map((d) => ({ ...d.data(), id: d.id })));
   // The driver is told the totals only: how the fare is built up is for the customer.
   return {
     ok: true, endAtMs: endMs, km: meter.km, usedMinutes: meter.usedMinutes, packageHours: meter.packageHours, extraHours: meter.extraHours,
-    fare: Number(after.fare) || 0, toCollect: summary.balanceDue, review: !!meter.review,
+    fare: Number(after.fare) || 0, toCollect: summary.balanceDue, review: !!meter.review, heldTolls: after.tollsHeld ?? [],
   };
 });
 
@@ -330,6 +372,12 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
   await assertDriverAppVersion(input.appVersion, effectivePlatform(platform, request.rawRequest));
   // DVF-05: whether the office has allowed the older trip-closing screen for a while (off by default).
   const legacyClose = to === 'Trip Ended' ? (await securitySettings()).legacyTripClose : false;
+  // DVF-02: the toll evidence (Storage lookups happen outside the transaction).
+  let evidence: TollEvidence | undefined;
+  if (to === 'Trip Ended') {
+    const [pre, ops] = await Promise.all([db.doc(`bookings/${bookingId}`).get(), db.doc('settings/operations').get()]);
+    evidence = await tollEvidenceFor(bookingId, driver.uid, input.tolls ?? pre.data()?.tolls, ops.data());
+  }
 
   const ref = db.doc(`bookings/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -479,7 +527,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       }
       update = meter
         ? {
-          ...base, ...buildTripEnd(b, privatePricing, { ...input, endOdometer: undefined, totalKm: meter.km }, stamp, geo, { endMs, extraHours: meter.extraHours }),
+          ...base, ...buildTripEnd(b, privatePricing, { ...input, endOdometer: undefined, totalKm: meter.km }, stamp, geo, { endMs, extraHours: meter.extraHours }, evidence),
           tripMeter: {
             schema: 1, billedKm: meter.km, basis: meter.basis, gpsKm: meter.measure.km, gapKm: meter.measure.gapKm, quality: meter.measure.quality,
             coverage: meter.measure.coverage, points: meter.measure.points, mocked: meter.measure.mocked, usedMinutes: meter.usedMinutes,
@@ -487,7 +535,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
           },
           ...(meter.review && !b.fareReview ? { fareReview: { required: true, reason: meter.review, at: Timestamp.now() } } : {}),
         }
-        : { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
+        : { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo, undefined, evidence) };
       // Confirmed although it differs from the booking: the fare is flagged for the office to check.
       if (kmFlag && !update.fareReview) update = { ...update, fareReview: { required: true, reason: kmReviewReason(Number(input.totalKm), kmFlag), at: Timestamp.now() } };
       if (meter && tail.length) tx.set(trackRef(bookingId).doc(String(tail[0]!.t)), { points: tail, at: Timestamp.now() });
@@ -700,6 +748,9 @@ export const officeCloseTrip = onCall({ timeoutSeconds: 60 }, async (request) =>
   }
   const ref = db.doc(`bookings/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
+  // DVF-02: the driver's toll lines are sorted the same way; the office's own lines (OFFICE-…) are its decision.
+  const [preClose, opsClose] = await Promise.all([ref.get(), db.doc('settings/operations').get()]);
+  const evidence = await tollEvidenceFor(bookingId, String(preClose.data()?.assignedDriverId ?? ''), preClose.data()?.tolls, opsClose.data());
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
     const [snap, privatePricing] = await Promise.all([tx.get(ref), loadPrivatePricing(tx, bookingId)]);
@@ -712,7 +763,7 @@ export const officeCloseTrip = onCall({ timeoutSeconds: 60 }, async (request) =>
     if (b.status !== 'Ongoing') throw new HttpsError('failed-precondition', 'Only a trip that is on the road can be closed here. Assigned trips start in the driver app.', { code: 'not-ongoing' });
     const stamp = FieldValue.serverTimestamp();
     const existing = Array.isArray(b.tolls) ? (b.tolls as TollIn[]) : [];
-    const fields = buildTripEnd(b, privatePricing, { totalKm, tolls: [...existing, ...lines] }, stamp, null);
+    const fields = buildTripEnd(b, privatePricing, { totalKm, tolls: [...existing, ...lines] }, stamp, null, undefined, evidence);
     const summary = closeSummaryOf(b, fields);
     if (dryRun) return { duplicate: false, summary };
     const label = text(b.bookingId) || bookingId;

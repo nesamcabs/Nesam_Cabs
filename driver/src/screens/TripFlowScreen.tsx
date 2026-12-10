@@ -630,6 +630,11 @@ function TripFlow({ trip, detailsOnly = false, onClose }: { trip: TripDetails; d
           <>
             <CollectBox amount={typedBill.toCollect} companyPays={typedBill.companyPays} />
             {typedBill.kmCheck === 'confirm' ? <NxInfo tone="amber" icon="alert" style={{ marginTop: 12 }}>The office will check this trip before the payment is recorded.</NxInfo> : null}
+            {typedBill.heldTolls?.length ? (
+              <NxInfo tone="amber" icon="alert" style={{ marginTop: 12 }}>
+                {`Not added to the bill: ${typedBill.heldTolls.map((h) => `${h.name} ${formatINR(h.amount)} (${h.reasonText})`).join(', ')}. Add the receipt photo, or the office will check it.`}
+              </NxInfo>
+            ) : null}
           </>
         ) : (
           <View style={{ marginTop: 14 }}>

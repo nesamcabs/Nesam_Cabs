@@ -67,6 +67,8 @@ export interface TypedBill {
   autoRecord: boolean;
   companyPays: boolean;
   method: 'Cash' | 'UPI';
+  /** DVF-02: receipts the server will not bill, with the reason (a newer server only). */
+  heldTolls?: { id: string; name: string; amount: number; reasonText: string }[];
 }
 
 /** What the typed kilometres come to, before the trip is closed. Refused when they are far beyond the booking. */

@@ -305,6 +305,8 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // local taxi
   rateDriver: fns.rateDriver, reviewDriverRating: fns.reviewDriverRating,
   customerDriverPhotos: fns.customerDriverPhotos,
+  // Driver / vendor / fleet P1 fixes (11 Dec 2026)
+  approveTripToll: fns.approveTripToll,
 });
 
 /** Names whose result changes a booking, so the booking is reconciled right after the call. */
