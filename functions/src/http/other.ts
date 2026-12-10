@@ -8,6 +8,7 @@ import { runUnassignedAlerts, clearResolvedFlags } from '../scheduler';
 import { runLeadSweep } from '../leadSweep';
 import { reconcileBacklog, runPeriodicJobs } from '../jobs';
 import { handleRazorpayEvent, razorpayWebhookValid } from '../payments';
+import { HEARTBEAT_DOC, heartbeatHealth, heartbeatStateOf } from '../heartbeat';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, cronAuthorized, header, safeEqual, sendError, sendJson } from './util';
 
 export { metaCallback } from '../metaConnect';
@@ -27,10 +28,19 @@ export async function health(req: ApiRequest, res: ApiResponse): Promise<void> {
     /* not initialised */
   }
   const serviceAccount = Boolean((process.env.NESAM_SERVICE_ACCOUNT ?? process.env.FIREBASE_SERVICE_ACCOUNT ?? '').trim());
+  // Phase 0: whether the server's job clock is running (system/heartbeat). An uptime monitor alerts on "stale": true.
+  let heartbeat: ReturnType<typeof heartbeatHealth> | { error: string } = { error: 'unread' };
+  try {
+    const d = (await db.doc(HEARTBEAT_DOC).get()).data();
+    heartbeat = heartbeatHealth(heartbeatStateOf(d), Date.now(), d?.lastFailed);
+  } catch {
+    heartbeat = { error: 'unreadable' };
+  }
   sendJson(res, 200, {
     ok: true, time: new Date().toISOString(), auth: { projectId, serviceAccount },
     cors: { origin: origin || null, allowed: corsAllowed },
     release: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7) || null,
+    heartbeat,
   });
 }
 

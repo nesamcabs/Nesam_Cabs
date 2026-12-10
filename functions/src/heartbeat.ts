@@ -11,6 +11,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { send as queueSend } from '@vercel/queue';
 import { db } from './admin';
 import { runPeriodicJobs } from './jobs';
+import { notify } from './notify';
 
 export const HEARTBEAT_DOC = 'system/heartbeat';
 export const HEARTBEAT_KIND = 'heartbeat';
@@ -22,13 +23,53 @@ const EARLY_OK_MS = 30_000;
 /** The queue the priority dispatch already uses (vercel.json); the message is told apart by its `kind`. */
 const QUEUE_TOPIC = 'priority-dispatch';
 
-export interface HeartbeatState { lastStartedMs: number; lastFinishedMs: number; leaseUntilMs: number; nextStep: number }
+export interface HeartbeatState {
+  lastStartedMs: number; lastFinishedMs: number; leaseUntilMs: number; nextStep: number;
+  /** When each job last ran (jobs.ts JOB_CADENCE_MS). */
+  jobRuns: Record<string, number>;
+  /** Runs in a row each job has failed. */
+  failStreak: Record<string, number>;
+}
+
+/** A gap this long between two runs means the clock stopped: the office is told (Phase 0 monitoring). */
+export const HEARTBEAT_GAP_ALERT_MS = 30 * 60_000;
+/** A job failing this many runs in a row is reported to the office once a day. */
+export const FAIL_STREAK_ALERT = 3;
+/** /api/health calls the clock stale after this long without a finished run. */
+export const HEARTBEAT_STALE_MS = 30 * 60_000;
+
+const numbers = (v: unknown): Record<string, number> => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v as Record<string, unknown> : {})
+  .filter(([, n]) => typeof n === 'number' && Number.isFinite(n)).map(([k, n]) => [k, n as number]));
 
 const ms = (v: unknown): number => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 export function heartbeatStateOf(d: Record<string, unknown> | undefined): HeartbeatState {
   const step = Number(d?.nextStep);
-  return { lastStartedMs: ms(d?.lastStartedAt), lastFinishedMs: ms(d?.lastFinishedAt), leaseUntilMs: ms(d?.leaseUntil), nextStep: Number.isInteger(step) && step >= 0 ? step : 0 };
+  return {
+    lastStartedMs: ms(d?.lastStartedAt), lastFinishedMs: ms(d?.lastFinishedAt), leaseUntilMs: ms(d?.leaseUntil), nextStep: Number.isInteger(step) && step >= 0 ? step : 0,
+    jobRuns: numbers(d?.jobRuns), failStreak: numbers(d?.failStreak),
+  };
+}
+
+/** Jobs failing again this run, with their new streak; a job that ran cleanly starts again from 0. Pure, for the tests. */
+export function nextFailStreak(before: Record<string, number>, report: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = { ...before };
+  for (const [name, v] of Object.entries(report)) {
+    if (name.startsWith('_')) continue;
+    out[name] = v && typeof v === 'object' && 'error' in (v as object) ? (before[name] ?? 0) + 1 : 0;
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, n]) => n > 0));
+}
+
+/** What /api/health says about the clock. Pure, for the tests. */
+export function heartbeatHealth(s: HeartbeatState, now: number, lastFailed: unknown) {
+  const age = s.lastFinishedMs ? now - s.lastFinishedMs : null;
+  return {
+    lastFinishedAt: s.lastFinishedMs ? new Date(s.lastFinishedMs).toISOString() : null,
+    ageMinutes: age === null ? null : Math.round(age / 60_000),
+    stale: age === null || age > HEARTBEAT_STALE_MS,
+    failing: Array.isArray(lastFailed) ? lastFailed.filter((x) => typeof x === 'string').slice(0, 10) : [],
+  };
 }
 
 /**
@@ -110,17 +151,37 @@ export async function runHeartbeat(source: 'queue' | 'call', budgetMs: number): 
   }
   // The next wake-up first, so a run cut off by the time limit still leaves the clock going.
   await scheduleHeartbeat(now + HEARTBEAT_EVERY_MS);
+  // The clock had stopped (no run for 30 minutes or more): the office hears it once, with how long.
+  if (state.lastStartedMs && now - state.lastStartedMs >= HEARTBEAT_GAP_ALERT_MS) {
+    const minutes = Math.round((now - state.lastStartedMs) / 60_000);
+    await notify({
+      recipientType: 'admin', recipientId: 'admin', category: 'general', severity: 'warning', sound: 'general', push: true,
+      title: 'Server jobs were paused', message: `The automatic jobs (auto-cancel, dispatch, alerts) did not run for ${minutes} minutes. They are running again now. If this repeats, check the API on Vercel.`,
+      dedupeKey: `hb_gap_${Math.floor(state.lastStartedMs / 60_000)}`,
+    }).catch(() => null);
+  }
   let report: Record<string, unknown> = {};
   try {
     report = await runPeriodicJobs({
-      budgetMs, startAt: resumeAt(state), reconcileBudgetMs: 15_000,
+      budgetMs, startAt: resumeAt(state), reconcileBudgetMs: 15_000, lastRun: state.jobRuns, nowMs: now,
       onNext: (next) => ref.set({ nextStep: next }, { merge: true }),
     });
   } catch (err) {
     console.error('[heartbeat] jobs failed', err);
   }
-  const failed = Object.entries(report).filter(([, v]) => v && typeof v === 'object' && 'error' in (v as object)).map(([k]) => k);
-  await ref.set({
+  const failed = Object.entries(report).filter(([k, v]) => !k.startsWith('_') && v && typeof v === 'object' && 'error' in (v as object)).map(([k]) => k);
+  const streak = nextFailStreak(state.failStreak, report);
+  for (const name of failed) {
+    if ((streak[name] ?? 0) < FAIL_STREAK_ALERT) continue;
+    await notify({
+      recipientType: 'admin', recipientId: 'admin', category: 'general', severity: 'critical', sound: 'general', push: true,
+      title: `Server job failing: ${name}`, message: `The automatic job "${name}" has failed ${streak[name]} runs in a row: ${String((report[name] as { error?: unknown }).error ?? '').slice(0, 160)}`,
+      dedupeKey: `hb_fail_${name}_${new Date(now + 5.5 * 3600_000).toISOString().slice(0, 10)}`,
+    }).catch(() => null);
+  }
+  const ranAt = report._ranAt && typeof report._ranAt === 'object' ? report._ranAt as Record<string, number> : {};
+  // update(), not set(merge): the two maps are replaced whole, so a job that recovered leaves the fail streak.
+  await ref.update({
     nextStep: typeof report._next === 'number' ? report._next : 0,
     leaseUntil: Timestamp.fromMillis(0),
     // This server's clock, as for lastStartedAt, so "finished after it started" never depends on two clocks agreeing.
@@ -129,7 +190,9 @@ export async function runHeartbeat(source: 'queue' | 'call', budgetMs: number): 
     lastTookMs: Date.now() - now,
     lastFailed: failed,
     lastLeft: typeof report._left === 'number' ? report._left : 0,
-  }, { merge: true }).catch((err) => console.warn('[heartbeat] could not record the run', err));
+    jobRuns: { ...state.jobRuns, ...ranAt },
+    failStreak: streak,
+  }).catch((err) => console.warn('[heartbeat] could not record the run', err));
   if (failed.length) console.warn('[heartbeat] jobs with errors', failed);
   return { ran: true, report };
 }
