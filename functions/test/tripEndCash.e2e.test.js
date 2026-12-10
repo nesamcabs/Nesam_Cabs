@@ -123,3 +123,22 @@ test('with the office switch off a cash trip stays unpaid, and back on it record
   await onTheRoad('tcOn', { fareReview: { required: true } });
   assert.equal((await ended('tcOn')).cashAutoRecorded.amount, 1000);
 });
+
+test('a Local or Rental ride records by itself, Cash or UPI, with the server’s own pickup wait on it', async () => {
+  const wait = { schema: 1, revision: 1, status: 'submitted', submittedRole: 'system', usage: { stops: [{ stopId: 'pickup', waitedMinutes: 0 }], hill: false, carrier: false } };
+  const rides = [
+    ['tcLocalCash', { service: 'Local Pickup & Drop', paymentMethod: 'Cash' }, 'Cash'],
+    ['tcLocalUpi', { service: 'Local Pickup & Drop', paymentMethod: 'UPI' }, 'UPI'],
+    ['tcRentalUpi', { service: 'Rental', tripType: 'Local Rental', paymentMethod: 'UPI' }, 'UPI'],
+  ];
+  for (const [id, over, method] of rides) {
+    await onTheRoad(id, { ...over, extraUsage: wait });
+    const b = await ended(id);
+    assert.equal(b.paymentStatus, 'Paid', id);
+    assert.deepEqual([b.cashAutoRecorded.amount, b.cashAutoRecorded.method], [1000, method], id);
+    assert.equal(b.paymentSummary.partnerCashHeld, 1000, id);
+  }
+  // A company that pays the bill still settles with the office.
+  await onTheRoad('tcLocalCompany', { service: 'Local Pickup & Drop', paymentMethod: 'UPI', businessAccountId: 'acme', businessBilledTo: 'Company pays' });
+  assert.equal((await ended('tcLocalCompany')).cashAutoRecorded, undefined);
+});

@@ -487,7 +487,10 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       if (kmFlag) adminMsg += ` Check the kilometres: ${kmReviewReason(Number(input.totalKm), kmFlag)}.`;
       // A cash trip is paid to the driver at the drop: that cash is recorded now (unless the office switched this off), so every app shows the trip as Paid. The
       // newer closing screen also says how it was received, so a UPI payment to the driver is recorded the same way.
-      const received = input.flow === 2 && (input.collectedBy === 'Cash' || input.collectedBy === 'UPI') ? input.collectedBy : undefined;
+      // A Local or Rental ride closes without that question: the app tells the driver to collect the bill at the drop, so a
+      // UPI booking is recorded too, as UPI received by the driver.
+      const said = input.flow === 2 && (input.collectedBy === 'Cash' || input.collectedBy === 'UPI') ? input.collectedBy : undefined;
+      const received: 'Cash' | 'UPI' | undefined = said ?? (localModeOf(b) && b.paymentMethod === 'UPI' ? 'UPI' : undefined);
       const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver, received, autoRecordCashOn(cashSwitch?.data()));
       if (cash) {
         update = { ...update, ...cash.fields };
