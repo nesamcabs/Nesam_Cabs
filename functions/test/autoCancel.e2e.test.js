@@ -61,9 +61,9 @@ test('30 minutes after pickup, bookings nobody accepted are cancelled with the r
   assert.equal(r.ok, true, r.message);
   assert.equal(r.data.cancelled, 6, JSON.stringify(r.data));
   const expected = {
-    ac_pending: ['not_approved', /not approved within 30 minutes/],
+    ac_pending: ['not_approved', /not approved by 30 minutes after the pickup time/],
     ac_unpublished: ['not_published', /approved, but never published or assigned/],
-    ac_published: ['not_accepted', /no driver or vendor accepted/],
+    ac_published: ['not_accepted', /no driver or vendor accepted it by/],
     ac_bids: ['bid_not_awarded', /none was awarded/],
     ac_paid: ['not_approved', /not approved/],
     ac_pending_old: ['not_approved', /not approved/],
