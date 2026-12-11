@@ -305,6 +305,19 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // local taxi
   rateDriver: fns.rateDriver, reviewDriverRating: fns.reviewDriverRating,
   customerDriverPhotos: fns.customerDriverPhotos,
+  // Phase 0 FIN-09: payment corrections after a trip is final (paymentCorrections.ts)
+  requestPaymentCorrection: fns.requestPaymentCorrection,
+  decidePaymentCorrection: fns.decidePaymentCorrection,
+  setFinancePeriodLock: fns.setFinancePeriodLock,
+  // Phase 0 SEC-02 / COM-01 / COM-02: SMS limits, DLT templates and consent (smsGuard.ts)
+  getCommHub: fns.getCommHub,
+  saveCommConfig: fns.saveCommConfig,
+  saveCommTemplate: fns.saveCommTemplate,
+  setMessageConsent: fns.setMessageConsent,
+  // Phase 0 SEC-01: staff two-step sign-in, prepared and off by default (staffMfa.ts)
+  getStaffMfaStatus: fns.getStaffMfaStatus,
+  setStaffMfaRequirement: fns.setStaffMfaRequirement,
+  resetStaffMfa: fns.resetStaffMfa,
   // Driver / vendor / fleet P1 fixes (11 Dec 2026)
   approveTripToll: fns.approveTripToll,
   getFleetDriverFeed: fns.getFleetDriverFeed,
@@ -320,6 +333,7 @@ export const RECONCILES_BOOKING = new Set([
   'assignDriver', 'recordPayment', 'voidPayment', 'advanceTrip', 'driverCustomerNoShow', 'reportDriverMissing', 'overrideReachedPickup', 'officeCloseTrip', 'verifyBoarding', 'awardMarketplaceBid', 'rejectMarketplaceBid', 'postBookingToMarketplace',
   'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'decideDriverTripRequest', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
   'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment', 'payBookingFromWallet',
+  'requestPaymentCorrection',
 ]);
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 

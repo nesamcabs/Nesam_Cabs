@@ -21,6 +21,8 @@ export interface SendResult {
 }
 
 import { channelEnabled } from './channelPolicy';
+import { smsGate } from './smsGuard';
+import type { SmsPurpose } from './domain/smsPolicy';
 import { BRANDS, type BrandProfile, mailConfigured, renderEmail, sendMail } from './mailer';
 import { refreshSupportNumbers } from './supportNumbers';
 const env = (k: string) => (process.env[k] ?? '').trim();
@@ -97,6 +99,13 @@ export interface SmsMessage {
   variables?: Record<string, string>;
   /** MSG91 flow template id; falls back to SMS_MSG91_TEMPLATE_ID. */
   templateId?: string;
+  /**
+   * What the message is for (domain/smsPolicy.ts): limits, consent and, with DLT switched on, the approved template are
+   * chosen by it (smsGuard.ts). Unset: treated as a notice.
+   */
+  purpose?: SmsPurpose;
+  /** Values for the approved template's variables (e.g. { bookingId, otp }); used only with DLT switched on. */
+  values?: Record<string, string>;
 }
 
 export function smsProvider(): 'msg91' | 'twilio' | '' {
@@ -110,6 +119,10 @@ export async function sendSms(toE164: string, m: SmsMessage): Promise<SendResult
   if(!await channelEnabled('sms'))return disabled('sms');
   const provider = smsProvider();
   if (!provider) return notConfigured('sms', env('SMS_PROVIDER') || 'sms', 'The SMS provider');
+  // SEC-02 / COM-01 / COM-02: limits across all server instances, consent, and the DLT template (smsGuard.ts).
+  const gate = await smsGate(toE164, m.purpose, m.values ?? {});
+  if (!gate.ok) return { ok: false, channel: 'sms', status: gate.status ?? 'failed', provider: 'policy', error: gate.reason };
+  if (gate.templateId) m = { ...m, templateId: gate.templateId, variables: gate.variables };
   try {
     if (provider === 'msg91') {
       const templateId = m.templateId || env('SMS_MSG91_TEMPLATE_ID') || env('MSG91_TEMPLATE_ID');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getDownloadURL, ref as storageRef } from "firebase/storage";
 import { storage } from "../../services/firebase";
 import type { Booking } from "../../types";
@@ -32,15 +32,23 @@ export interface PaymentRow {
   paymentDate?: unknown;
   enteredByName?: string;
   voidReason?: string;
+  /** FIN-09: a corrected receipt is Reversed and points to its correction; one waiting for approval is held. */
+  correctionId?: string;
+  correctionPending?: boolean;
+  reverseReason?: string;
+  disputeId?: string;
 }
 
 const COLLECTOR: Record<string, string> = { admin: "Admin / office", driver: "Driver", vendor: "Nesam Partner", staff: "Staff", system: "System" };
 
 export function PaymentsPanel({
-  booking, rows, error, canRecord, canVoid, onRecord, onVoid, onRefund,
+  booking, rows, error, canRecord, canVoid, onRecord, onVoid, onRefund, onCorrect, corrections,
 }: {
   booking: Booking; rows: PaymentRow[] | null; error: string | null; canRecord: boolean; canVoid: boolean;
   onRecord: () => void; onVoid: (r: PaymentRow) => void; onRefund: () => void;
+  /** FIN-09: correct a receipt (after the trip is final a void is refused). */
+  onCorrect?: (r: PaymentRow) => void;
+  corrections?: ReactNode;
 }) {
   const pay = paymentOf(booking);
   const sorted = [...(rows ?? [])].sort((a, b) => (toDate(a.paymentDate as never)?.getTime() ?? 0) - (toDate(b.paymentDate as never)?.getTime() ?? 0));
@@ -64,19 +72,26 @@ export function PaymentsPanel({
       {sorted.length > 0 && (
         <ul className="divide-y divide-line border border-line rounded-lg">
           {sorted.map((r) => (
-            <li key={r.id} className={`p-3 text-sm space-y-0.5 ${r.status === "Voided" ? "bg-gray-50 text-faint" : ""}`}>
+            <li key={r.id} className={`p-3 text-sm space-y-0.5 ${r.status === "Voided" || r.status === "Reversed" ? "bg-gray-50 text-faint" : ""}`}>
               <div className="flex justify-between gap-2">
-                <span className={`font-semibold ${r.status === "Voided" ? "line-through" : "text-ink"}`}>{rupees(r.amount)} · {r.method}{r.kind ? ` · ${r.kind}` : ""}</span>
-                {r.status === "Voided" ? <span className="text-xs font-semibold text-red-700">Voided</span> : canVoid && <button onClick={() => onVoid(r)} className="text-xs font-semibold text-red-700 hover:underline">Void</button>}
+                <span className={`font-semibold ${r.status === "Voided" || r.status === "Reversed" ? "line-through" : "text-ink"}`}>{rupees(r.amount)} · {r.method}{r.kind ? ` · ${r.kind}` : ""}</span>
+                {r.status === "Voided" ? <span className="text-xs font-semibold text-red-700">Voided</span> : r.status === "Reversed" ? null : canVoid && !r.correctionPending && !(booking as { finance?: { schema?: number } }).finance?.schema && <button onClick={() => onVoid(r)} className="text-xs font-semibold text-red-700 hover:underline">Void</button>}
               </div>
               <div className="text-xs text-muted">{when(r.paymentDate)} · collected by {COLLECTOR[r.collectorType ?? ""] ?? r.collectorType}{r.collectorName ? ` (${r.collectorName})` : ""}</div>
               {r.reference && <div className="text-xs text-muted">Ref: {r.reference}</div>}
               {r.notes && <div className="text-xs text-muted">{r.notes}</div>}
               {r.status === "Voided" && r.voidReason && <div className="text-xs">Reason: {r.voidReason}</div>}
+              {r.status === "Reversed" && <div className="text-xs"><span className="font-semibold text-red-700">Corrected</span>{r.reverseReason ? ` · ${r.reverseReason}` : ""}</div>}
+              {r.correctionPending && <div className="text-xs font-semibold text-brand">Correction waiting for approval</div>}
+              {r.disputeId && r.status !== "Reversed" && <div className="text-xs font-semibold text-brand">Disputed: being checked</div>}
+              {onCorrect && canRecord && (r.status === undefined || r.status === "Success") && !r.correctionPending && r.method !== "Wallet" && r.method !== "Gateway" && (
+                <button onClick={() => onCorrect(r)} className="text-xs font-semibold text-brand hover:underline">Correct</button>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {corrections}
       <div className="flex flex-wrap gap-2">
         {canRecord && !["Cancelled", "Rejected"].includes(booking.status) && pay.balanceDue > 0 && <button onClick={onRecord} className={primaryBtn}>Record payment</button>}
         {canRecord && booking.refund && booking.refund.status !== "Not Applicable" && <button onClick={onRefund} className={secondaryBtn}>Refund: {booking.refund.status}</button>}

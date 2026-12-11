@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { StaffTwoStepPanel } from "../components/staff/TwoStepSignIn";
 import { auth } from "../services/firebase";
 import {
   StaffActionError,
@@ -313,6 +314,7 @@ export default function StaffRoles() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <h1 className="sr-only">Staff &amp; Access</h1>
+      <StaffTwoStepPanel />
 
       <section className="stf-sheet min-w-0">
         <div className="stf-top">

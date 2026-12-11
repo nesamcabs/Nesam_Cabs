@@ -9,8 +9,24 @@ const { createHmac } = require('node:crypto');
 const H = require('./helpers.e2e');
 const { db, TS, call, rest, clientPatch, inHours, istInstant, place, rid, bookAs, booking, market, until } = H;
 
+// Updated 11 Dec 2026 (Phase 0 TEST-01). A cash trip's balance is now recorded as the driver's cash at Trip End
+// (bookingPayments.ts recordTripEndCash, on by default), so money the customer paid NESAM instead is entered as a FIN-09
+// payment correction of that receipt (asked by one staff member, approved by another), not as a second payment.
+async function companyReceived(id, { asker, approver, method, reference, amount }) {
+  const auto = await db.doc(`bookings/${id}/payment_transactions/trip_end_cash`).get();
+  if (!auto.exists || auto.data().status !== 'Success') {
+    return call(asker, 'recordPayment', { bookingId: id, amount, method, ...(reference ? { reference } : {}), collectorType: 'admin', requestId: rid('pay') });
+  }
+  const asked = await call(asker, 'requestPaymentCorrection', {
+    requestId: rid('corr'), bookingId: id, paymentId: 'trip_end_cash', kind: 'paid_to_company', method, amount, ...(reference ? { reference } : {}),
+    reason: 'Customer paid NESAM directly, not the driver (end-to-end test)',
+  });
+  if (!asked.ok || asked.data.status === 'Applied') return asked;
+  return call(approver, 'decidePaymentCorrection', { correctionId: asked.data.id, decision: 'approve', note: 'Receipt checked (end-to-end test)' });
+}
+
 const U = {
-  admin: 'admP', staffNoOps: 'admP2', cust: 'custP', cust2: 'custP2',
+  admin: 'admP', staffChecker: 'admPChk', staffNoOps: 'admP2', cust: 'custP', cust2: 'custP2',
   vendorA: 'vendPA', vendorB: 'vendPB', driverVA: 'drvPVA', owner: 'drvPOwner', ownerSmall: 'drvPSmall', ownerCrysta: 'drvPCrysta', ownerTop: 'drvPTop',
 };
 let stub;
@@ -41,12 +57,17 @@ async function approvedBooking(over = {}) {
 }
 
 test.before(async () => {
+  // The trips here start a few hours before pickup; the office's start window (5 Dec 2026: 3 hours by default) is set to
+  // cover them, as an office may (Phase 0 TEST-01, 11 Dec 2026).
+  await db.doc('settings/operations').set({ tripStartWindowMinutes: 600 }, { merge: true });
   stub = await H.startRoutingStub();
   const fare = { baseFare: 70, baseKm: 2, perKmRate: 16, perMinuteRate: 1.75, minimumFare: 100, nightAllowance: 50, outstationDriverBattaPerDay: 400, outstationPerKmRate: 13 };
   await db.doc('vehicle_categories/sedan').set({ name: 'Sedan', status: 'Active', code: 'sedan', seatingCapacity: 4, displayOrder: 1, fare });
   await db.doc('vehicle_categories/suv7').set({ name: 'SUV 7+1', status: 'Active', code: 'suv7', seatingCapacity: 7, displayOrder: 2, fare: { ...fare, perKmRate: 21 } });
   await db.doc('vehicle_categories/crysta').set({ name: 'Innova Crysta', status: 'Active', code: 'crysta', seatingCapacity: 7, displayOrder: 3, fare: { ...fare, perKmRate: 26 } });
   await db.doc(`admins/${U.admin}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Test Admin' });
+  // A second finance approver for payment corrections (maker-checker).
+  await db.doc(`admins/${U.staffChecker}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Second Approver' });
   await db.doc(`customers/${U.cust}`).set({ status: 'Approved', name: 'Priya Raman', phone: '+919876543210', email: 'p@example.com', walletBalance: 0 });
   await db.doc(`customers/${U.cust2}`).set({ status: 'Approved', name: 'Arun Kumar', phone: '+919876500000', email: 'a@example.com', walletBalance: 0 });
   const files = [{ url: 'https://example.com/doc.jpg', name: 'doc.jpg' }];
@@ -342,14 +363,15 @@ test('X2. trip execution gates, final fare and settlement due', async () => {
   near(b.fare, 2350 + 30 * 15, 'quoted 2,350 + 30 extra km × 15 = 2,800, GST included');
   near(b.fareBreakdown.taxableAmount, (2350 + 30 * 15) / 1.05, 'taxable value');
   assert.equal(b.driverPayout, 2460, '160 km × 13.50 + 300 bata');
-  // The company collects the whole invoice → settlement is due 4h after completion.
-  const pay = await call(U.admin, 'recordPayment', { bookingId: id, amount: b.fare, method: 'Cash', collectorType: 'admin', requestId: rid('p') });
+  // The company collects the whole invoice → settlement is due after the office's payout hours (default 5 h since the
+  // policy changed; this test said 4 h: updated 11 Dec 2026, Phase 0 TEST-01).
+  const pay = await companyReceived(id, { asker: U.admin, approver: U.staffChecker, method: 'Cash', amount: b.fare });
   assert.equal(pay.ok, true, JSON.stringify(pay));
   const due = await until(async () => (await db.doc(`settlement_dues/${id}`).get()).data(), { what: 'settlement due' });
   assert.equal(due.amount, 2460);
   assert.equal(due.status, 'Due');
   const hours = (due.dueAt.toMillis() - due.completedAt.toMillis()) / 3600000;
-  assert.equal(hours, 4);
+  assert.equal(hours, require('../lib/settlement').SETTLEMENT_PAYOUT_HOURS);
   // Finance moves it through Processing → Paid (needs a reference and a beneficiary).
   assert.equal((await call(U.admin, 'updateSettlement', { bookingId: id, action: 'processing' })).ok, true);
   const noRef = await call(U.admin, 'updateSettlement', { bookingId: id, action: 'paid' });

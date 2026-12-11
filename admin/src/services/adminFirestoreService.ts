@@ -191,7 +191,65 @@ export function withPrivatePricing<B extends { pricing?: unknown }>(b: B, p: Pri
  * Bookings with the customer's contact details joined in. The raw phone / WhatsApp / email are not on
  * the booking document (partners can read it); staff read them from booking_contacts.
  */
+/**
+ * DB-01 (Phase 0): one shared bookings listener for the whole admin session. Eleven pages show bookings; each used to
+ * open its own listeners on bookings, booking_contacts and the private pricing, so every move between them read those
+ * collections again in full. Now the first page opens them, later pages get the same rows at once, and they stay open
+ * for a few minutes after the last page leaves (a quick return reads nothing again). The rows are exactly the same; each
+ * page gets its own copy of the list, so a page sorting it in place cannot reorder another page's.
+ */
+const BOOKINGS_LINGER_MS = 5 * 60_000;
+const sharedBookings: {
+  subs: Set<{ cb: (data: Booking[]) => void; onError?: (message: string) => void }>;
+  last: Booking[] | null;
+  error: string | null;
+  stop: (() => void) | null;
+  linger: ReturnType<typeof setTimeout> | undefined;
+} = { subs: new Set(), last: null, error: null, stop: null, linger: undefined };
+
 export const subscribeBookings = (cb: (data: Booking[]) => void, onError?: (message: string) => void) => {
+  // Staff IDs without the payout right read redacted rows by polling (pollStaffBookings): unchanged, one poll per page.
+  if (redactedBookings) return openBookings(cb, onError);
+  const sub = { cb, onError };
+  sharedBookings.subs.add(sub);
+  if (sharedBookings.linger) { clearTimeout(sharedBookings.linger); sharedBookings.linger = undefined; }
+  if (!sharedBookings.stop) {
+    sharedBookings.last = null;
+    sharedBookings.error = null;
+    sharedBookings.stop = openBookings(
+      (rows) => { sharedBookings.last = rows; sharedBookings.error = null; sharedBookings.subs.forEach((x) => x.cb(rows.slice())); },
+      (message) => { sharedBookings.error = message; sharedBookings.subs.forEach((x) => (x.onError ? x.onError(message) : x.cb([]))); },
+    );
+  } else if (sharedBookings.last) {
+    const rows = sharedBookings.last;
+    queueMicrotask(() => { if (sharedBookings.subs.has(sub)) cb(rows.slice()); });
+  } else if (sharedBookings.error) {
+    const message = sharedBookings.error;
+    queueMicrotask(() => { if (sharedBookings.subs.has(sub)) (onError ? onError(message) : cb([])); });
+  }
+  return () => {
+    if (!sharedBookings.subs.delete(sub) || sharedBookings.subs.size) return;
+    sharedBookings.linger = setTimeout(() => {
+      sharedBookings.linger = undefined;
+      if (sharedBookings.subs.size || !sharedBookings.stop) return;
+      sharedBookings.stop();
+      sharedBookings.stop = null;
+      sharedBookings.last = null;
+    }, BOOKINGS_LINGER_MS);
+  };
+};
+
+/** Stops the shared listeners at once (sign-out: the next staff member must not see the last one's rows). */
+export function closeSharedBookings(): void {
+  if (sharedBookings.linger) clearTimeout(sharedBookings.linger);
+  sharedBookings.linger = undefined;
+  sharedBookings.stop?.();
+  sharedBookings.stop = null;
+  sharedBookings.last = null;
+  sharedBookings.subs.clear();
+}
+
+const openBookings = (cb: (data: Booking[]) => void, onError?: (message: string) => void) => {
   let bookings: Booking[] = [];
   let contacts = new Map<string, { phone?: string; email?: string; whatsapp?: string }>();
   let priv = new Map<string, PrivatePricing>();

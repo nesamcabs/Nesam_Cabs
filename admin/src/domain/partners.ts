@@ -254,7 +254,8 @@ export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approv
       status: hold ? "Suspended" : decision === "Approved" ? "Approved" : decision === "Rejected" ? "Rejected" : "Pending",
       docStatus: decision === "Approved" ? "Approved" : decision === "Changes requested" || decision === "Rejected" ? "Rejected" : "Pending",
       verified: decision === "Approved", rejectionReason: decision === "Approved" ? "" : reason, reviewedAt: new Date().toISOString(),
-      ...(decision === "Approved" ? { approvedAt: new Date().toISOString() } : {}),
+      // The licence date the office has now seen: duty checks use it while a newer upload waits for review (DVF-01).
+      ...(decision === "Approved" ? { approvedAt: new Date().toISOString(), ...(r.licenseExpiry !== undefined ? { verifiedLicenseExpiry: r.licenseExpiry } : {}) } : {}),
     });
   }
   await updateDoc(doc(db, colOf(kind), r.id), base);

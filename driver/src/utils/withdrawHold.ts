@@ -9,10 +9,12 @@ export function heldTripMoney(entries: LedgerEntry[], nowMs: number, holdHours: 
   for (const e of entries) {
     const credit = CREDITS.includes(e.type) && e.status === 'available';
     const cash = e.type === 'cash_collected' && e.status !== 'cancelled';
-    if (!e.bookingId || (!credit && !cash)) continue;
+    // A NESAM payment correction moves the trip's cash: a credit gives it back, a debit adds to it (server: same rule).
+    const corr = e.type === 'cash_correction' && e.status !== 'cancelled' ? (e.direction === 'credit' ? 1 : -1) : 0;
+    if (!e.bookingId || (!credit && !cash && !corr)) continue;
     const trip = trips.get(e.bookingId) ?? { at: 0, net: 0 };
     if (e.type === 'trip_earning') trip.at = e.createdAt?.getTime() ?? 0;
-    trip.net += (credit ? 1 : -1) * e.amount;
+    trip.net += (corr || (credit ? 1 : -1)) * e.amount;
     trips.set(e.bookingId, trip);
   }
   let held = 0;

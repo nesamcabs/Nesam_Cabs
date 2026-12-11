@@ -35,7 +35,10 @@ service firebase.storage {
              && firestore.exists(fsDoc('admins', uid()))
              && adminData().role == 'admin'
              && adminData().status == 'active'
-             && adminData().get('accountStatus', 'Active') == 'Active';
+             && adminData().get('accountStatus', 'Active') == 'Active'
+             // SEC-01: as firestore.rules mfaOk().
+             && (adminData().get('mfaRequired', false) != true
+                 || request.auth.token.get('firebase', {}).get('sign_in_second_factor', null) != null);
     }
     // Same grant as firestore.rules can(p): Master (explicit, or a pre-roles record with no other
     // access data), or a Staff ID / role-based account holding p. Unrecognised records get nothing.

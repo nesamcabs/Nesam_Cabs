@@ -82,7 +82,7 @@ export const sendVerificationCode = onCall({ timeoutSeconds: 60 }, async (reques
     const tpl = (process.env.WHATSAPP_TEMPLATE_OTP ?? '').trim();
     jobs.push(tpl ? sendWhatsApp(dest.whatsapp, { name: tpl, bodyParams: [code], otpButton: code }) : Promise.resolve({ ok: false, channel: 'whatsapp' as Channel, status: 'not_configured' as const, provider: 'whatsapp_cloud', error: 'No WhatsApp OTP template is configured.' }));
   }
-  if (dest.sms) jobs.push(sendSms(dest.sms, { text: sms, variables: { otp: code, var1: code } }));
+  if (dest.sms) jobs.push(sendSms(dest.sms, { text: sms, variables: { otp: code, var1: code }, purpose: 'otp', values: { otp: code } }));
   if (dest.email) jobs.push(sendEmail(dest.email, { subject: 'Your NESAM verification code', text: `${sms}\n\nIf you did not request this, ignore this message.` }));
   const results = await Promise.all(jobs);
   const row = { recipientId: text(b.customerId) || bookingId, recipientType: 'customer' as const, category: 'general' as const, title: 'Verification code', message: 'Verification code sent', bookingId };

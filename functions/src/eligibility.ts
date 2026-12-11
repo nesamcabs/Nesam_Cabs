@@ -6,7 +6,8 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import {
-  DutyClass, ScheduleConfig, dutyClassOf, expiryMs, scheduleConfigOf, scheduleVerdict, tripWindowOf, vehicleServesDuty,
+  DutyClass, ScheduleConfig, dutyClassOf, expiryMs, licenceDateUnderReview, scheduleConfigOf, scheduleVerdict, tripWindowOf, trustedLicenceExpiry,
+  vehicleServesDuty,
 } from './domain/eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { driverDutyAccess, tierRefusal } from './domain/cabTier';
@@ -65,14 +66,18 @@ export function assertDriverCategory(driver: DocumentData, vehicle: DocumentData
   if (access !== 'accept') throw new HttpsError('failed-precondition', tierRefusal(access, driverRoleOf(driver)), { code: 'vehicle-not-eligible' });
 }
 
-/** The driver's licence must stay valid through the trip; suspended or unapproved drivers never qualify. */
+/**
+ * The driver's licence must stay valid through the trip; suspended or unapproved drivers never qualify. The licence date
+ * is the one the office approved: a renewed date the driver uploaded counts only once it is approved (DVF-01).
+ */
 export function assertDriverEligible(d: DocumentData, b: DocumentData, cfg: ScheduleConfig) {
   const name = text(d.name) || 'This driver';
   if (d.fleetStatus === 'Suspended') throw new HttpsError('failed-precondition', `${name} is suspended.`, { code: 'driver-suspended' });
   const window = tripWindowOf(b, pickupInstant(b)?.getTime() ?? null, cfg);
-  const licence = expiryMs(d.licenseExpiry);
+  const licence = expiryMs(trustedLicenceExpiry(d));
   if (window && licence !== null && licence < window.end) {
-    throw new HttpsError('failed-precondition', `${name}'s licence expires before this trip ends (${formatDateTime12(new Date(window.end))}).`, { code: 'licence-expires' });
+    const waiting = licenceDateUnderReview(d) ? ' The renewed licence is waiting for NESAM to verify it.' : '';
+    throw new HttpsError('failed-precondition', `${name}'s licence expires before this trip ends (${formatDateTime12(new Date(window.end))}).${waiting}`, { code: 'licence-expires' });
   }
 }
 

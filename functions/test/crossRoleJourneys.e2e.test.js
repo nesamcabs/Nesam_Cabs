@@ -6,6 +6,22 @@ const assert = require('node:assert/strict');
 const H = require('./helpers.e2e');
 const { db, TS, call, rest, clientPatch, clientCreate, inHours, istInstant, place, rid, bookAs, booking, market, until } = H;
 
+// Updated 11 Dec 2026 (Phase 0 TEST-01). A cash trip's balance is now recorded as the driver's cash at Trip End
+// (bookingPayments.ts recordTripEndCash, on by default), so money the customer paid NESAM instead is entered as a FIN-09
+// payment correction of that receipt (asked by one staff member, approved by another), not as a second payment.
+async function companyReceived(id, { asker, approver, method, reference, amount }) {
+  const auto = await db.doc(`bookings/${id}/payment_transactions/trip_end_cash`).get();
+  if (!auto.exists || auto.data().status !== 'Success') {
+    return call(asker, 'recordPayment', { bookingId: id, amount, method, ...(reference ? { reference } : {}), collectorType: 'admin', requestId: rid('pay') });
+  }
+  const asked = await call(asker, 'requestPaymentCorrection', {
+    requestId: rid('corr'), bookingId: id, paymentId: 'trip_end_cash', kind: 'paid_to_company', method, amount, ...(reference ? { reference } : {}),
+    reason: 'Customer paid NESAM directly, not the driver (end-to-end test)',
+  });
+  if (!asked.ok || asked.data.status === 'Applied') return asked;
+  return call(approver, 'decidePaymentCorrection', { correctionId: asked.data.id, decision: 'approve', note: 'Receipt checked (end-to-end test)' });
+}
+
 const U = {
   adminSuper: 'admSuper',
   adminOps: 'admOps',
@@ -29,6 +45,9 @@ const driverLocationFix = (over = {}) => ({
 });
 
 test.before(async () => {
+  // The trips here start a few hours before pickup; the office's start window (5 Dec 2026: 3 hours by default) is set to
+  // cover them, as an office may (Phase 0 TEST-01, 11 Dec 2026).
+  await db.doc('settings/operations').set({ tripStartWindowMinutes: 600 }, { merge: true });
   routingStub = await H.startRoutingStub(8765, 80, 90);
 
   // 1. Vehicle categories
@@ -274,15 +293,22 @@ test('CJ1: Complete 12-step booking-to-completion journey with vendor dispatch a
   assert.ok(Math.abs(bCompleted.fare - 2650) <= 0.011, `fare ${bCompleted.fare}`);
 
   // Customer pays driver directly via UPI
-  const payTotal = bCompleted.fare + 85; // fare + toll = 2867.50
-  const payRes = await call(U.driverFleet, 'recordPayment', {
-    bookingId,
-    amount: payTotal,
-    method: 'UPI',
-    collectorType: 'driver',
-    reference: 'UPI_PAY_001',
-    requestId: rid('pay'),
-  });
+  const payTotal = bCompleted.fare + 85; // fare + toll
+  // Updated 11 Dec 2026 (Phase 0 TEST-01): Trip End now records the balance as the driver's cash by itself (on by default).
+  // The customer paid the driver by UPI, so finance changes the method with a FIN-09 correction (one asks, another approves).
+  const autoCash = await db.doc(`bookings/${bookingId}/payment_transactions/trip_end_cash`).get();
+  let payRes;
+  if (autoCash.exists) {
+    assert.deepEqual([autoCash.data().amount, autoCash.data().collectorType, autoCash.data().method], [payTotal, 'driver', 'Cash']);
+    const asked = await call(U.adminFin, 'requestPaymentCorrection', {
+      requestId: rid('corr'), bookingId, paymentId: 'trip_end_cash', kind: 'method_changed', method: 'UPI', reference: 'UPI_PAY_001',
+      reason: 'Customer paid the driver by UPI, not cash (end-to-end test)',
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked));
+    payRes = asked.data.status === 'Applied' ? asked : await call(U.adminSuper, 'decidePaymentCorrection', { correctionId: asked.data.id, decision: 'approve', note: 'UPI reference checked (end-to-end test)' });
+  } else {
+    payRes = await call(U.driverFleet, 'recordPayment', { bookingId, amount: payTotal, method: 'UPI', collectorType: 'driver', reference: 'UPI_PAY_001', requestId: rid('pay') });
+  }
   assert.equal(payRes.ok, true, JSON.stringify(payRes));
 
   const bPaid = await booking(bookingId);
@@ -297,8 +323,12 @@ test('CJ1: Complete 12-step booking-to-completion journey with vendor dispatch a
     ratedAt: TS.now(),
   });
   const { syncRating } = require('../lib/ratings');
+  // On the emulators the onBookingRated trigger may count the rating first (on Vercel the reconcile does it): either way it
+  // is counted exactly once (Phase 0 TEST-01, 11 Dec 2026: this was a race, not a product fault).
   const ratingSynced = await syncRating(bookingId);
-  assert.equal(ratingSynced, true);
+  const counted = (await db.doc(`bookings/${bookingId}`).get()).data().ratingCounted === true;
+  assert.ok(ratingSynced === true || counted, 'the rating is counted');
+  assert.equal(await syncRating(bookingId), false, 'and never twice');
 
   // Check driver rating updated
   const drvData = (await db.doc(`drivers/${U.driverFleet}`).get()).data();
@@ -361,10 +391,9 @@ test('CJ2: Direct Owner-Driver assignment, full trip, company payment & 4h settl
   assert.ok(Math.abs(bEnd.fare - 2350) <= 0.011, `fare ${bEnd.fare}`);
   assert.equal(bEnd.driverPayout, 2055);
 
-  // 9. Customer pays company directly via Admin recordPayment (e.g. Bank Transfer)
-  assert.equal((await call(U.adminFin, 'recordPayment', {
-    bookingId: id, amount: bEnd.fare, method: 'Bank Transfer', reference: 'HDFC-TXN-987654', collectorType: 'admin', requestId: rid('bankpay'),
-  })).ok, true);
+  // 9. Customer pays company directly (Bank Transfer): finance asks, the Super Admin approves (FIN-09 maker-checker)
+  const bank = await companyReceived(id, { asker: U.adminFin, approver: U.adminSuper, method: 'Bank Transfer', reference: 'HDFC-TXN-987654', amount: bEnd.fare });
+  assert.equal(bank.ok, true, JSON.stringify(bank));
 
   // 10. Settlement Due record created automatically for the partner
   const due = await until(async () => (await db.doc(`settlement_dues/${id}`).get()).data(), { what: 'settlement due' });

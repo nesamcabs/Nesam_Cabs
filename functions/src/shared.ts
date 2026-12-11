@@ -172,7 +172,17 @@ async function lookUpRoute(a: GeoPlace, b: GeoPlace): Promise<{ info: RouteInfo;
   }
 }
 
-type CallerAuth = { uid: string; token?: { email?: string } } | undefined;
+type CallerAuth = { uid: string; token?: { email?: string; firebase?: { sign_in_second_factor?: unknown } } } | undefined;
+
+/**
+ * SEC-01 (Phase 0): a staff record marked mfaRequired is accepted only from a sign-in that used its second factor (the ID
+ * token's firebase.sign_in_second_factor). Off for everyone until the Master turns it on per person (staffMfa.ts), which
+ * is refused for anyone who has not enrolled a factor yet, so nobody can be locked out by the switch.
+ */
+export function secondFactorUsed(token: { firebase?: { sign_in_second_factor?: unknown } } | undefined): boolean {
+  const f = token?.firebase?.sign_in_second_factor;
+  return typeof f === 'string' && f.length > 0;
+}
 
 /** Same check as firestore.rules isAdmin(): an admins/{uid} doc with role admin and status active. */
 export async function requireAdmin(auth: CallerAuth): Promise<AdminAccess> {
@@ -181,6 +191,9 @@ export async function requireAdmin(auth: CallerAuth): Promise<AdminAccess> {
   const a = snap.data();
   // Staff IDs also carry a lifecycle status (Invited / Active / Inactive / Suspended); only Active passes.
   if (!snap.exists || a?.role !== 'admin' || a?.status !== 'active' || (a?.accountStatus ?? 'Active') !== 'Active') throw new HttpsError('permission-denied', 'Only active admins can do this.');
+  if (a?.mfaRequired === true && !secondFactorUsed(auth.token)) {
+    throw new HttpsError('permission-denied', 'Your account needs two-step sign-in. Sign out and sign in again with your authenticator code.', { code: 'mfa-required' });
+  }
   const access = accessOf(auth.uid, a, text(auth.token?.email, 120));
   // A record that is neither Master, a role-based account nor a Staff ID grants nothing.
   if (access.kind === 'none') throw new HttpsError('permission-denied', 'Your admin record has no recognised access. Ask the Master account to set it up in Staff & Access.');

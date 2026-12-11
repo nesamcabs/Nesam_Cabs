@@ -26,6 +26,9 @@ async function bookTour(over = {}) {
 }
 
 test.before(async () => {
+  // The tour here starts hours before pickup; the office's start window (5 Dec 2026: 3 hours by default) is set to cover
+  // it, as an office may (Phase 0 TEST-01, 11 Dec 2026).
+  await db.doc('settings/operations').set({ tripStartWindowMinutes: 600 }, { merge: true });
   routing = await H.startRoutingStub(8765, 80, 90);
   await db.doc(`admins/${U.admin}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Tour desk', permissions: ['operations', 'finance', 'compliance', 'fleet', 'people', 'system'] });
   await db.doc(`customers/${U.cust}`).set({ status: 'Approved', name: 'Tour Customer', phone: '+919876500011', email: 'tour@example.com', walletBalance: 0 });

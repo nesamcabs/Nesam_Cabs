@@ -163,6 +163,14 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
       application.licenseInfo = { ...bag(application.licenseInfo), expiryDate: text(invite!.licenseExpiry, 10), frontPhotoUrl: text(invite!.licenseDocUrl, 2000), backPhotoUrl: text(invite!.licenseBackDocUrl, 2000) };
       if (text(invite!.name, 80)) application.name = formatName(text(invite!.name, 80));
     }
+    // DVF-01: an approved account's licence date is the one on the invitation the office (or the fleet) answered for, never
+    // a date the request typed. Duty checks trust only that date until the office approves a newer one.
+    const invitedUntil = /^\d{4}-\d{2}-\d{2}$/.test(text(invite?.licenseExpiry, 10)) ? text(invite!.licenseExpiry, 10) : '';
+    if (officeApproved && invitedUntil) {
+      application.licenseExpiry = invitedUntil;
+      application.licenseInfo = { ...bag(application.licenseInfo), expiryDate: invitedUntil };
+    }
+    const verifiedUntil = (officeApproved || fleetVouched) && invitedUntil ? invitedUntil : '';
 
     const [topCab, nestedCab] = [String(application.vehicleNumber ?? ''), String(bag(application.vehicleInfo).vehicleNumber ?? '')];
     // One application names one cab: a second number could otherwise be stored without being claimed.
@@ -178,6 +186,7 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
       licenseNumber: licence, licenseInfo: { ...bag(application.licenseInfo), number: licence }, license: 'Submitted',
       status: officeApproved || fleetVouched ? 'Approved' : 'Pending', verified: false, docStatus: 'Pending', presenceStatus: 'Offline',
       ...(fleetVouched && !officeApproved ? { approvedByFleet: true } : {}),
+      ...(verifiedUntil ? { verifiedLicenseExpiry: verifiedUntil } : {}),
       vendorId: fleetId, vendorName: fleetId ? text(invite?.vendorName, 120) : '',
       submittedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     };
@@ -377,6 +386,8 @@ export const officeCreateDriver = onCall(OPTS, async (request) => {
         ...(request.data?.entry ? { statusHistory: [officeEntry('Audited office entry', staff, noteOf(request.data.entry))] } : {}),
         uid, id: uid, role: 'driver', name, phone, phoneE164: phone, licenseNumber: licence, license: licence, licenseInfo: { number: licence },
         vendorId: text(request.data?.vendorId, 128), status: approving ? 'Approved' : 'Pending', docStatus: approving ? 'Approved' : 'Pending',
+        // The licence date the approving staff member entered is the one duty checks trust (DVF-01).
+        ...(approving ? { verifiedLicenseExpiry: text(request.data?.licenseExpiry, 10) } : {}),
         ...(approvalStatus ? { approvalStatus } : {}),
         presenceStatus: 'Offline', createdBy: staff.uid, createdByName: staff.name, source: 'admin', createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });

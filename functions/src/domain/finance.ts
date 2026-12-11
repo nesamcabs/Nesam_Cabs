@@ -198,7 +198,7 @@ export function buildFinanceSnapshot(b: Record<string, any>): FinanceSnapshot | 
 
 // ── Ledger and wallet ─────────────────────────────────────────────────────
 
-export type LedgerType = 'trip_earning' | 'toll_reimbursement' | 'cash_collected' | 'payout' | 'penalty_deduction' | 'wallet_recharge' | 'due_payment' | 'due_payment_held' | 'extra_charge' | 'office_adjustment' | 'duty_refund' | 'deposit_transfer';
+export type LedgerType = 'trip_earning' | 'toll_reimbursement' | 'cash_collected' | 'payout' | 'penalty_deduction' | 'wallet_recharge' | 'due_payment' | 'due_payment_held' | 'extra_charge' | 'office_adjustment' | 'duty_refund' | 'deposit_transfer' | 'cash_correction';
 /** `held`: money received and kept for finance review — counted in no balance (see due_payment_held). */
 export type LedgerStatus = 'pending' | 'available' | 'reserved' | 'completed' | 'cancelled' | 'held';
 
@@ -255,6 +255,8 @@ export function walletTotals(entries: Partial<LedgerEntry>[]): WalletTotals {
       }
       if (e.type === 'cash_collected') t.cashCollected += amount;
     }
+    // FIN-09: a payment correction moves the cash on record either way.
+    if (e.type === 'cash_correction') t.cashCollected += e.direction === 'debit' ? amount : -amount;
   }
   const r = (n: number) => Math.round(n * 100) / 100;
   return { ...t, available: r(t.available), pending: r(t.pending), reserved: r(t.reserved), paidOut: r(t.paidOut), cashCollected: r(t.cashCollected), tripEarnings: r(t.tripEarnings), tollReimbursements: r(t.tollReimbursements) };

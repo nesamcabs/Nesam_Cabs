@@ -28,7 +28,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { awaitingFulfilment } from './domain/advanceBooking';
 import { tripSubStatusOf } from './domain/bookingFlow';
-import { expiryMs, vehicleClassOf } from './domain/eligibility';
+import { expiryMs, trustedLicenceExpiry, vehicleClassOf } from './domain/eligibility';
 import {
   BOARD_LIMIT, LOCAL_MODE_LABEL, LocalMode, OPEN_SHIFT_STATUSES, OVERDUE_GRACE_MS, pickupGone, RADIUS_DEFAULT_KM, RADIUS_MAX_KM, RADIUS_MIN_KM,
   SHIFT_EARLY_START_MS, bookingDutyFacts, dutyLocalMode, immediateDuty, isPoint, kmBetween, localDutyProblem, localModeOf, offerDutyFacts, overlaps, queueProblem, radiusOf, servicesOf, shiftTotals, shiftWindowProblem,
@@ -214,7 +214,8 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
     const name = text(d.name) || 'This driver';
     if (!approved(d.status)) throw refused(`${name} is not approved by NESAM yet.`);
     if (d.fleetStatus === 'Suspended') throw refused(`${name} is suspended in your fleet.`);
-    const licence = expiryMs(d.licenseExpiry);
+    // The licence date NESAM approved: a renewed date waiting for review does not count yet (DVF-01).
+    const licence = expiryMs(trustedLicenceExpiry(d));
     if (licence !== null && licence < endMs) throw refused(`${name}'s driving licence expires before this duty ends.`);
     const vehicle = await assignableVehicle(tx, vehicleId, vendor.uid, driverId);
     for (const [field, what] of VEHICLE_DOCS) {

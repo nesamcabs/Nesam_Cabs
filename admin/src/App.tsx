@@ -1,5 +1,5 @@
 import { RecordPeekProvider } from "./components/peek/RecordPeek";
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, type ReactNode } from "react";
 import { mountDomTranslator } from "./i18n/domTranslator";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -13,64 +13,64 @@ import {
 
 // Pages — Existing
 import Dashboard from "./pages/Dashboard";
-import Bookings from "./pages/Bookings";
-import BookingDetails from "./pages/BookingDetails";
-import Customers from "./pages/Customers";
-import Drivers from "./pages/Drivers";
-import Vehicles from "./pages/Vehicles";
-import Payments from "./pages/Payments";
-import Invoices from "./pages/Invoices";
-import Services from "./pages/Services";
-import TourPackages from "./pages/TourPackages";
-import Locations from "./pages/Locations";
-import LocalDuties from "./pages/LocalDuties";
+const Bookings = lazy(() => import("./pages/Bookings"));
+const BookingDetails = lazy(() => import("./pages/BookingDetails"));
+const Customers = lazy(() => import("./pages/Customers"));
+const Drivers = lazy(() => import("./pages/Drivers"));
+const Vehicles = lazy(() => import("./pages/Vehicles"));
+const Payments = lazy(() => import("./pages/Payments"));
+const Invoices = lazy(() => import("./pages/Invoices"));
+const Services = lazy(() => import("./pages/Services"));
+const TourPackages = lazy(() => import("./pages/TourPackages"));
+const Locations = lazy(() => import("./pages/Locations"));
+const LocalDuties = lazy(() => import("./pages/LocalDuties"));
 import Pricing, { CATEGORIES_VIEW, type PricingView } from "./pages/Pricing";
-import Support from "./pages/Support";
-import Inbox from "./pages/Inbox";
-import Connections from "./pages/Connections";
-import Offers from "./pages/Offers";
-import Reviews from "./pages/Reviews";
-import DriverRatings from "./pages/DriverRatings";
-import Settings from "./pages/Settings";
-import SettingsFinder from "./pages/SettingsFinder";
+const Support = lazy(() => import("./pages/Support"));
+const Inbox = lazy(() => import("./pages/Inbox"));
+const Connections = lazy(() => import("./pages/Connections"));
+const Offers = lazy(() => import("./pages/Offers"));
+const Reviews = lazy(() => import("./pages/Reviews"));
+const DriverRatings = lazy(() => import("./pages/DriverRatings"));
+const Settings = lazy(() => import("./pages/Settings"));
+const SettingsFinder = lazy(() => import("./pages/SettingsFinder"));
 import type { SettingEntry } from "./domain/settingsIndex";
 
 // Page — New (Enterprise Multi-Vendor)
-import Vendors from "./pages/Vendors";
-import PartnerLinks from "./pages/PartnerLinks";
-import PartnerRequests from "./pages/PartnerRequests";
-import Marketplace from "./pages/Marketplace";
-import Trips from "./pages/Trips";
-import Penalties from "./pages/Penalties";
-import DriverEarnings from "./pages/DriverEarnings";
-import VendorFinance from "./pages/VendorFinance";
-import SecurityDeposit from "./pages/SecurityDeposit";
-import PartnerRules from "./pages/PartnerRules";
-import Updates from "./pages/Updates";
+const Vendors = lazy(() => import("./pages/Vendors"));
+const PartnerLinks = lazy(() => import("./pages/PartnerLinks"));
+const PartnerRequests = lazy(() => import("./pages/PartnerRequests"));
+const Marketplace = lazy(() => import("./pages/Marketplace"));
+const Trips = lazy(() => import("./pages/Trips"));
+const Penalties = lazy(() => import("./pages/Penalties"));
+const DriverEarnings = lazy(() => import("./pages/DriverEarnings"));
+const VendorFinance = lazy(() => import("./pages/VendorFinance"));
+const SecurityDeposit = lazy(() => import("./pages/SecurityDeposit"));
+const PartnerRules = lazy(() => import("./pages/PartnerRules"));
+const Updates = lazy(() => import("./pages/Updates"));
 import { AreaTopic, CompanyTopic, DepositTopic, DispatchTopic, MoneyTopic, VerificationTopic } from "./pages/TopicPages";
-import OwnFleetPage from "./pages/OwnFleet";
-import BlockedList from "./pages/BlockedList";
+const OwnFleetPage = lazy(() => import("./pages/OwnFleet"));
+const BlockedList = lazy(() => import("./pages/BlockedList"));
 import BulkWallet from "./components/BulkWallet";
-import AgentBooking from "./pages/AgentBooking";
-import VendorBids from "./pages/VendorBids";
-import ReportsGst from "./pages/ReportsGst";
-import Communication from "./pages/Communication";
-import StaffRoles from "./pages/StaffRoles";
-import StaffLetters from "./pages/StaffLetters";
-import QuotationDesign from "./pages/QuotationDesign";
-import SecurityEvents from "./pages/SecurityEvents";
-import TripPhotoReview from "./pages/TripPhotoReview";
-import TripTracking from "./pages/TripTracking";
-import LegalDocuments from "./pages/LegalDocuments";
+const AgentBooking = lazy(() => import("./pages/AgentBooking"));
+const VendorBids = lazy(() => import("./pages/VendorBids"));
+const ReportsGst = lazy(() => import("./pages/ReportsGst"));
+const Communication = lazy(() => import("./pages/Communication"));
+const StaffRoles = lazy(() => import("./pages/StaffRoles"));
+const StaffLetters = lazy(() => import("./pages/StaffLetters"));
+const QuotationDesign = lazy(() => import("./pages/QuotationDesign"));
+const SecurityEvents = lazy(() => import("./pages/SecurityEvents"));
+const TripPhotoReview = lazy(() => import("./pages/TripPhotoReview"));
+const TripTracking = lazy(() => import("./pages/TripTracking"));
+const LegalDocuments = lazy(() => import("./pages/LegalDocuments"));
 import LegalGate from "./components/LegalGate";
-import B2BIntegrations from "./pages/B2BIntegrations";
-import QuickFare from "./pages/QuickFare";
-import CustomerLeads from "./pages/CustomerLeads";
-import BusinessAccounts from "./pages/BusinessAccounts";
-import VendorDrivers from "./pages/VendorDrivers";
-import Verification from "./pages/Verification";
-import Accounts from "./pages/Accounts";
-import FullFinal from "./pages/FullFinal";
+const B2BIntegrations = lazy(() => import("./pages/B2BIntegrations"));
+const QuickFare = lazy(() => import("./pages/QuickFare"));
+const CustomerLeads = lazy(() => import("./pages/CustomerLeads"));
+const BusinessAccounts = lazy(() => import("./pages/BusinessAccounts"));
+const VendorDrivers = lazy(() => import("./pages/VendorDrivers"));
+const Verification = lazy(() => import("./pages/Verification"));
+const Accounts = lazy(() => import("./pages/Accounts"));
+const FullFinal = lazy(() => import("./pages/FullFinal"));
 import { AccessProvider } from "./components/AccessContext";
 import { useAutoCancelSweep } from "./hooks/useAutoCancelSweep";
 import { endStaffSession, logActivity, startStaffSession } from "./services/staffSessionService";
@@ -84,7 +84,7 @@ import { DeskProvider, hasCommandDesk, loadDeskPrefs, saveDeskPrefs, type DeskId
 import type { SourceScope } from "./domain/commandDesk";
 import { NAV_GROUPS, groupOfPage } from "./components/shell/navConfig";
 import { HUBS, hubById } from "./config/hubs";
-import SettingsHub from "./pages/SettingsHub";
+const SettingsHub = lazy(() => import("./pages/SettingsHub"));
 import { resolveAdminDestination } from "./config/adminNavigation";
 import { canLeaveFareWorkspace } from "./services/fareWorkspaceGuard";
 import { PermissionDenied } from "./components/ui";
@@ -616,7 +616,10 @@ function AdminShell({ session }: { session: AdminSession }) {
         />
 
         <main id="main" tabIndex={-1} className="ds-main">
-          <div className="ds-page" key={profileVisit}><PagePopups value={currentPage}>{renderPage()}</PagePopups></div>
+          <div className="ds-page" key={profileVisit}><PagePopups value={currentPage}>
+            {/* DB-01: each page is its own file, loaded when first opened (smaller first download). */}
+            <Suspense fallback={<p className="text-sm text-muted p-4" role="status">Loading…</p>}>{renderPage()}</Suspense>
+          </PagePopups></div>
         </main>
         <footer className="ds-footer">
           <span>NESAM CABS · {session.access.isSuper ? "Master Admin" : session.access.roleName}</span>

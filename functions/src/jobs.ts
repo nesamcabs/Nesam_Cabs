@@ -20,7 +20,7 @@ import { runOfferEscalation } from './claims';
 import { runBidAllot } from './bidAllot';
 import { runSettlementOverdue } from './settlement';
 import { formatDate, pickupInstant } from './domain/time';
-import { expiryMs } from './domain/eligibility';
+import { expiryMs, trustedLicenceExpiry } from './domain/eligibility';
 import { expiryOfflineOn } from './domain/updates';
 import { text } from './shared';
 import { runScheduledNotices } from './noticeCampaigns';
@@ -203,7 +203,12 @@ export async function takeOfflineForExpiredPaper(driverId: string, what: string,
   const ref = db.doc(`drivers/${driverId}`);
   const snap = await ref.get();
   const presence = snap.data()?.presenceStatus;
-  if (!snap.exists || !presence || ['Offline', 'On Trip'].includes(presence)) return false;
+  if (!snap.exists || !presence || presence === 'Offline') return false;
+  // The driver app writes 'On Trip' itself (DVF-08): it is believed only while the driver really holds a duty.
+  if (presence === 'On Trip') {
+    const holding = await db.collection('bookings').where('assignedDriverId', '==', driverId).where('status', 'in', ['Assigned', 'Ongoing']).limit(1).get();
+    if (!holding.empty) return false;
+  }
   await ref.update({ presenceStatus: 'Offline', updatedAt: FieldValue.serverTimestamp() });
   await notify({
     recipientType: 'driver', recipientId: driverId, category: 'general', severity: 'critical', sound: 'general', push: true,
@@ -225,13 +230,23 @@ export async function runDocumentExpiryReminders(now = Date.now()): Promise<{ ch
     db.collection('drivers').where('status', '==', 'Approved').get(),
     db.collection('vehicles').where('docStatus', '==', 'Approved').get(),
   ]);
+  // DVF-01: an approved record's licence date has been seen by the office. Keep it beside the driver's own date, so that
+  // once the driver uploads a newer one (documents Pending) duty checks still use the approved date. Written only when
+  // it differs, and only if the record has not changed since it was read.
+  for (const d of drivers.docs) {
+    const x = d.data();
+    const own = expiryMs(x.licenseExpiry);
+    if (x.docStatus !== 'Approved' || own === null || own === expiryMs(x.verifiedLicenseExpiry)) continue;
+    await d.ref.update({ verifiedLicenseExpiry: x.licenseExpiry }, { lastUpdateTime: d.updateTime }).catch(() => null);
+  }
   const groups: { id: string; kind: 'driver' | 'vehicle'; data: DocumentData; docs: [string, string][] }[] = [
     ...drivers.docs.map((d) => ({ id: d.id, kind: 'driver' as const, data: d.data(), docs: DRIVER_DOCS })),
     ...vehicles.docs.map((d) => ({ id: d.id, kind: 'vehicle' as const, data: d.data(), docs: VEHICLE_DOCS })),
   ];
   for (const g of groups) {
     for (const [field, what] of g.docs) {
-      const at = expiryMs(g.data[field]);
+      // A driver's renewed licence date counts only once the office approves it (DVF-01).
+      const at = expiryMs(g.kind === 'driver' && field === 'licenseExpiry' ? trustedLicenceExpiry(g.data) : g.data[field]);
       if (at === null) continue;
       checked++;
       const daysLeft = Math.floor((at - now) / 86400000);
@@ -278,6 +293,35 @@ export interface PeriodicRunOptions {
   reconcileBudgetMs?: number;
   /** Told the job to begin with next time, before each job starts (saved, so a run cut off mid-job resumes there). */
   onNext?: (next: number) => Promise<unknown>;
+  /**
+   * When each job last ran (ms), for JOB_CADENCE_MS: a job with a slower cadence is skipped until it is due. Unset: every
+   * job runs (the Firebase schedule, /api/cron/tick and the tests). The jobs that ran are returned in report._ranAt.
+   */
+  lastRun?: Record<string, number>;
+  nowMs?: number;
+}
+
+/**
+ * How often a job needs to run (Phase 0, 11 Dec 2026). Every job not listed runs on each heartbeat (10 minutes): dispatch,
+ * offers, cancellations, alerts, payments, notices, local duty and the reconcile are time-critical. These are not: their
+ * work is measured in days (document expiry buckets, overdue settlements, weekly / monthly incentives) or they only catch
+ * up older records, so once an hour is enough and saves the full scans of every approved driver and vehicle.
+ */
+export const JOB_CADENCE_MS: Readonly<Record<string, number>> = {
+  documentExpiry: 60 * 60_000,
+  settlementOverdue: 60 * 60_000,
+  weeklyIncentive: 60 * 60_000,
+  publicContent: 60 * 60_000,
+  roundTripDays: 60 * 60_000,
+  offerPlaces: 60 * 60_000,
+  offerAudience: 60 * 60_000,
+};
+
+/** Whether a job is due now given when it last ran. Pure, for the tests. */
+export function jobDue(name: string, lastRunMs: number | undefined, nowMs: number): boolean {
+  const every = JOB_CADENCE_MS[name] ?? 0;
+  // A little early still counts, so an hourly job keeps its hour on a 10-minute clock that drifts a few seconds.
+  return !every || !lastRunMs || nowMs - lastRunMs >= every - 60_000;
 }
 
 /** The jobs in the order they run, beginning with `startAt` and going round once. Pure, for the tests. */
@@ -326,6 +370,8 @@ export async function runPeriodicJobs(opts: PeriodicRunOptions = {}): Promise<Re
     ['sosEscalation', () => runSosEscalation()],
   ];
   const started = Date.now();
+  const ranAt: Record<string, number> = {};
+  const skipped: string[] = [];
   const order = jobOrder(steps.length, opts.startAt);
   for (let i = 0; i < order.length; i++) {
     const [name, fn] = steps[order[i]];
@@ -334,8 +380,14 @@ export async function runPeriodicJobs(opts: PeriodicRunOptions = {}): Promise<Re
       report._left = order.length - i;
       break;
     }
+    if (opts.lastRun && !jobDue(name, opts.lastRun[name], opts.nowMs ?? Date.now())) { skipped.push(name); continue; }
     if (opts.onNext) await opts.onNext(order[i]).catch(() => null);
     try { report[name] = await fn(); } catch (err) { report[name] = { error: String((err as Error).message ?? err).slice(0, 200) }; console.error(`[jobs] ${name} failed`, err); }
+    ranAt[name] = Date.now();
+  }
+  if (opts.lastRun) {
+    report._ranAt = ranAt;
+    if (skipped.length) report._skipped = skipped;
   }
   return report;
 }

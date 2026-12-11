@@ -24,11 +24,13 @@ export function heldTripMoney(entries: { [key: string]: unknown }[], nowMs: numb
     const type = String(e.type ?? '');
     const credit = CREDITS.includes(type) && e.status === 'available';
     const cash = type === 'cash_collected' && e.status !== 'cancelled';
-    if (!bookingId || (!credit && !cash)) continue;
+    // FIN-09: a payment correction moves the trip's cash: a credit gives it back, a debit adds to it.
+    const corr = type === 'cash_correction' && e.status !== 'cancelled' ? (e.direction === 'credit' ? 1 : -1) : 0;
+    if (!bookingId || (!credit && !cash && !corr)) continue;
     const trip = trips.get(bookingId) ?? { at: 0, net: 0 };
     // The trip's own earning entry is written as the trip ends: the wait counts from it.
     if (type === 'trip_earning') trip.at = millis(e.createdAt);
-    trip.net += (credit ? 1 : -1) * (Number(e.netAmount) || 0);
+    trip.net += (corr || (credit ? 1 : -1)) * (Number(e.netAmount) || 0);
     trips.set(bookingId, trip);
   }
   let held = 0;

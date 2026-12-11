@@ -82,7 +82,7 @@ export const sendNotification = onCall({ timeoutSeconds: 300 }, async (request) 
         await log(template ? await sendWhatsApp(r.phone, { name: template, bodyParams: [r.name || 'there', `${title}: ${message}`] })
           : { ok: false, channel: 'whatsapp', status: 'not_configured', provider: 'whatsapp_cloud', error: 'No WhatsApp template is configured.' });
       }
-      if (channels.has('sms') && toDigits(r.phone).length >= 10) await log(await sendSms(r.phone, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` } }));
+      if (channels.has('sms') && toDigits(r.phone).length >= 10) await log(await sendSms(r.phone, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` }, purpose: 'notice', values: { title: String(title), message: String(message) } }));
       if (channels.has('email') && r.email) await log(await sendEmail(r.email, { subject: title, text: `Hello ${r.name || ''},\n\n${message}\n\nNesam Tours & Travels` }));
     }));
   }

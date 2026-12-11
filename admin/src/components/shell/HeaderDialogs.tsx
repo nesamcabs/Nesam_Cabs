@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { Modal } from "../Feedback";
+import { TwoStepSetup } from "../staff/TwoStepSignIn";
 import "../../styles/searchDialog.css";
 import { Badge, Button, DataTable, EmptyState, Icon, Tabs, toneForStatus } from "../ui";
 import type { IconName } from "../ui/Icon";
@@ -380,6 +381,7 @@ export function ProfileDialog({ access, name, email, onClose, onNavigate, onSign
           <h3>Access</h3>
           <ul>{areas.map((x) => <li key={x}>{x}</li>)}</ul>
         </section>
+        <TwoStepSetup />
       </div>
     </Modal>
   );

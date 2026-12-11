@@ -145,7 +145,8 @@ async function run(settingsDoc: unknown, s: IncentiveSettings, period: Period, k
     const p = s.plans.score;
     for (const row of partners) {
       if (!(row.role === 'driver' ? p.drivers : p.vendors) || row.facts.trips.filter((t) => !p.skip.includes(t.service)).length < p.minTrips) continue;
-      const { stars } = await loadNesamStar(row.role, row.partnerId, star);
+      // INC-01 (Phase 0): the score as it stood at the end of the month being paid, not whenever this job happens to run.
+      const { stars } = await loadNesamStar(row.role, row.partnerId, star, period.endMs);
       row.facts.score = stars === null ? null : Math.round(stars * 20);
     }
   }

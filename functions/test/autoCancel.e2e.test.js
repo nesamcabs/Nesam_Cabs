@@ -2,7 +2,10 @@
 //   • 30 minutes after pickup, a booking that was not approved, or was approved and not accepted, is cancelled with a clear
 //     office reason (and a plain one for the customer); anything paid is marked for a full refund;
 //   • an accepted trip is never cancelled this way: the office is alerted once, and its manual cancel records whose side it was;
-//   • bookings not yet due, old bookings and a second run change nothing; a booking past the limit cannot be approved.
+//   • bookings not yet due and a second run change nothing; a booking past the limit cannot be approved.
+// Updated 11 Dec 2026 (Phase 0 TEST-01) to the current, deliberate behaviour: an old booking found past its cutoff is now
+// closed quietly (no customer message), the refusal names the claim cutoff, and the office's not-started alerts come from
+// the lifecycle sweep as "Needs attention" (bookingLifecycle.ts) instead of the auto-cancel's own count.
 //   npm run test:e2e:autocancel
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,7 +47,7 @@ test.before(async () => {
 test('a booking past the limit can no longer be approved', async () => {
   const r = await call(U.admin, 'approveBooking', { bookingId: 'ac_pending' });
   assert.equal(r.ok, false);
-  assert.match(r.message, /more than 30 minutes ago/);
+  assert.match(r.message, /claim cutoff \(30 minutes after pickup\) has passed/);
   assert.equal((await read('ac_pending')).status, 'Pending');
 });
 
@@ -56,13 +59,14 @@ test('only operations staff can ask for the check', async () => {
 test('30 minutes after pickup, bookings nobody accepted are cancelled with the reason that applies', async () => {
   const r = await call(U.admin, 'runBookingAutoCancel', {});
   assert.equal(r.ok, true, r.message);
-  assert.equal(r.data.cancelled, 5, JSON.stringify(r.data));
+  assert.equal(r.data.cancelled, 6, JSON.stringify(r.data));
   const expected = {
-    ac_pending: ['not_approved', /not approved within 30 minutes/],
+    ac_pending: ['not_approved', /not approved by 30 minutes after the pickup time/],
     ac_unpublished: ['not_published', /approved, but never published or assigned/],
-    ac_published: ['not_accepted', /no driver or vendor accepted/],
+    ac_published: ['not_accepted', /no driver or vendor accepted it by/],
     ac_bids: ['bid_not_awarded', /none was awarded/],
     ac_paid: ['not_approved', /not approved/],
+    ac_pending_old: ['not_approved', /not approved/],
   };
   for (const [id, [kind, reason]] of Object.entries(expected)) {
     const b = await read(id);
@@ -80,16 +84,19 @@ test('30 minutes after pickup, bookings nobody accepted are cancelled with the r
   const paid = await read('ac_paid');
   assert.deepEqual([paid.refund.status, paid.refund.amount], ['Pending', 300]);
   assert.equal((await read('ac_pending')).refund.status, 'Not Applicable');
+  // The old one was closed quietly: the customer gets no message about a trip long gone; the recent ones do.
+  const told = (await db.collection('customer_notifications').where('recipientId', '==', U.cust).get()).docs.map((d) => d.data().bookingId);
+  assert.ok(told.includes('ac_pending') && !told.includes('ac_pending_old'), JSON.stringify(told));
 });
 
 test('accepted, not-yet-due and old bookings are left alone, and the office is asked to check the accepted ones', async () => {
-  for (const [id, status] of [['ac_driver', 'Assigned'], ['ac_reached', 'Assigned'], ['ac_vendor', 'Confirmed'], ['ac_ongoing', 'Ongoing'], ['ac_pending_early', 'Pending'], ['ac_pending_old', 'Pending']]) {
+  for (const [id, status] of [['ac_driver', 'Assigned'], ['ac_reached', 'Assigned'], ['ac_vendor', 'Confirmed'], ['ac_ongoing', 'Ongoing'], ['ac_pending_early', 'Pending']]) {
     assert.equal((await read(id)).status, status, id);
   }
-  const notices = (await db.collection('admin_notifications').get()).docs.map((d) => d.data()).filter((n) => /not started/.test(n.title));
+  const notices = (await db.collection('admin_notifications').get()).docs.map((d) => d.data()).filter((n) => /^Needs attention/.test(n.title));
   assert.deepEqual(notices.map((n) => n.bookingId).sort(), ['ac_driver', 'ac_reached', 'ac_vendor']);
-  assert.match(notices.find((n) => n.bookingId === 'ac_reached').message, /marked Reached pickup/);
-  assert.match(notices.find((n) => n.bookingId === 'ac_driver').message, /has not marked Reached pickup/);
+  assert.match(notices.find((n) => n.bookingId === 'ac_reached').message, /Driver at pickup, customer not boarded/);
+  assert.match(notices.find((n) => n.bookingId === 'ac_driver').message, /Pickup passed, trip not started/);
 });
 
 test('running the check again changes nothing and repeats no alert', async () => {
@@ -98,7 +105,7 @@ test('running the check again changes nothing and repeats no alert', async () =>
   // Past the per-instance 30 s throttle.
   await new Promise((r) => setTimeout(r, 31000));
   const r = await call(U.admin, 'runBookingAutoCancel', {});
-  assert.deepEqual([r.data.ran, r.data.cancelled, r.data.notStartedAlerts], [true, 0, 0]);
+  assert.deepEqual([r.data.ran, r.data.cancelled, r.data.attention], [true, 0, 0]);
   assert.deepEqual(await read('ac_pending'), before);
   assert.equal((await db.collection('admin_notifications').get()).size, count);
 });

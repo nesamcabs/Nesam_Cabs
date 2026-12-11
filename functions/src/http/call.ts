@@ -12,6 +12,7 @@ import { reconcileBooking, reconcilePayout } from '../reconcile';
 import { kickHeartbeat } from '../heartbeat';
 import { runLeadHook } from '../leadHooks';
 import { sessionEnded } from '../deviceControl';
+import { PUBLIC_DEFAULT, PUBLIC_LIMITS, overDistributedLimit } from '../distributedLimit';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, header, rateLimited, sendError, sendJson } from './util';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -106,6 +107,15 @@ export async function handler(req: ApiRequest, res: ApiResponse): Promise<void> 
     if (rateLimited(decoded.uid)) { res.setHeader('Retry-After', '5'); return sendError(res, 429, 'resource-exhausted', 'Too many requests. Please wait a moment.'); }
   } else if (!PUBLIC_CALLABLES.has(name)) {
     return sendError(res, 401, 'unauthenticated', 'Sign in required.');
+  } else {
+    // SEC-02: a signed-out caller is limited by IP across every server instance (distributedLimit.ts). Vercel sets
+    // x-real-ip / x-forwarded-for itself, so the client cannot choose the address.
+    const ip = (header(req, 'x-real-ip') || header(req, 'x-forwarded-for').split(',')[0] || '').trim().slice(0, 64) || 'unknown';
+    const limit = PUBLIC_LIMITS[name] ?? PUBLIC_DEFAULT;
+    if (rateLimited(`pub:${name}:${ip}`, limit.max, limit.windowMs) || await overDistributedLimit(`pub:${name}:${ip}`, limit.max, limit.windowMs)) {
+      res.setHeader('Retry-After', String(Math.ceil(limit.windowMs / 1000)));
+      return sendError(res, 429, 'resource-exhausted', 'Too many requests. Please wait a moment.');
+    }
   }
 
   // A partner phone that was logged out (Admin, its vendor, or a newer sign-in) may do nothing more. registerDevice

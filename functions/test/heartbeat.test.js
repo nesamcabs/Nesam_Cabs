@@ -31,8 +31,8 @@ test('a run is due 10 minutes after the last one began, never while another hold
 });
 
 test('the stored clock is read safely', () => {
-  assert.deepEqual(H.heartbeatStateOf({ lastStartedAt: Timestamp.fromMillis(5), lastFinishedAt: Timestamp.fromMillis(7), leaseUntil: Timestamp.fromMillis(9), nextStep: 4 }), { lastStartedMs: 5, lastFinishedMs: 7, leaseUntilMs: 9, nextStep: 4 });
-  assert.deepEqual(H.heartbeatStateOf({ nextStep: -2, lastStartedAt: 'x' }), { lastStartedMs: 0, lastFinishedMs: 0, leaseUntilMs: 0, nextStep: 0 });
+  assert.deepEqual(H.heartbeatStateOf({ lastStartedAt: Timestamp.fromMillis(5), lastFinishedAt: Timestamp.fromMillis(7), leaseUntil: Timestamp.fromMillis(9), nextStep: 4 }), { lastStartedMs: 5, lastFinishedMs: 7, leaseUntilMs: 9, nextStep: 4, jobRuns: {}, failStreak: {} });
+  assert.deepEqual(H.heartbeatStateOf({ nextStep: -2, lastStartedAt: 'x' }), { lastStartedMs: 0, lastFinishedMs: 0, leaseUntilMs: 0, nextStep: 0, jobRuns: {}, failStreak: {} });
 });
 
 test('the next wake-up: 10 minutes after the last start; soon when that has passed', () => {
@@ -117,6 +117,10 @@ test('the clock runs the jobs once, then not again for 10 minutes, and keeps the
 test('a run cut short resumes with the job it had reached', async (t) => {
   const db = install(t, { 'system/heartbeat': { lastStartedAt: ago(11 * MIN), leaseUntil: Timestamp.fromMillis(0), nextStep: 9 } });
   quiet(t);
+  // The clock moves 2 ms at every look, so the 1 ms budget is spent after the first job however fast the in-memory
+  // database answers (this test was timing-dependent: it failed 3 runs in 4 on the 11 Dec 2026 code as well).
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => (clock += 2));
   const r = await H.runHeartbeat('queue', 1);
   assert.equal(r.ran, true);
   assert.ok(typeof r.report._next === 'number');
@@ -229,4 +233,36 @@ test('a submitted vendor application reaches the office once; old or unsubmitted
   assert.equal(told.length, 1);
   assert.match(told[0].message, /9876543210/);
   assert.deepEqual(await notifyNewVendorApplications(), { checked: 1, notified: 0 }, 'announced once per submission');
+});
+
+// ── Phase 0 (11 Dec 2026): cadence, monitoring ─────────────────────────────
+
+test('slow jobs run hourly on the 10-minute clock; time-critical jobs every run', () => {
+  const { jobDue, JOB_CADENCE_MS } = require('../lib/jobs');
+  const now = Date.now();
+  for (const critical of ['autoCancel', 'priorityDispatch', 'dutyPayments', 'reconcile', 'unassigned', 'scheduledNotices', 'localDuty']) {
+    assert.equal(JOB_CADENCE_MS[critical], undefined, `${critical} keeps the 10-minute cadence`);
+    assert.equal(jobDue(critical, now - MIN, now), true);
+  }
+  assert.equal(jobDue('documentExpiry', undefined, now), true, 'never ran: due');
+  assert.equal(jobDue('documentExpiry', now - 30 * MIN, now), false);
+  assert.equal(jobDue('documentExpiry', now - 59 * MIN, now), true, 'a minute early still counts');
+  assert.equal(jobDue('weeklyIncentive', now - 61 * MIN, now), true);
+});
+
+test('a job failing runs in a row is counted; a clean run clears it; the health check reads the clock', () => {
+  let s = H.nextFailStreak({}, { autoCancel: { error: 'x' }, waves: 3, _ranAt: {} });
+  assert.deepEqual(s, { autoCancel: 1 });
+  s = H.nextFailStreak(s, { autoCancel: { error: 'x' } });
+  s = H.nextFailStreak(s, { autoCancel: { error: 'x' } });
+  assert.equal(s.autoCancel, H.FAIL_STREAK_ALERT);
+  assert.deepEqual(H.nextFailStreak(s, { autoCancel: 'ok' }), {}, 'recovered');
+  assert.deepEqual(H.nextFailStreak(s, { waves: 1 }), s, 'a job that did not run keeps its streak');
+  const now = Date.now();
+  const state = H.heartbeatStateOf({ lastFinishedAt: Timestamp.fromMillis(now - 12 * MIN), jobRuns: { documentExpiry: now, bad: 'x' }, failStreak: { a: 2 } });
+  assert.deepEqual(state.jobRuns, { documentExpiry: now });
+  assert.deepEqual(state.failStreak, { a: 2 });
+  assert.deepEqual(H.heartbeatHealth(state, now, ['waves']), { lastFinishedAt: new Date(now - 12 * MIN).toISOString(), ageMinutes: 12, stale: false, failing: ['waves'] });
+  assert.equal(H.heartbeatHealth(H.heartbeatStateOf({ lastFinishedAt: Timestamp.fromMillis(now - 45 * MIN) }), now, []).stale, true);
+  assert.equal(H.heartbeatHealth(H.heartbeatStateOf(undefined), now, null).stale, true, 'never ran: stale');
 });

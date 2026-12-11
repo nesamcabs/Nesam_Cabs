@@ -203,3 +203,24 @@ export function expiryMs(v: unknown): number | null {
   const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? `${v.trim()}T23:59:59+05:30` : v);
   return Number.isFinite(t) ? t : null;
 }
+
+/**
+ * The driving-licence expiry that duty checks may trust (DVF-01 / SEC-13). A driver may upload a renewed licence with a
+ * new date from the app; the documents then wait for the office (docStatus 'Pending') and that date has not been seen
+ * by anyone. Until the office approves it, the date it approved last (verifiedLicenseExpiry, written with each approval
+ * and kept in step by the heartbeat) is used instead. A record approved before that field existed has none: its own
+ * date is used, as before.
+ */
+export function trustedLicenceExpiry(d: { docStatus?: unknown; licenseExpiry?: unknown; verifiedLicenseExpiry?: unknown } | null | undefined): unknown {
+  if (!d) return undefined;
+  if (d.docStatus === 'Approved') return d.licenseExpiry;
+  const verified = d.verifiedLicenseExpiry;
+  return verified !== undefined && verified !== null && verified !== '' ? verified : d.licenseExpiry;
+}
+
+/** True when the licence date on the record is newer than the one the office approved (it waits for review). */
+export function licenceDateUnderReview(d: { docStatus?: unknown; licenseExpiry?: unknown; verifiedLicenseExpiry?: unknown } | null | undefined): boolean {
+  if (!d || d.docStatus === 'Approved') return false;
+  const own = expiryMs(d.licenseExpiry), trusted = expiryMs(trustedLicenceExpiry(d));
+  return own !== null && trusted !== null && own > trusted;
+}

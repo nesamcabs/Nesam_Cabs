@@ -79,6 +79,11 @@ export const PUBLIC_ORIGIN_PATTERNS: string[] = [
  * Used by the HTTP API only. ALLOWED_ORIGINS still adds any other site.
  */
 export const APP_ORIGINS: string[] = [
+  // The live Admin (Phase 0, 11 Dec 2026): listed in code so it never depends on the ALLOWED_ORIGINS setting alone.
+  'https://admin.nesamcabs.com',
+  // Legacy address: on 10 Dec 2026 it served an older Admin build (SEC-06). Kept until its Vercel deployment is taken
+  // down (NESAM_PHASE_0_IMPLEMENTATION/14_MANUAL_CONSOLE_ACTIONS_REQUIRED.md): removing it here first could cut off staff
+  // still using it. CORS is not the control either way: every write is checked by the rules and the server.
   'https://nesamtravelsadmin.vercel.app',
   'https://nesamtravelsdriver.vercel.app',
   'https://nesamtravelsvendor.vercel.app',
