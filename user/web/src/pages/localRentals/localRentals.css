@@ -206,11 +206,11 @@
 .lr-cabdot { position: relative; display: grid; place-items: center; place-content: center; width: 120px; height: 120px; filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.4)); }
 .lr-cabdot__car { position: relative; z-index: 1; display: grid; place-items: center; }
 /* A cab breathes: a soft red ring spreads out under it (each one a little out of step). */
-.lr-cabdot--cab::before { content: ''; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgb(200 24 31 / 0.2); border: 1.5px solid rgb(200 24 31 / 0.45); opacity: 0; animation: lr-cab-ping 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
+.lr-cabdot--cab::before { content: ''; position: absolute; left: 50%; top: 50%; width: 25px; height: 25px; margin: -12.5px 0 0 -12.5px; border-radius: 50%; background: rgb(200 24 31 / 0.2); border: 1.5px solid rgb(200 24 31 / 0.45); opacity: 0; animation: lr-cab-ping 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
 @keyframes lr-cab-ping { 0% { opacity: 0.9; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.7); } }
 @media (prefers-reduced-motion: reduce) { .lr-cabdot--cab::before { animation: none; opacity: 0.35; transform: scale(1.1); } }
 /* The NESAM logo sits on the cab's roof as a round badge and is not turned with the car. */
-.lr-cabdot__logo { position: absolute; z-index: 2; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 0 0 1px #fff; }
+.lr-cabdot__logo { position: absolute; z-index: 2; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 0 0 1px #fff; }
 /* The bar: a radar with the same car that is on the map, a LIVE / searching line and the count, then the locate button.
    Live: brand radar with rings going out. None: a pale radar that keeps sweeping, so it reads as "still looking". */
 .lr-mapbar.has-near {
