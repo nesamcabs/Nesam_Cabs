@@ -8,7 +8,9 @@ const NOW = Date.UTC(2026, 11, 5);
 const bad = (ago, stars = 1, service = 'one_way') => ({ stars, atMs: NOW - ago * DAY, service });
 
 test('everything is off until the office switches it on', () => {
-  assert.deepEqual(U.sosRuleOf(undefined), { officeAlert: false, driverSos: false, skip: [] });
+  // DVF-14 (11 Dec 2026): SOS is on unless the office switches it off.
+  assert.deepEqual(U.sosRuleOf(undefined), { officeAlert: true, driverSos: true, skip: [] });
+  assert.deepEqual(U.sosRuleOf({ sos: { officeAlert: false, driverSos: false } }), { officeAlert: false, driverSos: false, skip: [] });
   assert.equal(U.lowRatingRuleOf({}).on, false);
   assert.equal(U.lowRatingsReached(U.lowRatingRuleOf({}), [bad(1), bad(2), bad(3), bad(4)], NOW), 0);
 });

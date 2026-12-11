@@ -60,40 +60,147 @@ export const requestIp = (request: { rawRequest?: { headers?: Record<string, unk
 
 // ── Settings ──────────────────────────────────────────────────────────────
 
+/**
+ * How device checks apply to trip actions (DVF-04, 11 Dec 2026). Rolled out in steps so no honest driver is stopped:
+ *   off      nothing is checked (the default, as before)
+ *   monitor  every check runs and a failure is only logged in security_events (no driver is stopped)
+ *   enforce  a failure refuses the trip action (the older switch enforceIntegrity: true means this)
+ */
+export type IntegrityMode = 'off' | 'monitor' | 'enforce';
+
 export interface SecuritySettings {
-  /** Refuse trip actions from an Android device without a fresh passing integrity verdict. */
+  /** Refuse trip actions from an Android device without a fresh passing integrity verdict (mode 'enforce'). */
   enforceIntegrity: boolean;
+  integrityMode: IntegrityMode;
   /** Web browsers cannot attest; allow them to run trips while integrity is enforced for Android. */
   allowWebDriverTrips: boolean;
   /** How long a passing verdict stays valid. */
   integrityTtlHours: number;
+  /** Firebase App Check on trip actions: 'off' (default), 'monitor' (verify a token when sent, log a bad one), 'enforce'. */
+  appCheck: IntegrityMode;
+  /**
+   * DVF-05 escape hatch for the office: while true, a typed-kilometre trip may still be closed without the end odometer
+   * photo and kilometre check (an app older than that screen). Off by default.
+   */
+  legacyTripClose: boolean;
 }
 
-export async function securitySettings(): Promise<SecuritySettings> {
-  const d = (await db.doc('settings/security').get()).data() ?? {};
+const modeOf = (v: unknown, fallback: IntegrityMode): IntegrityMode => (v === 'off' || v === 'monitor' || v === 'enforce' ? v : fallback);
+
+export function securitySettingsOf(d: Record<string, unknown> | undefined): SecuritySettings {
+  const x = d ?? {};
+  const integrityMode = x.enforceIntegrity === true ? 'enforce' : modeOf(x.integrityMode, 'off');
   return {
-    enforceIntegrity: d.enforceIntegrity === true,
-    allowWebDriverTrips: d.allowWebDriverTrips !== false,
-    integrityTtlHours: typeof d.integrityTtlHours === 'number' && d.integrityTtlHours > 0 && d.integrityTtlHours <= 72 ? d.integrityTtlHours : 24,
+    enforceIntegrity: integrityMode === 'enforce',
+    integrityMode,
+    allowWebDriverTrips: x.allowWebDriverTrips !== false,
+    integrityTtlHours: typeof x.integrityTtlHours === 'number' && x.integrityTtlHours > 0 && x.integrityTtlHours <= 72 ? x.integrityTtlHours : 24,
+    appCheck: modeOf(x.appCheck, 'off'),
+    legacyTripClose: x.legacyTripClose === true,
   };
 }
 
+export async function securitySettings(): Promise<SecuritySettings> {
+  return securitySettingsOf((await db.doc('settings/security').get()).data());
+}
+
+type RawRequest = { headers?: Record<string, unknown>; ip?: string } | undefined;
+const header = (raw: RawRequest, name: string): string => {
+  const v = raw?.headers?.[name] ?? raw?.headers?.[name.toLowerCase()];
+  return typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '';
+};
+
 /**
- * Throws unless the device may run a sensitive trip action. With enforcement
- * off (the default until Play Integrity is configured) nothing is blocked.
+ * The platform a trip request really came from. The app states it, but a statement is not proof (DVF-04): a browser
+ * always sends an Origin header with these POST calls and the Android app does not. A request that says 'web' with no
+ * Origin is not a browser, so it is treated as the Android app (and must pass the device check like one).
  */
-export async function assertDeviceTrusted(uid: string, platform: string): Promise<void> {
+export function effectivePlatform(claimed: string, raw: RawRequest): string {
+  if (!raw) return claimed;
+  const browser = !!(header(raw, 'origin') || header(raw, 'Origin'));
+  if (claimed === 'web' && !browser) return 'android';
+  return claimed || (browser ? 'web' : 'android');
+}
+
+/** One log line per driver and reason an hour from each server instance: monitor mode must not flood the log. */
+const monitorSeen = new Map<string, number>();
+async function monitorLog(uid: string, type: string, platform: string, raw: RawRequest, details: Record<string, unknown> = {}): Promise<void> {
+  const key = `${uid}|${type}`;
+  const now = Date.now();
+  if ((monitorSeen.get(key) ?? 0) > now - 3600000) return;
+  monitorSeen.set(key, now);
+  if (monitorSeen.size > 5000) monitorSeen.clear();
+  await logSecurityEvent({ type, severity: 'medium', userId: uid, role: 'driver', platform, source: 'server', details: { mode: 'monitor', ...details }, ip: header(raw, 'x-forwarded-for').split(',')[0]?.trim() || raw?.ip || '' }).catch(() => undefined);
+}
+
+/** Verifies a Firebase App Check token when the app sends one (header X-Firebase-AppCheck). */
+async function appCheckOk(raw: RawRequest): Promise<'ok' | 'missing' | 'bad'> {
+  const token = header(raw, 'x-firebase-appcheck') || header(raw, 'X-Firebase-AppCheck');
+  if (!token) return 'missing';
+  try {
+    const { getAppCheck } = await import('firebase-admin/app-check');
+    await getAppCheck().verifyToken(token);
+    return 'ok';
+  } catch {
+    return 'bad';
+  }
+}
+
+/**
+ * Throws unless the device may run a sensitive trip action. With the mode 'off' (the default until Play Integrity is
+ * configured) nothing is blocked; 'monitor' only logs. `raw` is the HTTP request, used to tell a browser from the app.
+ */
+export async function assertDeviceTrusted(uid: string, claimedPlatform: string, raw?: RawRequest): Promise<void> {
   const s = await securitySettings();
-  if (!s.enforceIntegrity) return;
+  if (s.integrityMode === 'off' && s.appCheck === 'off') return;
+  const platform = effectivePlatform(claimedPlatform, raw);
+  const refuseOrLog = async (type: string, message: string, details: Record<string, unknown>, mode: IntegrityMode) => {
+    if (mode === 'enforce') throw new HttpsError('failed-precondition', message, details);
+    await monitorLog(uid, type, platform, raw, details);
+  };
+  if (platform !== claimedPlatform && claimedPlatform) await monitorLog(uid, 'platform_mismatch', platform, raw, { claimed: claimedPlatform });
+  if (s.appCheck !== 'off') {
+    const check = await appCheckOk(raw);
+    if (check !== 'ok') await refuseOrLog(`app_check_${check}`, 'This request did not come from the NESAM app. Update the app from Google Play and try again.', { appCheck: check }, s.appCheck);
+  }
+  if (s.integrityMode === 'off') return;
   if (platform === 'web') {
     if (s.allowWebDriverTrips) return;
-    throw new HttpsError('failed-precondition', 'Trips must be run from the NESAM driver app on a verified Android device.', { integrity: 'web_not_allowed' });
+    return refuseOrLog('web_trip_refused', 'Trips must be run from the NESAM driver app on a verified Android device.', { integrity: 'web_not_allowed' }, s.integrityMode);
   }
   const snap = await db.doc(`device_integrity/${uid}`).get();
   const d = snap.data();
   const passed = d?.status === 'passed' && d.expiresAt instanceof Timestamp && d.expiresAt.toMillis() > Date.now();
   if (!passed) {
-    throw new HttpsError('failed-precondition', 'This device could not be verified as secure. Update the app from Google Play on an unmodified device, then try again.', { integrity: 'required' });
+    await refuseOrLog('integrity_missing', 'This device could not be verified as secure. Update the app from Google Play on an unmodified device, then try again.', { integrity: 'required', last: String(d?.status ?? 'none') }, s.integrityMode);
+  }
+}
+
+/** Whether `current` is an older version than `minimum` ("1.0.10" is newer than "1.0.9"). Mirrors driver/src/utils/appUpdate.ts. */
+export function olderVersion(current: string, minimum: string): boolean {
+  const parts = (v: string) => v.trim().split('.').map((x) => Number.parseInt(x, 10) || 0);
+  const a = parts(current), b = parts(minimum);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff) return diff < 0;
+  }
+  return false;
+}
+
+/**
+ * DVF-05: the forced-update rule (settings/updates.appUpdate.driver, admin Updates → App Update) is also kept by the
+ * server for trip actions, so an old or modified app cannot step round it. Only while the office has the rule on. The
+ * Android app sends its version; a browser (driver web panel) has none and is let through, as the web always runs the
+ * newest build.
+ */
+export async function assertDriverAppVersion(appVersion: unknown, platform: string): Promise<void> {
+  if (platform === 'web') return;
+  const rule = ((await db.doc('settings/updates').get()).data()?.appUpdate as Record<string, { on?: unknown; minVersion?: unknown }> | undefined)?.driver;
+  const minimum = typeof rule?.minVersion === 'string' ? rule.minVersion.trim() : '';
+  if (rule?.on !== true || !/^\d+(\.\d+){0,2}$/.test(minimum)) return;
+  const current = typeof appVersion === 'string' ? appVersion.trim() : '';
+  if (!current || olderVersion(current, minimum)) {
+    throw new HttpsError('failed-precondition', `Update the NESAM Driver app (version ${minimum} or newer) from Google Play to continue this trip. If you cannot update now, call the NESAM office.`, { code: 'app-update-required', minVersion: minimum });
   }
 }
 

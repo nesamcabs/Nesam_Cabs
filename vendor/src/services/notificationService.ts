@@ -14,7 +14,8 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import type { NotificationSound } from '../types/notifications';
 
@@ -58,6 +59,22 @@ export async function setupNotifications(): Promise<void> {
   );
 }
 
+/** Where this phone keeps the id of its own device_tokens record, so Log out can remove it (DVF-03). */
+const PUSH_RECORD_KEY = 'nesam.vendor.pushRecord';
+
+/**
+ * Removes this phone's push registration for the signed-in account. Called on Log out, before signing out (the rules let
+ * only the owner delete it). Never throws and gives up after a few seconds, so Log out still works offline; the server
+ * then stops using a token that a newer account registered on the same phone.
+ */
+export async function unregisterPush(): Promise<void> {
+  const id = await AsyncStorage.getItem(PUSH_RECORD_KEY).catch(() => null);
+  if (!id) return;
+  const removed = deleteDoc(doc(db, 'device_tokens', id)).then(() => true, () => false);
+  const done = await Promise.race([removed, new Promise<boolean>((r) => setTimeout(() => r(false), 4000))]);
+  if (done) await AsyncStorage.removeItem(PUSH_RECORD_KEY).catch(() => undefined);
+}
+
 /** Small stable hash so one device token maps to one document id. */
 function tokenKey(token: string): string {
   let h = 5381;
@@ -80,13 +97,19 @@ export async function registerForPush(uid: string, role: 'driver' | 'vendor' | '
     const t = await Notifications.getDevicePushTokenAsync();
     const token = typeof t.data === 'string' ? t.data : '';
     if (!token) return 'unavailable';
+    // The role is part of the id: the same login registers separately from each app it uses.
+    const id = `${uid}_${role}_${tokenKey(token)}`;
+    const ref = doc(db, 'device_tokens', id);
+    // DVF-03: the record is made afresh at every sign-in, so its time says who used this phone last. When two people have
+    // signed in on one phone, the server sends that phone only the newer one's notifications (functions/src/notify.ts).
+    await deleteDoc(ref).catch(() => undefined);
     try {
-      // The role is part of the id: the same login registers separately from each app it uses.
-      await setDoc(doc(db, 'device_tokens', `${uid}_${role}_${tokenKey(token)}`), { ownerId: uid, token, platform: Platform.OS, role, createdAt: serverTimestamp() });
+      await setDoc(ref, { ownerId: uid, token, platform: Platform.OS, role, createdAt: serverTimestamp() });
     } catch (err) {
-      // Already registered (rules allow create only): nothing to do.
+      // Rules allow create only: a record that could not be removed above stays as it is.
       if ((err as { code?: string }).code !== 'permission-denied') throw err;
     }
+    await AsyncStorage.setItem(PUSH_RECORD_KEY, id).catch(() => undefined);
     return 'registered';
   } catch {
     return 'unavailable';

@@ -318,6 +318,10 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   getStaffMfaStatus: fns.getStaffMfaStatus,
   setStaffMfaRequirement: fns.setStaffMfaRequirement,
   resetStaffMfa: fns.resetStaffMfa,
+  // Driver / vendor / fleet P1 fixes (11 Dec 2026)
+  approveTripToll: fns.approveTripToll,
+  getFleetDriverFeed: fns.getFleetDriverFeed,
+  reportClientError: fns.reportClientError,
 });
 
 /** Names whose result changes a booking, so the booking is reconciled right after the call. */

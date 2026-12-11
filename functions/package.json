@@ -14,6 +14,7 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "test:http": "npm run build && node --test test/http.test.js",
+    "test:dvf": "npm run build && node --test test/dvf34VendorCategory.test.js test/dvf03PushHandover.test.js test/dvf04dvf05TripGuards.test.js test/dvf02TollEvidence.test.js test/dvf14Sos.test.js test/dvf07FleetFeed.test.js test/dvf20ClientErrors.test.js",
     "test:e2e:gst": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore \"node --test test/gstDocuments.e2e.test.js\"",
     "test:e2e:staff": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore \"node --test test/staffAccessControl.e2e.test.js test/staffCredentials.e2e.test.js\"",
     "vercel-build": "npm run build",

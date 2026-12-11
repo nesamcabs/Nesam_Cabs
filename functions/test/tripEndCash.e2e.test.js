@@ -19,7 +19,7 @@ async function onTheRoad(id, over = {}) {
     tripStartedAt: TS.fromMillis(Date.now() - 3600000), createdAt: TS.fromMillis(Date.now() - 7200000), updatedAt: TS.now(), ...over,
   });
 }
-const endTrip = (id, requestId = rid('end')) => call(DRIVER, 'advanceTrip', { bookingId: id, to: 'Trip Ended', totalKm: 12, tolls: [], requestId });
+const endTrip = (id, requestId = rid('end')) => call(DRIVER, 'advanceTrip', { bookingId: id, to: 'Trip Ended', flow: 2, totalKm: 12, tolls: [], requestId });
 async function ended(id) {
   const r = await endTrip(id);
   assert.equal(r.ok, true, `advanceTrip: ${r.message}`);
@@ -27,7 +27,7 @@ async function ended(id) {
 }
 
 test.before(async () => {
-  await db.doc(`drivers/${DRIVER}`).set({ status: 'Approved', vendorId: '', name: 'TC Driver', presenceStatus: 'On Trip' });
+  await db.doc(`drivers/${DRIVER}`).set({ status: 'Approved', vendorId: '', name: 'TC Driver', presenceStatus: 'On Trip', photoCheckTest: true });
   await db.doc('settings/config').set({ smsEnabled: false, emailEnabled: false, whatsappEnabled: false, pushEnabled: false });
 });
 

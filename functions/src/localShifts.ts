@@ -492,7 +492,9 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   }
 
   orders.sort((a, b) => a.awayKm - b.awayKm || (a.pickupAtMs ?? Infinity) - (b.pickupAtMs ?? Infinity));
-  return { open: true, reason: '', orders: orders.slice(0, BOARD_LIMIT), serverTime: now, radiusKm, centre, marketplace: marketOpen, owner };
+  // DVF-07: a vendor's driver is never sent the partner payout (it is the vendor's commercial term).
+  const shown = driver.data.vendorId ? orders.map(({ payout: _payout, ...o }) => o as BoardOrder) : orders;
+  return { open: true, reason: '', orders: shown.slice(0, BOARD_LIMIT), serverTime: now, radiusKm, centre, marketplace: marketOpen, owner };
 });
 
 function orderOf(id: string, b: DocumentData, source: BoardOrder['source'], mode: LocalMode, pick: { lat: number; lng: number; approx: boolean }, here: { lat: number; lng: number }, at: number | null, now: number, offer?: DocumentData): BoardOrder {

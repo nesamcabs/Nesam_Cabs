@@ -109,3 +109,7 @@ export { searchGooglePlaces, reverseGoogleGeocode, getGoogleRoute } from './goog
 export { onVendorApplicationSubmitted } from './vendorOnboarding';
 export { getPaymentChoiceSettings, savePaymentChoiceSettings } from './paymentChoices';
 export { getPaymentOptions, getPaymentGatewayStatus, setOnlinePayments, refundGatewayPayment } from './paymentGateway';
+// Driver / vendor / fleet P1 fixes (11 Dec 2026)
+export { approveTripToll } from './tollReview';
+export { getFleetDriverFeed } from './fleetFeed';
+export { reportClientError } from './clientErrors';

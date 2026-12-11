@@ -51,7 +51,7 @@ export const driverCustomerNoShow = onCall(async (request) => {
   const input = request.data ?? {};
   const bookingId = bookingIdOf(input.bookingId);
   const platform = text(input.platform, 12) || 'android';
-  await assertDeviceTrusted(uid, platform);
+  await assertDeviceTrusted(uid, platform, request.rawRequest);
 
   const ref = db.doc(`bookings/${bookingId}`);
   const market = db.doc(`marketplace_trips/${bookingId}`);

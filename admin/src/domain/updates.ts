@@ -21,7 +21,8 @@ const skipOf = (v: unknown): AutoPublishTripType[] => AUTO_PUBLISH_TRIP_TYPES.fi
 
 export function sosRuleOf(settings: unknown): SosRule {
   const r = obj(obj(settings).sos);
-  return { officeAlert: r.officeAlert === true, driverSos: r.driverSos === true, skip: skipOf(r.skip) };
+  // DVF-14 (11 Dec 2026): on unless switched off, as the server reads it (functions/src/domain/updates.ts).
+  return { officeAlert: r.officeAlert !== false, driverSos: r.driverSos !== false, skip: skipOf(r.skip) };
 }
 
 export function lowRatingRuleOf(settings: unknown): LowRatingRule {

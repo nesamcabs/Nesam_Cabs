@@ -116,10 +116,68 @@ export const raiseDriverSos = onCall({ timeoutSeconds: 45 }, async (request) => 
     driverId: uid, driverName: name, driverPhone: phone, vehicleNumber: text(b?.assignedVehicleNumber ?? driver.vehicleNumber, 20),
     ...point(request.data?.lat, request.data?.lng), status: 'Open', source: 'driver-app', message: `Driver pressed SOS. Call ${name} now.`,
   };
-  const ref = await db.collection('sos_alerts').add({ ...alert, createdAt: FieldValue.serverTimestamp(), officeNoticeAt: Timestamp.now() });
-  await ref.update({ officeNotice: await sendSosAlert(ref.id, alert) });
-  return { sent: true };
+  const incident = INCIDENTS.includes(request.data?.incident) ? String(request.data.incident) : 'emergency';
+  const vendorId = text(driver.vendorId, 128);
+  const ref = await db.collection('sos_alerts').add({ ...alert, incident, ...(vendorId ? { vendorId } : {}), createdAt: FieldValue.serverTimestamp(), officeNoticeAt: Timestamp.now() });
+  const officeNotice = await sendSosAlert(ref.id, alert);
+  // DVF-14: a fleet driver's Nesam Partner is told at once too (in the Partner app and by push).
+  const vendorTold = vendorId ? await tellVendor(vendorId, ref.id, alert, incident).catch(() => false) : false;
+  await ref.update({ officeNotice, vendorNotice: vendorId ? { told: vendorTold } : null });
+  // DVF-14: the driver is told honestly what was reached. The office inbox always has it; e-mail / WhatsApp only when set up.
+  const contactsReached = officeNotice.email.sent + officeNotice.whatsapp.sent;
+  return { sent: true, alertId: ref.id, reached: { officeInbox: true, officeContacts: contactsReached, vendor: vendorTold } };
 });
+
+/** What a driver may report with SOS (the app sends 'emergency' unless it offers a choice). */
+const INCIDENTS = ['emergency', 'accident', 'breakdown', 'medical', 'customer', 'other'];
+
+async function tellVendor(vendorId: string, alertId: string, a: DocumentData, incident: string): Promise<boolean> {
+  const where = typeof a.lat === 'number' && typeof a.lng === 'number' ? ` Location: https://maps.google.com/?q=${a.lat},${a.lng}` : '';
+  const id = await notify({
+    recipientType: 'vendor', recipientId: vendorId, category: 'trips', severity: 'critical', sound: 'general', push: true,
+    title: `SOS from your driver ${text(a.driverName, 80)}`,
+    message: `${incident === 'emergency' ? 'Emergency' : incident[0]!.toUpperCase() + incident.slice(1)}${a.bookingCode ? ` on trip ${a.bookingCode}` : ''}. Call ${text(a.driverPhone, 20)} now.${where}`,
+    bookingId: text(a.bookingId, 128) || undefined, bookingCode: text(a.bookingCode, 40) || undefined, dedupeKey: `sos_vendor_${alertId}`,
+  });
+  return !!id;
+}
+
+/** How long an SOS may stay Open (no one in the office marked it handled) before everyone is told again. */
+export const SOS_ESCALATE_MS = 5 * 60000;
+
+/**
+ * DVF-14: an SOS that is still Open some minutes after it was raised is sent again to the office contacts, the office inbox
+ * (critical) and the fleet partner, once. Run by the periodic jobs. A message is sent only when the alert is claimed in a
+ * transaction, so two runs never escalate it twice.
+ */
+export async function runSosEscalation(now = Date.now()): Promise<{ checked: number; escalated: number }> {
+  const open = await db.collection('sos_alerts').where('status', '==', 'Open').limit(50).get();
+  let escalated = 0;
+  for (const d of open.docs) {
+    const raised = millis(d.data().createdAt) || millis(d.data().officeNoticeAt);
+    if (!raised || now - raised < SOS_ESCALATE_MS || d.data().escalatedAt) continue;
+    const claimed = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(d.ref);
+      if (!cur.exists || cur.data()!.status !== 'Open' || cur.data()!.escalatedAt) return null;
+      tx.update(d.ref, { escalatedAt: Timestamp.fromMillis(now) });
+      return cur.data()!;
+    });
+    if (!claimed) continue;
+    escalated++;
+    const minutes = Math.round((now - raised) / 60000);
+    const who = claimed.source === 'driver-app' ? `Driver ${text(claimed.driverName, 80)}` : `Customer ${text(claimed.customerName, 80)}`;
+    await notifyAdmins({
+      category: 'trips', severity: 'critical', sound: 'general', push: true, title: `SOS not handled for ${minutes} min · ${who}`,
+      message: `Nobody has marked this SOS handled. Call ${text(claimed.source === 'driver-app' ? claimed.driverPhone : claimed.customerPhone, 20)} now.`,
+      bookingId: text(claimed.bookingId, 128) || undefined, cta: { label: 'Open Support', page: 'support' }, dedupeKey: `sos_escalated_${d.id}`,
+    }).catch(() => null);
+    const again = await tellContacts(`SOS NOT HANDLED ${claimed.bookingCode ?? ''}`.trim(), `${who} pressed SOS ${minutes} minutes ago and nobody has marked it handled. Call now.`).catch(() => null);
+    const vendorId = text(claimed.vendorId, 128);
+    if (vendorId) await tellVendor(vendorId, `${d.id}_again`, claimed, String(claimed.incident ?? 'emergency')).catch(() => false);
+    await d.ref.update({ escalationNotice: again ?? { error: 'not sent' } }).catch(() => null);
+  }
+  return { checked: open.size, escalated };
+}
 
 export const getSosContacts = onCall(async (request) => {
   const admin = await requirePermission(request.auth, 'system');

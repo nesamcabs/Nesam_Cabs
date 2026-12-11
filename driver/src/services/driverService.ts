@@ -5,6 +5,7 @@ import { isWantedNow } from '../utils/dispatch';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { takeOnGoTo, updateDrivePrefs } from './drivePrefs';
 import { ActionError, callFunction } from './callables';
+import { refreshFleetFeed, subscribeFleetPart } from './fleetFeed';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
 // and adapted for the mobile app:
 //   • the marketplace claim runs in a transaction that re-checks the offer is
@@ -672,7 +673,7 @@ export function subscribeToDutyVisibility(callback: (settings: unknown) => void)
   );
 }
 
-export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]) => void, onError?: (e: unknown) => void) {
+export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]) => void, onError?: (e: unknown) => void, fleet = false) {
   // The security rules allow a list only for the offers this driver may see, so the query says which. Owner drivers and
   // vendor drivers see the same duties: Drivers-only and All partners. A Vendors-only duty is the vendor's alone.
   const queries = [[where('audience', 'in', ['all', 'drivers'])]];
@@ -692,6 +693,14 @@ export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]
     emitWithPickupAreas(offers.map(({ createdMs: _createdMs, ...o }) => o), (o) => o.pickup,
       (o, area) => ({ ...o, pickup: { ...o.pickup, address: area } }), callback, () => mine === turn);
   };
+  // DVF-07: a fleet driver gets the same duties from the server, with the partner payout left out (services/fleetFeed.ts).
+  if (fleet) {
+    const stop = subscribeFleetPart('offers', (rows) => {
+      lists[0] = rows.map((r) => ({ id: r.id, data: () => r.data })) as unknown as QueryDocumentSnapshot[];
+      emit();
+    }, (err) => { onError?.(err); });
+    return () => { turn++; stop(); };
+  }
   const stops = queries.map((q, i) => onSnapshot(
     // A duty with bids ('Bidding') stays open to everyone it is for until the office picks a bid.
     query(collection(db, MARKETPLACE_COLLECTION), where('status', 'in', ['Open', 'Bidding']), ...q),
@@ -733,7 +742,10 @@ export function subscribeToMyDispatchOffers(
   driverId: string,
   callback: (offers: (MarketplaceOffer & { updatedMs: number })[]) => void,
   onError?: (e: unknown) => void,
+  fleet = false,
 ): () => void {
+  // DVF-07: a fleet driver's priority offers come from the server without the partner payout.
+  if (fleet) return subscribeFleetPart('dispatch', (rows) => callback(rows.map((r) => mapDispatchOffer(r.data)).filter((o): o is MarketplaceOffer & { updatedMs: number } => o !== null)), onError);
   return onSnapshot(
     query(collection(db, 'dispatch_offers'), where('driverId', '==', driverId), orderBy('updatedAt', 'desc'), limit(30)),
     (snap) => callback(snap.docs.map((d) => mapDispatchOffer(d.data())).filter((o): o is MarketplaceOffer & { updatedMs: number } => o !== null)),
@@ -855,7 +867,15 @@ export function mapDriverBid(id: string, d: DocumentData): DriverBid {
 }
 
 /** Live list of this driver's own bids, newest first (firestore.rules lets a driver read bids whose driverId is theirs). */
-export function subscribeToMyBids(driverId: string, callback: (bids: DriverBid[]) => void, onError?: (e: unknown) => void): () => void {
+export function subscribeToMyBids(driverId: string, callback: (bids: DriverBid[]) => void, onError?: (e: unknown) => void, fleet = false): () => void {
+  // DVF-07: a fleet driver's own bids come from the server without the NESAM offer amount.
+  if (fleet) {
+    return subscribeFleetPart('bids', (rows) => {
+      const bids = rows.map((r) => mapDriverBid(r.id, { tripId: r.tripId, ...r.data }));
+      bids.sort((a, b) => (b.submittedAt?.getTime() ?? 0) - (a.submittedAt?.getTime() ?? 0));
+      callback(bids);
+    }, onError);
+  }
   return onSnapshot(
     query(collectionGroup(db, 'bids'), where('driverId', '==', driverId)),
     (snap) => {
@@ -1107,8 +1127,17 @@ function localFields(data: DocumentData): Pick<TripDetails, 'timePackage' | 'tri
 }
 
 /** Every booking ever assigned to this driver (active + history). */
-export function subscribeToDriverBookings(driverId: string, callback: (trips: TripDetails[]) => void, onError?: (e: unknown) => void) {
+export function subscribeToDriverBookings(driverId: string, callback: (trips: TripDetails[]) => void, onError?: (e: unknown) => void, fleet = false) {
   let turn = 0;
+  // DVF-07: a fleet driver's trips come from the server with the partner's payout and commission left out.
+  if (fleet) {
+    const stop = subscribeFleetPart('trips', (rows) => {
+      const mine = ++turn;
+      emitWithPickupAreas(rows.map((r) => mapBooking(r.id, r.data)), (t) => t.pickup,
+        (t, area) => ({ ...t, pickup: { ...t.pickup, address: area } }), callback, () => mine === turn);
+    }, (err) => onError?.(err));
+    return () => { turn++; stop(); };
+  }
   const stop = onSnapshot(
     query(collection(db, BOOKINGS_COLLECTION), where('assignedDriverId', '==', driverId)),
     (snap) => {
@@ -1131,7 +1160,7 @@ export function tollTotal(tolls: TollReceipt[]): number {
 /** Saves toll/parking receipts as they are added so an app restart doesn't lose them. */
 export async function saveTripTolls(bookingId: string, tolls: TollReceipt[]): Promise<void> {
   await withTimeout(
-    updateDoc(doc(db, BOOKINGS_COLLECTION, bookingId), { tolls, tollCharges: tollTotal(tolls), updatedAt: serverTimestamp() }),
+    updateDoc(doc(db, BOOKINGS_COLLECTION, bookingId), { tolls, tollCharges: tollTotal(tolls), updatedAt: serverTimestamp() }).then(() => { void refreshFleetFeed(); }),
     WRITE_TIMEOUT_MS,
   );
   settleBooking(bookingId);

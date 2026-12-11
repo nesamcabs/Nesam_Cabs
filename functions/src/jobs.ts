@@ -38,6 +38,7 @@ import { deliverPendingPartnerNotices } from './notificationTriggers';
 import { notifyNewVendorApplications } from './vendorOnboarding';
 import { numberNewCustomers } from './customerCodes';
 import { sweepIfStale } from './leadSweep';
+import { runSosEscalation } from './updates';
 
 const STATE_DOC = 'system/reconcile_state';
 /** Something a job finds more than this long after it happened is still put right, but nobody is alerted about it. */
@@ -365,6 +366,8 @@ export async function runPeriodicJobs(opts: PeriodicRunOptions = {}): Promise<Re
     // Customer Leads (does nothing while Lead Settings has the system off). Shares the admin page's two-minute lock, so the
     // page and this job never sweep at the same time.
     ['leads', async () => { await sweepIfStale(); return 'checked'; }],
+    // DVF-14: an SOS nobody marked handled is sent again after a few minutes (once).
+    ['sosEscalation', () => runSosEscalation()],
   ];
   const started = Date.now();
   const ranAt: Record<string, number> = {};

@@ -39,7 +39,7 @@ export default function MarketplaceScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [bidsOpen, setBidsOpen] = useState(false);
-  const myBids = useMyBids(driver.id);
+  const myBids = useMyBids(driver.id, !!driver.vendorId);
   const [detail, setDetail] = useState<MarketplaceOffer | null>(null);
   const [scheduled, setScheduled] = useState(false);
   const [intent, setIntent] = useState<DutyIntent | undefined>(undefined);
