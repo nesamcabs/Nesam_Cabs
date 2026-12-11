@@ -218,10 +218,11 @@ export default function DriverKycDesk() {
         verified: true,
         rejectionReason: "",
         approvedAt: new Date().toISOString(),
-        // The licence date the office has now seen: duty checks use it while a newer upload waits for review (DVF-01).
-        ...(d.licenseExpiry !== undefined ? { verifiedLicenseExpiry: d.licenseExpiry } : {}),
       });
       if (ok) {
+        // DVF-01: the licence date the office has now seen, written on its own and best-effort (older rules lack the field;
+        // the server's hourly expiry job fills it in anyway), so the approval never depends on it.
+        if (d.licenseExpiry !== undefined) await updateFirestoreDocument(COLLECTIONS.DRIVERS, d.id, { verifiedLicenseExpiry: d.licenseExpiry }).catch(() => false);
         await notifyDriver(
           d.id,
           d.status === "Approved" ? "Documents verified" : "Account approved",

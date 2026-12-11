@@ -255,10 +255,15 @@ export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approv
       docStatus: decision === "Approved" ? "Approved" : decision === "Changes requested" || decision === "Rejected" ? "Rejected" : "Pending",
       verified: decision === "Approved", rejectionReason: decision === "Approved" ? "" : reason, reviewedAt: new Date().toISOString(),
       // The licence date the office has now seen: duty checks use it while a newer upload waits for review (DVF-01).
-      ...(decision === "Approved" ? { approvedAt: new Date().toISOString(), ...(r.licenseExpiry !== undefined ? { verifiedLicenseExpiry: r.licenseExpiry } : {}) } : {}),
+      ...(decision === "Approved" ? { approvedAt: new Date().toISOString() } : {}),
     });
   }
   await updateDoc(doc(db, colOf(kind), r.id), base);
+  // DVF-01: the licence date the office has now seen, written on its own and best-effort. Rules older than Phase 0 do not
+  // know the field; the server's hourly expiry job fills it in anyway, so the approval itself never depends on this write.
+  if (decision === "Approved" && kind !== "vendor" && kind !== "vehicle" && r.licenseExpiry !== undefined) {
+    await updateDoc(doc(db, colOf(kind), r.id), { verifiedLicenseExpiry: r.licenseExpiry }).catch(() => undefined);
+  }
   const titles: Record<Approval, string> = { Approved: "Account approved", "Changes requested": "Application needs changes", Rejected: "Application rejected", Incomplete: "Application incomplete", Unapproved: "Application under review" };
   await notifyPartner(kind, r, titles[decision], reason || (decision === "Approved" ? "Your Nesam partner account is approved." : "Open the app to see what to update."), again);
   if (decision !== "Approved") return null;
