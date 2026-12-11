@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   fieldOpen: { borderColor: colors.primary, borderWidth: 1.5 },
   fieldError: { borderColor: colors.danger, backgroundColor: '#FFFBFA' },
   main: { flex: 1, minWidth: 0 },
-  label: { fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 14, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.muted },
+  label: { fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 14, letterSpacing: 0.5, textTransform: 'uppercase', color: '#111827' },
   input: { fontFamily: fonts.extraBold, fontSize: 16, lineHeight: 22, color: colors.ink, paddingVertical: 0, paddingHorizontal: 0, minHeight: 24 },
   addr: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 15, color: colors.muted },
   iconBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },

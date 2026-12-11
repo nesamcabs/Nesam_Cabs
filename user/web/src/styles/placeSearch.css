@@ -42,6 +42,29 @@
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
+/* Bottom sheet: rises from the bottom and rests covering 80% of the screen, over a dimmed page. Typing happens in
+   it at the same size: when the keyboard opens the sheet keeps its height and rides up to sit just above the keyboard. */
+.ps-overlay { transition: background-color 0.28s ease; }
+.ps-overlay.is-sheet { background: rgba(16, 24, 40, 0.38); animation: ps-dim 0.28s ease both; }
+@keyframes ps-dim { from { background: rgba(16, 24, 40, 0); } }
+.ps-page { transition: top 0.32s cubic-bezier(0.22, 1, 0.36, 1), height 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease; }
+.ps-page.is-sheet {
+  --ps-sheet: min(var(--ps-height, 100dvh), max(300px, calc(var(--ps-win, 100dvh) * 0.8)));
+  top: calc(var(--ps-top, 0px) + var(--ps-height, 100dvh) - var(--ps-sheet));
+  height: var(--ps-sheet);
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 40px -12px rgba(16, 24, 40, 0.3);
+  overflow: hidden;
+  animation: ps-rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ps-rise { from { transform: translateY(100%); } to { transform: none; } }
+.ps-grab { display: none; }
+.ps-page.is-sheet .ps-grab { display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: #d7dbe2; }
+.ps-page.is-sheet .ps-bar { padding-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .ps-page, .ps-overlay { transition: none; }
+  .ps-page.is-sheet, .ps-overlay.is-sheet { animation: none; }
+}
 /* Header: a soft brand wash with a curved foot; the back button and search card share one row. */
 .ps-bar {
   display: flex;

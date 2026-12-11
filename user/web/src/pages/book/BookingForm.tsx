@@ -373,6 +373,7 @@ export function BookingForm({
             }}
             value={p}
             config={pickerConfig(f)}
+            placeholder=""
             saved={savedPlaces}
             recent={recent}
             onSelect={(place) => setField(f, place)}
@@ -454,7 +455,7 @@ export function BookingForm({
 
       {service === 'outstation' ? (
         <Tabs
-          className="bf-journey"
+          className="bf-journey bf-journey--trip"
           active={outstationTrip}
           onChange={(v) => {
             onOutstationTrip(v as 'One Way' | 'Round Trip');

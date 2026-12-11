@@ -48,6 +48,7 @@ import './styles/lang-ta.css';
 import './styles/inner-pages.css';
 import './styles/booking-calm.css';
 import './styles/footer-pass.css';
+import './styles/header-neat.css';
 import { keepHomeBehindEveryScreen } from './lib/homeNav';
 import { installStaleVersionReload, installVersionCheck } from '@/shared/components/RouteErrorBoundary';
 import { prefetchWhenIdle, registerDeviceCache } from '@/lib/deviceCache';

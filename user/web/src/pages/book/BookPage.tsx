@@ -15,6 +15,7 @@ import { Icon } from '@/components/Icon';
 import { isLocalRentals, parseService, serviceOfTrip, type ServiceId } from '@/lib/services';
 import { BookingForm } from './BookingForm';
 import { HeroRentalMap } from './HeroRentalMap';
+import { HeroStories } from './HeroStories';
 import { ChooseStep } from './ChooseStep';
 import { ReviewStep } from './ReviewStep';
 import {
@@ -92,6 +93,7 @@ function HeroCopy({ service, trip }: { service: ServiceId; trip: 'One Way' | 'Ro
 }
 
 function Home({ defaultService }: { defaultService?: ServiceId }) {
+  const t = useT();
   const { draft, update } = useBooking();
   const [params, setParams] = useSearchParams();
   const rawService = params.get('service');
@@ -223,6 +225,9 @@ function Home({ defaultService }: { defaultService?: ServiceId }) {
   };
 
   const showHeroMap = isDesktop && isLocalRentals(service);
+  // Phones show the photo hero. A service with no headline (Local, Rental) keeps the logo hero.
+  const [headline, subtitle] = serviceSlogan(service, outstationTrip).map((s) => t(s));
+  const showStories = !isDesktop && !!headline;
   const localDrop = draft.drop?.id === 'place-local-disposal' ? null : draft.drop;
 
   useEffect(() => {
@@ -257,6 +262,8 @@ function Home({ defaultService }: { defaultService?: ServiceId }) {
               onPinTargetChange={setPinTarget}
               onPickPlace={onPickPlace}
             />
+          ) : showStories ? (
+            <HeroStories headline={headline!} subtitle={subtitle ?? ''} round={service === 'outstation' && outstationTrip === 'Round Trip'} copyKey={`${service}-${outstationTrip}`} />
           ) : (
             <HeroCopy service={service} trip={outstationTrip} />
           )}

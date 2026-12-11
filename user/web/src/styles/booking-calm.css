@@ -48,7 +48,7 @@
   /* Pickup, drop and stops */
   html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field:not(.is-invalid) { border: 1px solid var(--oc-line); border-radius: var(--oc-radius); background: var(--oc-card); box-shadow: none; }
   html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field:not(.is-invalid):focus-within { border-color: var(--oc-faint); box-shadow: 0 0 0 3px rgb(152 162 179 / 0.18); }
-  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-label.bf-label.bf-label { color: var(--oc-muted); font-weight: 600; letter-spacing: 0.05em; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-label.bf-label.bf-label { color: #111827; font-weight: 700; letter-spacing: 0.05em; }
   html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field .bf-trigger { padding-left: 0; color: var(--oc-text); font-weight: 500; }
   html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field .bf-trigger::placeholder { color: var(--oc-muted); font-weight: 400; }
   html body .shell .bf.bf--calm :is(.bf-form, .bf-multicity) .bf-addr { color: var(--oc-muted); font-weight: 400; }

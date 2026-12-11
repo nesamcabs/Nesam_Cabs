@@ -260,7 +260,7 @@ export function MulticityForm() {
             <label className="bf-label" id="mc-pickup-label" htmlFor="mc-pickup-input">
               {t('Pickup location')}
             </label>
-            <PlaceField inputId="mc-pickup-input" inputClassName="bf-trigger" value={state.pickup} config={configFor('pickup')} saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace('pickup', p)} invalid={!!errors.pickup} />
+            <PlaceField inputId="mc-pickup-input" inputClassName="bf-trigger" value={state.pickup} config={configFor('pickup')} placeholder="" saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace('pickup', p)} invalid={!!errors.pickup} />
             {state.pickup?.address && state.pickup.address !== state.pickup.name ? (
               <small className="bf-addr">{state.pickup.address}</small>
             ) : null}
@@ -276,7 +276,7 @@ export function MulticityForm() {
               <label className="bf-label" id={`mc-city-${index}-label`} htmlFor={`mc-city-${index}-input`}>
                 {t('Stop {n}', { n: index + 1 })}
               </label>
-              <PlaceField inputId={`mc-city-${index}-input`} inputClassName="bf-trigger" value={stop.place} config={configFor(stop.id)} saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace(stop.id, p)} />
+              <PlaceField inputId={`mc-city-${index}-input`} inputClassName="bf-trigger" value={stop.place} config={configFor(stop.id)} placeholder="" saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace(stop.id, p)} />
               {stop.place?.address && stop.place.address !== stop.place.name ? <small className="bf-addr">{stop.place.address}</small> : null}
             </div>
             <button type="button" className="bf-stop-remove" aria-label={t('Delete stop {n}', { n: index + 1 })} onClick={() => removeStop(stop.id)}>
@@ -314,7 +314,7 @@ export function MulticityForm() {
             <label className="bf-label" id="mc-drop-label" htmlFor="mc-drop-input">
               {t('Drop location')}
             </label>
-            <PlaceField inputId="mc-drop-input" inputClassName="bf-trigger" value={state.drop} config={configFor('drop')} saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace('drop', p)} invalid={!!errors.drop} />
+            <PlaceField inputId="mc-drop-input" inputClassName="bf-trigger" value={state.drop} config={configFor('drop')} placeholder="" saved={savedPlaces} recent={recentPlaces} onSelect={(p) => onPickPlace('drop', p)} invalid={!!errors.drop} />
             {state.drop?.address && state.drop.address !== state.drop.name ? (
               <small className="bf-addr">{state.drop.address}</small>
             ) : null}

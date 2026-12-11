@@ -1,0 +1,120 @@
+/* Phone booking hero (HeroStories.tsx) and the white-pill trip switch that goes with it. Phones only: 900px and wider keep
+   the logo hero and its own switch. The prefixes are long because booking-calm.css and phone-fit.css also use them. */
+@media (max-width: 899px) {
+  /* The card sits just over the photograph's foot. The height follows the screen so that Find Cab stays in view. */
+  html body .home .home-hero > .stories {
+    position: relative;
+    z-index: 0;
+    height: clamp(174px, calc(100svh - 620px), 236px);
+    margin: -4px -14px -16px;
+    overflow: hidden;
+    background: #fff;
+  }
+  /* Round Trip has two more rows. */
+  html body .home .home-hero > .stories.stories--round { height: clamp(146px, calc(100svh - 686px), 214px); }
+  @media (max-height: 800px) { html body .home .stories--round .stories__place { display: none; } }
+  html body .home .home-hero > .stories ~ .bf { position: relative; }
+  /* A short form (Airport) must not be centred down the screen: the photograph starts under the header. */
+  html body .home .home-hero:has(> .stories) { justify-content: flex-start; align-content: start; }
+
+  /* The photograph fills the whole hero; only the words sit on it, small, with no white band behind them. */
+  .stories__reel { position: absolute; inset: 0; overflow: hidden; }
+  .stories__reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; opacity: 0; transition: opacity 1.1s ease; }
+  .stories__reel img.is-on { opacity: 1; animation: stories-zoom 6s ease-out both; }
+  /* Darkest behind the words, gone by mid-photo, lighter on the right: the rest of the photo keeps its colours. */
+  .stories__veil {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 128px;
+    pointer-events: none;
+    transition: opacity 1.1s ease;
+    background: linear-gradient(to bottom, rgba(6, 8, 12, 1) 0%, rgba(6, 8, 12, 1) 30%, rgba(6, 8, 12, 0.85) 45%, rgba(6, 8, 12, 0.6) 60%, rgba(6, 8, 12, 0.33) 75%, rgba(6, 8, 12, 0.12) 88%, rgba(6, 8, 12, 0) 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 70%, rgba(0, 0, 0, 0.35) 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 70%, rgba(0, 0, 0, 0.35) 100%);
+  }
+
+  html body .home .home-hero .stories h1.stories__title {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 10px 18px 0;
+    max-width: none;
+    text-align: left;
+    text-transform: none;
+    white-space: normal;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    /* A soft dark shadow keeps the white letters readable on any photograph without covering it. */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32), 0 2px 12px rgba(0, 0, 0, 0.22);
+    letter-spacing: -0.015em;
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+    animation: stories-copy 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  /* One line, ink then red, and the subline under it in small type. */
+  html body .home .home-hero .stories .stories__line { display: inline; }
+  html body .home .home-hero .stories .stories__line--red { color: #d81f27; -webkit-text-fill-color: #d81f27; }
+  html body .home .home-hero .stories .stories__sub {
+    display: block;
+    margin-top: 1px;
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+  }
+  html body .home .home-hero .stories.stories--round h1.stories__title { font-size: 16px; }
+  html[lang='ta'] body .home .home-hero .stories h1.stories__title { font-size: 14px; letter-spacing: 0; line-height: 1.45; }
+  html[lang='ta'] body .home .home-hero .stories .stories__sub { font-size: 10.5px; }
+
+  html body .home .stories__place {
+    position: absolute;
+    z-index: 1;
+    left: 22px;
+    bottom: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    margin: 0;
+    padding: 0 12px 0 9px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 6px 16px -6px rgba(16, 24, 40, 0.4);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #111318;
+  }
+  .stories__place svg { color: #d81f27; }
+
+  /* One Way / Round Trip (and To / From airport): white pill on a soft track, the chosen word in red. */
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey { background: #f7f8fa; border: 1px solid #eceef2; padding: 4px; }
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab { display: flex; align-items: center; justify-content: center; gap: 8px; background: transparent; border-color: transparent; color: #64748b; font-weight: 500; box-shadow: none; }
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab.is-active { background: #fff; color: #c8181f; font-weight: 700; box-shadow: 0 3px 10px -2px rgba(16, 24, 40, 0.16), 0 0 0 1px rgba(16, 24, 40, 0.04); }
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab.is-active span { color: #c8181f; -webkit-text-fill-color: #c8181f; }
+  /* The words stay on one line beside their icon, in Tamil and on a 360px phone too. */
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab { min-width: 0; gap: 6px; padding-inline: 4px; }
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab span { white-space: nowrap; }
+  html[lang='ta'] body .shell .home .bf.bf.bf--calm .tabs.bf-journey .tab { font-size: 13px; }
+  html body .shell .home .bf.bf.bf--calm .tabs.bf-journey--trip .tab::before {
+    content: '';
+    flex: none;
+    width: 17px;
+    height: 17px;
+    background: currentColor;
+    -webkit-mask: var(--trip-icon) center / contain no-repeat;
+    mask: var(--trip-icon) center / contain no-repeat;
+  }
+  html body .shell .home .bf-journey--trip .tab:nth-child(1) { --trip-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h16M14 6l6 6-6 6'/%3E%3C/svg%3E"); }
+  html body .shell .home .bf-journey--trip .tab:nth-child(2) { --trip-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4'/%3E%3C/svg%3E"); }
+}
+
+@keyframes stories-zoom { from { scale: 1.14; } to { scale: 1.01; } }
+@keyframes stories-copy { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .stories__veil { transition: none; }
+  .stories__reel img.is-on, html body .home .home-hero .stories h1.stories__title { animation: none; }
+}

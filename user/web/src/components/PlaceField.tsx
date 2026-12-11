@@ -381,7 +381,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         </button>
       ) : null}
       {popup}
-      {page ? <PlaceSearchPage config={{ ...config, placeholder: config.placeholder ?? placeholder }} value={value} notice={page.notice} saved={saved} recent={recent} onSelect={onSelect} onClose={closePage} /> : null}
+      {page ? <PlaceSearchPage config={{ ...config, placeholder: config.placeholder ?? (placeholder || undefined) }} value={value} notice={page.notice} saved={saved} recent={recent} onSelect={onSelect} onClose={closePage} /> : null}
       {mapMode ? (
         <PinDialog
           title={config.title}

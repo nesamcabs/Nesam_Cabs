@@ -176,6 +176,7 @@ export function MulticityForm() {
       <View style={styles.box}>
         <View style={{ gap: 10 }}>
           <PlaceInput
+            placeholder=""
             label="Pickup location"
             value={pickup}
             error={errors.pickup}
@@ -189,6 +190,7 @@ export function MulticityForm() {
           />
           {filled.map((s, i) => (
             <PlaceInput
+              placeholder=""
               key={s.id}
               label={`Stop ${i + 1}`}
               value={s.place}
@@ -222,7 +224,7 @@ export function MulticityForm() {
             </PressableScale>
           ) : null}
           {errors.stops ? <Text style={styles.error}>{errors.stops}</Text> : null}
-          <PlaceInput label="Drop location" value={drop} error={errors.drop} onSelect={(p) => onPick('drop', p)} leading={<DropPinIcon />} {...common} />
+          <PlaceInput placeholder="" label="Drop location" value={drop} error={errors.drop} onSelect={(p) => onPick('drop', p)} leading={<DropPinIcon />} {...common} />
           {errors.itinerary ? <Text style={styles.error}>{errors.itinerary}</Text> : null}
         </View>
 

@@ -12,16 +12,27 @@ import { colors, fonts } from '../theme';
 export const FIELD_LINE = '#DAC0C9';
 const TAB_WELL = '#FCE6E7';
 const TAB_INK = '#8B2128';
+const SOFT_INK = '#64748B';
 
 /** One Way / Round Trip, To airport / From airport, Hourly Rental / Pickup & Drop: two pill tabs in a pink well. */
-export function PillTabs<T extends string>({ options, value, onChange, style }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
+// `soft` is the phone booking switch: a white pill on a quiet track with the chosen word in red, and an arrow beside the
+// trip kinds (`icon`).
+const TRIP_ICONS = { oneway: 'M4 12h16M14 6l6 6-6 6', round: 'M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4' };
+export type PillOption<T extends string> = { value: T; label: string; icon?: keyof typeof TRIP_ICONS };
+
+export function PillTabs<T extends string>({ options, value, onChange, style, soft }: { options: PillOption<T>[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle>; soft?: boolean }) {
   return (
-    <View style={[styles.tabs, style]} accessibilityRole="tablist">
+    <View style={[styles.tabs, soft && styles.tabsSoft, style]} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[styles.tab, on && styles.tabOn]}>
-            <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[styles.tab, soft ? styles.tabSoft : null, on && (soft ? styles.tabSoftOn : styles.tabOn)]}>
+            {soft && o.icon ? (
+              <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+                <Path d={TRIP_ICONS[o.icon]} stroke={on ? colors.primary : SOFT_INK} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            ) : null}
+            <Text style={[styles.tabText, soft && styles.tabTextSoft, on && (soft ? styles.tabTextSoftOn : styles.tabTextOn)]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
               {o.label}
             </Text>
           </Pressable>
@@ -225,6 +236,11 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.primary },
   tabText: { fontFamily: fonts.bold, fontSize: 16, color: TAB_INK },
   tabTextOn: { color: colors.white },
+  tabsSoft: { padding: 4, borderRadius: 99, borderWidth: 1, borderColor: '#ECEEF2', backgroundColor: '#F7F8FA' },
+  tabSoft: { flexDirection: 'row', gap: 6, minHeight: 40, paddingHorizontal: 4, borderRadius: 99 },
+  tabSoftOn: { backgroundColor: colors.white, boxShadow: '0 3px 10px -2px rgba(16,24,40,0.16), 0 0 0 1px rgba(16,24,40,0.04)' },
+  tabTextSoft: { fontFamily: fonts.medium, fontSize: 14.5, color: SOFT_INK },
+  tabTextSoftOn: { fontFamily: fonts.bold, color: colors.primary },
   field: {
     minHeight: 64,
     paddingVertical: 9,

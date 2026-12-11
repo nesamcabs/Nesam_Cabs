@@ -15,6 +15,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { GoButton, PillTabs, RouteRail, ScheduleCell } from '../components/BookForm';
 import { Icon } from '../components/Icon';
 import { ServiceNote } from '../components/ServiceNote';
+import { HeroStories } from '../components/HeroStories';
 import { serviceSlogan } from '../utils/serviceSlogan';
 import { isOvernightPickup } from '../utils/timePackages';
 import { useDockPad } from '../context/Dock';
@@ -283,8 +284,8 @@ export function BookScreen() {
   // Wide windows get the website's desktop header, footer and two-column hero; phones keep the floating bar.
   const desktop = screenW >= DESKTOP_NAV_MIN;
   const wide = screenW >= 1000;
-  // The hero logo scales down on short phones so the whole form stays in one view.
-  const logoW = desktop ? 300 : Math.min(304, Math.round(screenW * 0.78), Math.round((screenH - dockPad) * 0.4));
+  // The photo hero gives up height on short phones so the whole form stays in one view (Round Trip is the longer form).
+  const storiesHeight = isRound ? Math.max(138, Math.min(214, screenH - 668)) : Math.max(138, Math.min(236, screenH - 624));
   const fieldLabel = (f: Field) => (airportField === f ? (f === 'drop' ? 'Drop airport' : 'Pickup airport') : f === 'pickup' ? 'Pickup location' : 'Drop location');
   // What each inline field suggests: an airport field lists airports, every other field lists the rider's places.
   const fieldProps = (f: Field) => {
@@ -296,7 +297,7 @@ export function BookScreen() {
       suggestionsLabel: airport ? 'Airports' : 'Popular locations',
       near: f === 'drop' ? (pickup ?? position) : position,
       allowLocate: !airport,
-      placeholder: airport ? 'Search airport' : 'City, area or landmark',
+      placeholder: airport ? 'Search airport' : '',
     };
   };
   const pickPlace = (f: Field, p: GeoPlace) => {
@@ -313,6 +314,8 @@ export function BookScreen() {
     <View style={styles.root}>
       <Image source={HEROES.desktop} style={styles.heroImg} resizeMode="cover" accessible={false} />
       <View style={styles.heroWash} pointerEvents="none" />
+      {/* Phones: white behind the status bar and the header, so they run into the photo hero. */}
+      {desktop ? null : <View style={styles.headWhite} pointerEvents="none" />}
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <KeyboardAvoid>
           {timeTarget ? (
@@ -343,8 +346,9 @@ export function BookScreen() {
             overScrollMode="never"
           >
             {desktop ? null : (
-            <View style={styles.topRow}>
+            <View style={[styles.topRow, styles.topRowPhone]}>
               <MenuButton glass />
+              <Image source={NESAM.logo} style={styles.topLogo} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
               <View style={{ flex: 1 }} />
               <SupportMenuAction glass />
               {/* A guest has no notifications; signing in happens from "Let's Go !" or the Profile tab. */}
@@ -358,16 +362,21 @@ export function BookScreen() {
 
             <View style={[desktop && styles.main, wide && styles.mainWide]}>
               <View style={wide ? styles.leftCol : undefined}>
-            <View style={styles.hero}>
-              <Image source={NESAM.logo} style={{ width: logoW, height: logoW / 4.14 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
-              {headline || subline ? (
-                <Text style={[styles.slogan, isMulti && styles.sloganBig]} accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.15}>
-                  {headline}
-                  {'\n'}
-                  <Text style={[styles.sloganAccent, isMulti && styles.sloganAccentMulti]}>{subline}</Text>
-                </Text>
-              ) : null}
-            </View>
+            {!desktop && headline ? (
+              // The card sits just over the photo's foot, unless a live trip card comes between them.
+              <HeroStories headline={headline} subline={subline} height={storiesHeight} style={[styles.stories, liveRide ? styles.storiesBeforeLive : null]} />
+            ) : (
+              <View style={styles.hero}>
+                <Image source={NESAM.logo} style={{ width: 300, height: 300 / 4.14 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
+                {headline || subline ? (
+                  <Text style={[styles.slogan, isMulti && styles.sloganBig]} accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.15}>
+                    {headline}
+                    {'\n'}
+                    <Text style={[styles.sloganAccent, isMulti && styles.sloganAccentMulti]}>{subline}</Text>
+                  </Text>
+                ) : null}
+              </View>
+            )}
 
             {liveRide ? (
               <PressableScale
@@ -419,15 +428,17 @@ export function BookScreen() {
               ) : null}
               {service === 'outstation' ? (
                 <PillTabs<TripType>
+                  soft={!desktop}
                   options={[
-                    { value: 'One Way', label: 'One Way' },
-                    { value: 'Round Trip', label: 'Round Trip' },
+                    { value: 'One Way', label: 'One Way', icon: 'oneway' },
+                    { value: 'Round Trip', label: 'Round Trip', icon: 'round' },
                   ]}
                   value={tripType === 'Round Trip' ? 'Round Trip' : 'One Way'}
                   onChange={switchOutstation}
                 />
               ) : isAirport ? (
                 <PillTabs<'to' | 'from'>
+                  soft={!desktop}
                   options={[
                     { value: 'to', label: 'To airport' },
                     { value: 'from', label: 'From airport' },
@@ -575,6 +586,11 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 6, minHeight: 50 },
   glass: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   hero: { alignItems: 'center', gap: 6, paddingTop: 2, paddingBottom: 14 },
+  headWhite: { position: 'absolute', top: 0, left: 0, right: 0, height: 96, backgroundColor: colors.white },
+  topRowPhone: { marginHorizontal: -14, paddingHorizontal: 14, paddingBottom: 4, backgroundColor: colors.white },
+  topLogo: { width: 120, height: 29 },
+  stories: { marginHorizontal: -14, marginBottom: -4 },
+  storiesBeforeLive: { marginBottom: 10 },
   pageDesktop: { paddingHorizontal: 0 },
   services: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   serviceTab: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },

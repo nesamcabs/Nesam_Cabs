@@ -33,7 +33,7 @@ export interface PlaceSearchPageProps {
 function useVisibleArea() {
   const read = () => {
     const vv = window.visualViewport;
-    return { top: Math.round(vv?.offsetTop ?? 0), height: Math.round(vv?.height ?? window.innerHeight) };
+    return { top: Math.round(vv?.offsetTop ?? 0), height: Math.round(vv?.height ?? window.innerHeight), win: window.innerHeight };
   };
   const [area, setArea] = useState(read);
   useLayoutEffect(() => {
@@ -88,10 +88,6 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
     return false;
   });
 
-  // Focus inside the tap that opened the page, so the phone shows its keyboard straight away.
-  useLayoutEffect(() => {
-    if (!mapMode) inputRef.current?.focus({ preventScroll: true });
-  }, [mapMode]);
 
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -248,15 +244,16 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
   );
 
   return createPortal(
-    <div className="ps-overlay" onKeyDown={onKeyDown} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="ps-overlay is-sheet" onKeyDown={onKeyDown} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className={`ps-page ${compact ? 'is-compact' : ''}`}
-        style={{ '--ps-top': `${area.top}px`, '--ps-height': `${area.height}px` } as React.CSSProperties}
+        className={`ps-page ${compact ? 'is-compact' : ''} is-sheet`}
+        style={{ '--ps-top': `${area.top}px`, '--ps-height': `${area.height}px`, '--ps-win': `${area.win}px` } as React.CSSProperties}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-mode={config.pinMode ?? 'any'}
       >
+        <span className="ps-grab" aria-hidden="true" />
         <header className="ps-bar">
           {/* Not shown on screen; it still names the page for screen readers. */}
           <h2 id={titleId} className="sr-only">{config.title}</h2>
