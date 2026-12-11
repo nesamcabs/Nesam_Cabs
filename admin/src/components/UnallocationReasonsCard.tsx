@@ -18,7 +18,7 @@ function problemOf(rows: UnallocationReason[]): string | null {
   const high = rows.find((r) => (r.amount ?? 0) > MAX_AMOUNT);
   if (high) return `The penalty for “${high.label}” cannot be more than ₹${MAX_AMOUNT.toLocaleString("en-IN")}.`;
   const hidden = rows.find((r) => !r.office && !r.partner);
-  if (hidden) return `Show “${hidden.label}” to the office or to partners, or remove it.`;
+  if (hidden) return `Show “${hidden.label}” to the office or to vendors, or remove it.`;
   if (!rows.some((r) => r.office)) return "Keep at least one reason for the office.";
   return null;
 }
@@ -66,7 +66,7 @@ export default function UnallocationReasonsCard() {
     <span className="urx-tick">
       {key === "partner" && BUILT_IN_REASONS.includes(r.id)
         // The four built-in reasons always show in partner apps: a plain mark, not a greyed box.
-        ? <span role="img" aria-label={`${r.label}: always in the partner app`} title="Always shown in the partner app"><Icon name="check" size={15} /></span>
+        ? <span role="img" aria-label={`${r.label}: always in the vendor app`} title="Always shown in the vendor app"><Icon name="check" size={15} /></span>
         : <input type="checkbox" aria-label={`${r.label || "New reason"}: ${name}`} checked={r[key]} disabled={!canEdit} onChange={(e) => patch(r.id, { [key]: e.target.checked })} />}
     </span>
   );
@@ -75,13 +75,13 @@ export default function UnallocationReasonsCard() {
     <section className="brx-stop urx" aria-label="Duty removal reasons">
       <div className="brx-stop__head">
         <h3>Duty removal reasons<InfoTip title="Duty removal reasons" how={<ul className="list-disc space-y-1 pl-4">
-          <li><b>Office</b>: shown when the office removes or reassigns a duty. <b>Partner app</b>: shown when a driver or Nesam partner asks to cancel.</li>
-          <li><b>Penalty</b> ON charges this reason; OFF never charges it. The Cancellation switches for Driver / Nesam Partner still apply.</li>
+          <li><b>Office</b>: shown when the office removes or reassigns a duty. <b>Vendor app</b>: shown when a driver or Nesam vendor asks to cancel.</li>
+          <li><b>Penalty</b> ON charges this reason; OFF never charges it. The Cancellation switches for Driver / Nesam Vendor still apply.</li>
           <li><b>Amount</b>: the fixed charge for this reason, whenever the duty is taken back. Left empty, the Cancellation fee schedule above decides it by time.</li>
           <li><b>Penalty for</b>: one choice for all reasons. A duty of an unticked service still asks the reason, but is never charged.</li>
-          <li>When the office takes a duty back, it sees the amount and can apply or waive it. A fleet driver’s duty is charged to the Nesam partner.</li>
-          <li>Moving a duty to another driver of the same Nesam partner is not charged and asks no reason.</li>
-          <li>Reasons you add appear in partner apps only after the new app build. Vehicle breakdown, Health issue, Personal emergency and Other reason cannot be removed.</li>
+          <li>When the office takes a duty back, it sees the amount and can apply or waive it. A fleet driver’s duty is charged to the Nesam vendor.</li>
+          <li>Moving a duty to another driver of the same Nesam vendor is not charged and asks no reason.</li>
+          <li>Reasons you add appear in vendor apps only after the new app build. Vehicle breakdown, Health issue, Personal emergency and Other reason cannot be removed.</li>
         </ul>} /></h3>
       </div>
       <div className="urx-card">
@@ -102,7 +102,7 @@ export default function UnallocationReasonsCard() {
           ))}
         </div>
         <div aria-hidden="true" className="urx-row urx-row--head">
-          <span>Reason</span><span>Penalty</span><span>Amount ₹</span><span>Office</span><span>Partner app</span><span />
+          <span>Reason</span><span>Penalty</span><span>Amount ₹</span><span>Office</span><span>Vendor app</span><span />
         </div>
         {rows.map((r) => (
           <div key={r.id} className="urx-row">
@@ -116,7 +116,7 @@ export default function UnallocationReasonsCard() {
               title={r.penalty ? "Empty: the Cancellation fee schedule decides" : "Penalty is off"}
               onChange={(e) => patch(r.id, { amount: Number(e.target.value.replace(/\D/g, "")) || undefined })} />
             {tick(r, "office", "office")}
-            {tick(r, "partner", "partner app")}
+            {tick(r, "partner", "vendor app")}
             {canEdit && !BUILT_IN_REASONS.includes(r.id) ? (
               <button type="button" aria-label={`Remove ${r.label || "new reason"}`} onClick={() => change(rows.filter((x) => x.id !== r.id))} className="urx-del">
                 <Icon name="trash-2" size={14} />

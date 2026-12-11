@@ -91,7 +91,7 @@ export const MODULE_GROUPS: { title: string; items: StaffModule[] }[] = [
     items: ["Dashboard", "Bookings", "Customers", "Customer Leads", "Communication", "Support"],
   },
   {
-    title: "Fleet & Partners",
+    title: "Fleet & Vendors",
     items: ["Partners & Fleet", "Driver Partners", "Vendors", "Vendor Drivers", "Vehicles"],
   },
   {

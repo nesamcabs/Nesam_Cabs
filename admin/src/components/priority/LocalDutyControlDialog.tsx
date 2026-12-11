@@ -55,7 +55,7 @@ export default function LocalDutyControlDialog({ duty, onClose, onDone }: { duty
 
   const open = duty.status === "Active" || duty.status === "Scheduled";
   const run = async (action: OfficeDutyAction, bookingId?: string) => {
-    if (reason.trim().length < 5) return setError("Write the reason (at least 5 characters). The driver and fleet partner see it.");
+    if (reason.trim().length < 5) return setError("Write the reason (at least 5 characters). The driver and fleet vendor see it.");
     setBusy(bookingId ?? action);
     setError(null);
     try {
@@ -75,7 +75,7 @@ export default function LocalDutyControlDialog({ duty, onClose, onDone }: { duty
         {!open && <div className="ds-note">This duty is closed. There is nothing to change.</div>}
         {open && mayControl && (
           <>
-            <label className="ds-field"><span>Reason · sent to the driver and fleet partner</span><input className="ds-input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
+            <label className="ds-field"><span>Reason · sent to the driver and fleet vendor</span><input className="ds-input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
             <div className="flex flex-wrap gap-2">
               {duty.status === "Active" && !duty.officePaused && <Button loading={busy === "pause"} disabled={busy !== null} onClick={() => run("pause")}>{duty.paused ? "Hold this break" : "Pause duty"}</Button>}
               {duty.status === "Active" && duty.paused && <Button variant="primary" loading={busy === "resume"} disabled={busy !== null} onClick={() => run("resume")}>Resume duty</Button>}

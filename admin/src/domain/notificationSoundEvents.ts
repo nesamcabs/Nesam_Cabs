@@ -30,7 +30,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
   customer: [
     { key: 'booking_received', label: 'Booking received', defaultSound: 'approval', sent: true, covers: '"Booking confirmed" when the customer books, or once their online payment is received' },
     { key: 'booking_approved', label: 'Booking approved', defaultSound: 'approval', sent: true, covers: '"Booking approved" by the office' },
-    { key: 'driver_assigned', label: 'Driver assigned', defaultSound: 'approval', sent: true, covers: '"Driver assigned", "Your driver has changed" and "Your booking is with a Nesam partner"' },
+    { key: 'driver_assigned', label: 'Driver assigned', defaultSound: 'approval', sent: true, covers: '"Driver assigned", "Your driver has changed" and "Your booking is with a Nesam vendor"' },
     { key: 'trip_started', label: 'Trip started', defaultSound: 'general', sent: true, covers: '"Your trip has started"' },
     { key: 'trip_completed', label: 'Trip completed', defaultSound: 'general', sent: true, covers: '"Trip completed" by the driver or closed by the office' },
     { key: 'cancelled', label: 'Cancelled', defaultSound: 'general', sent: true, covers: '"Booking cancelled" by the office' },
@@ -54,7 +54,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
     { key: 'driver_request', label: 'Driver request', defaultSound: 'general', sent: true, covers: '"Driver requests a round trip"' },
     { key: 'cancelled', label: 'Cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },
-    { key: 'payment', label: 'Payment', defaultSound: 'general', sent: false, covers: 'No payment or payout notification is sent to Nesam partners yet' },
+    { key: 'payment', label: 'Payment', defaultSound: 'general', sent: false, covers: 'No payment or payout notification is sent to Nesam vendors yet' },
     { key: 'documents_approved', label: 'Documents approved', defaultSound: 'approval', sent: true, covers: 'Staff approvals ("Account approved", "Account reactivated")' },
   ],
 };

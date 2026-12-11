@@ -55,12 +55,12 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
         {FILTERS.map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${filter === f ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong"}`}>{f}</button>
         ))}
-        <FindBox value={find} onChange={setFind} placeholder="Booking ID or partner" />
+        <FindBox value={find} onChange={setFind} placeholder="Booking ID or vendor" />
         <span className="ml-2 text-sm font-semibold text-ink">Outstanding in view: ₹{total.toLocaleString("en-IN")}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="pay-table min-w-[760px] text-sm">
-          <thead><tr><th>Booking</th><th>Partner</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Booking</th><th>Vendor</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
           <tbody>
             {rows === null && <tr><td colSpan={6} className="p-6 text-center text-muted">Loading…</td></tr>}
             {rows !== null && shown.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted">{find ? "Nothing matches your search." : "No settlements in this view."}</td></tr>}

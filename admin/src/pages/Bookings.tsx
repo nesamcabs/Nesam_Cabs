@@ -9,7 +9,8 @@ import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, inputCls } from "../components/FormKit";
 import { PaymentBadge, getBookingSource } from "../components/booking/BookingBadges";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RejectDialog } from "../components/booking/BookingActions";
-import { AcceptedByCell, AssignmentCell, BookingExpand, CustomerCell, DateCell, FareCell, FuelTag, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
+import { CUSTOMER_TYPES, CUSTOMER_TYPE_LABEL, customerTypeOf, paymentModeOf, type CustomerType, type PaymentMode } from "../domain/bookingType";
+import { AcceptedByCell, AssignmentCell, BookingExpand, BookingIdCell, CustomerCell, CustomerTypeCell, DateCell, FareCell, FuelTag, PayoutCell, RouteCell, SourceCell, SourceInline, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
 import ReportingTime from "../components/booking/ReportingTime";
 import { REQUESTED_FUELS, requestedFuelOf, type RequestedFuel } from "../domain/fuel";
 import { approvalOutcome } from "../domain/publishing";
@@ -72,8 +73,13 @@ interface Filters {
   channel: "" | "nesam" | "onewaycarrentals" | "people_taxi";
   /** The fuel the customer booked. */
   fuel: "" | RequestedFuel;
+  /** Who is buying: B2C / Corporate / Agent. */
+  ctype: "" | CustomerType;
+  /** How it is paid: Cash, Prepaid, Company credit… */
+  paymode: "" | PaymentMode;
 }
-const NO_FILTERS: Filters = { search: "", date: "All", from: "", to: "", type: "All", group: "All", category: "", payment: "", channel: "", fuel: "" };
+const NO_FILTERS: Filters = { search: "", date: "All", from: "", to: "", type: "All", group: "All", category: "", payment: "", channel: "", fuel: "", ctype: "", paymode: "" };
+const PAYMENT_MODES: PaymentMode[] = ["Prepaid", "Cash", "UPI", "Card", "Company credit", "Agent wallet", "Not set"];
 
 interface ContactForm { customer: string; phone: string; email: string; notes: string }
 
@@ -140,6 +146,8 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
       if (f.payment && paymentOf(b).status !== f.payment) return false;
       if (f.channel && getBookingSource(b) !== f.channel) return false;
       if (f.fuel && requestedFuelOf(b) !== f.fuel) return false;
+      if (f.ctype && customerTypeOf(b) !== f.ctype) return false;
+      if (f.paymode && paymentModeOf(b) !== f.paymode) return false;
       return true;
     });
     const pickup = (b: Booking) => bookingPickupDate(b)?.getTime() ?? 0;
@@ -161,7 +169,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
 
   const paging = usePaging(filtered, [stage, f, sort, tripTab]);
   const filtersActive = JSON.stringify(f) !== JSON.stringify(NO_FILTERS);
-  const hiddenActive = Boolean(f.category || f.payment || f.channel || f.fuel);
+  const hiddenActive = Boolean(f.category || f.payment || f.channel || f.fuel || f.paymode);
 
   const done = (text: string) => {
     setSheet(null);
@@ -182,10 +190,10 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
   };
 
   const exportCsv = () => {
-    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer fare", "Nesam Partner payout", "Payment status"];
+    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer type", "Paid by", "Customer fare", "Nesam Vendor payout", "Payment status"];
     const rows = filtered.map((b) => {
       const p = bookingPickupDate(b);
-      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, maskMobile(b.phone || b.phoneMasked), groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
+      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, maskMobile(b.phone || b.phoneMasked), groups.get(b.id) ?? "", CUSTOMER_TYPE_LABEL[customerTypeOf(b)], paymentModeOf(b), fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
     });
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -215,7 +223,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     const s = stageOf(b);
     if (s === "New bookings") items.push({ label: "Reject", icon: "circle-x", danger: true, onSelect: () => setSheet({ kind: "reject", b }) });
     if (s === "To publish") {
-      items.push({ label: "Assign Nesam partner", icon: "building-2", onSelect: () => setSheet({ kind: "vendor", b }) });
+      items.push({ label: "Assign Nesam vendor", icon: "building-2", onSelect: () => setSheet({ kind: "vendor", b }) });
       items.push({ label: "Assign Nesam driver", icon: "user-round-check", onSelect: () => setSheet({ kind: "driver", b }) });
     }
     if (s === "Accepted" && b.assignedDriverId) items.push({ label: "Change / remove driver", icon: "user-round-cog", onSelect: () => setSheet({ kind: "driver", b }) });
@@ -257,7 +265,10 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     const group = groups.get(b.id) ?? "Unclassified";
     switch (col) {
       case "date": return <DateCell b={b} />;
-      case "route": return <RouteCell b={b} />;
+      case "booking": return <BookingIdCell b={b} />;
+      case "source": return <SourceCell b={b} />;
+      case "ctype": return <CustomerTypeCell b={b} />;
+      case "route": return <RouteCell b={b} split />;
       case "type": return <TripTypeCell b={b} />;
       case "vehicle": return <VehicleCell b={b} data={data} showFuel={false} />;
       case "fuel": return <FuelTag b={b} />;
@@ -322,6 +333,13 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
             {["All", "New", "Returning", "Regular", "Unclassified"].map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
+        <label className="ds-field">
+          <span>Customer type</span>
+          <select value={f.ctype} onChange={(e) => setF({ ...f, ctype: e.target.value as Filters["ctype"] })} className="ds-select" aria-label="Customer type">
+            <option value="">All types</option>
+            {CUSTOMER_TYPES.map((t) => <option key={t} value={t}>{CUSTOMER_TYPE_LABEL[t]}</option>)}
+          </select>
+        </label>
         <Button variant="ghost" icon="list-filter" onClick={() => setMoreFilters((v) => !v)} aria-expanded={moreFilters || hiddenActive}>{moreFilters || hiddenActive ? "Fewer filters" : "More filters"}</Button>
         <Button variant="ghost" icon="rotate-ccw" onClick={() => setF(NO_FILTERS)} disabled={!filtersActive}>Clear</Button>
         {/* The record count and Sort end the same line; the extra filter rows below take a full line each. */}
@@ -342,6 +360,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
           <div className="ds-filterbar" style={{ flexBasis: "100%", marginBottom: 0 }}>
             <label className="ds-field"><span>Vehicle</span><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className="ds-select"><option value="">All categories</option>{categoriesInUse.map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="ds-field"><span>Fuel type</span><select value={f.fuel} onChange={(e) => setF({ ...f, fuel: e.target.value as Filters["fuel"] })} className="ds-select" aria-label="Fuel type"><option value="">All fuel types</option>{REQUESTED_FUELS.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="ds-field"><span>Paid by</span><select value={f.paymode} onChange={(e) => setF({ ...f, paymode: e.target.value as Filters["paymode"] })} className="ds-select" aria-label="Paid by"><option value="">All ways</option>{PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}</select></label>
             <label className="ds-field"><span>Payment</span><select value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value })} className="ds-select"><option value="">All statuses</option>{["Unpaid", "Partially Paid", "Paid", "Refund Pending", "Refunded"].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="ds-field"><span>Website / portal</span><select value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value as Filters["channel"] })} className="ds-select"><option value="">All portals</option><option value="nesam">Nesam Travels</option><option value="onewaycarrentals">One Way Car Rentals</option><option value="people_taxi">People Taxi</option></select></label>
           </div>
@@ -397,7 +416,8 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
                   <div><strong>{p ? refDate(p) : b.date}</strong> · {p ? refTime(p) : b.time}<ReportingTime b={b} /></div>
                   <Badge tone={toneForStatus(officeStatusLabel(b, data.marketById.get(b.id)))}>{officeStatusLabel(b, data.marketById.get(b.id))}</Badge>
                 </div>
-                <RouteCell b={b} />
+                <div className="ds-card-ids"><BookingIdCell b={b} /><SourceInline b={b} /></div>
+                <RouteCell b={b} split />
                 {(b.status === "Cancelled" || b.status === "Rejected") && <CancelNote b={b} />}
                 <div className="flex items-start justify-between gap-3 border-t border-line pt-2">
                   <div className="min-w-0">
@@ -457,32 +477,35 @@ function CancelNote({ b }: { b: Booking }) {
   );
 }
 
-type Col = "date" | "route" | "type" | "vehicle" | "fuel" | "customer" | "fare" | "payout" | "accepted" | "assignment" | "status";
+type Col = "booking" | "source" | "ctype" | "date" | "route" | "type" | "vehicle" | "fuel" | "customer" | "fare" | "payout" | "accepted" | "assignment" | "status";
 /** One primary button and the ⋯ menu. */
-const ACTIONS_W = 170;
+const ACTIONS_W = 160;
 // The usual columns add up to what a 1280px screen shows beside the sidebar; below that the rows are cards.
 const COL: Record<Col, { label: string; w: number }> = {
-  date: { label: "PICKUP", w: 114 },
-  route: { label: "ROUTE", w: 226 },
-  vehicle: { label: "VEHICLE", w: 112 },
-  fuel: { label: "FUEL", w: 104 },
-  type: { label: "TRIP TYPE", w: 100 },
+  booking: { label: "BOOKING ID", w: 104 },
+  source: { label: "SOURCE", w: 104 },
+  ctype: { label: "TYPE", w: 124 },
+  date: { label: "PICKUP", w: 96 },
+  route: { label: "ROUTE", w: 150 },
+  vehicle: { label: "VEHICLE", w: 84 },
+  fuel: { label: "FUEL", w: 58 },
+  type: { label: "TRIP TYPE", w: 86 },
   customer: { label: "CUSTOMER", w: 124 },
   fare: { label: "CUSTOMER FARE", w: 128 },
-  payout: { label: "PAYOUT", w: 128 },
-  accepted: { label: "ACCEPTED BY", w: 150 },
-  assignment: { label: "ASSIGNMENT", w: 146 },
+  payout: { label: "PAYOUT", w: 104 },
+  accepted: { label: "ACCEPTED BY", w: 140 },
+  assignment: { label: "ASSIGNMENT", w: 120 },
   status: { label: "STATUS", w: 124 },
 };
 
 function columnsFor(stage: OfficeStage): Col[] {
   switch (stage) {
-    case "New bookings": return ["date", "route", "vehicle", "fuel", "type", "customer", "fare"];
+    case "New bookings": return ["booking", "source", "ctype", "date", "route", "vehicle", "fuel", "type", "customer", "fare"];
     case "To publish":
-    case "Published": return ["date", "route", "vehicle", "fuel", "type", "customer", "payout"];
-    case "Accepted": return ["date", "route", "vehicle", "fuel", "type", "payout", "accepted", "assignment"];
-    case "Needs attention": return ["date", "route", "vehicle", "fuel", "type", "accepted", "assignment", "status"];
-    default: return ["date", "route", "vehicle", "fuel", "type", "customer", "payout", "status"];
+    case "Published": return ["booking", "source", "ctype", "date", "route", "vehicle", "fuel", "type", "customer", "payout"];
+    case "Accepted": return ["booking", "source", "ctype", "date", "route", "vehicle", "fuel", "type", "payout", "accepted", "assignment"];
+    case "Needs attention": return ["booking", "source", "ctype", "date", "route", "vehicle", "fuel", "type", "accepted", "assignment", "status"];
+    default: return ["booking", "source", "ctype", "date", "route", "vehicle", "fuel", "type", "customer", "payout", "status"];
   }
 }
 

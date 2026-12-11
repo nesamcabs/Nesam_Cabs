@@ -131,7 +131,7 @@ export default function LocalDuties() {
       </KpiGrid>
       <StageBar label="Duty status" tabs={(["running", "planned", "closed", "all"] as const).map((t) => ({ id: t, label: labels[t], count: find ? matched.filter((d) => t === "all" || tabOf(d) === t).length : counts[t] }))} value={tab} onChange={setTab} />
       <div className="ds-filterbar">
-        <div className="ds-field find-field"><span>Search</span><FindBox value={find} onChange={setFind} placeholder="Driver, partner or car number" /></div>
+        <div className="ds-field find-field"><span>Search</span><FindBox value={find} onChange={setFind} placeholder="Driver, vendor or car number" /></div>
         <label className="ds-field" style={{ minWidth: 240 }}>
           <span>City</span>
           <SearchSelect className="ds-select" value={city} onChange={(e) => setCity(e.target.value)}>

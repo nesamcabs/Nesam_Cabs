@@ -472,6 +472,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: space.lg,
     marginTop: -16,
+    // Wide windows: a centred sheet instead of one stretched across the screen.
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.12,

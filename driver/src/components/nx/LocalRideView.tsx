@@ -367,30 +367,26 @@ function OtpBoxes({ value, onChange, error }: { value: string; onChange: (v: str
 
 function Customer({ contact, onNavigate, navLabel }: { contact: LocalRideContact; onNavigate?: () => void; navLabel?: string }) {
   const name = contact.name || 'Customer';
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
   const off = !contact.open || contact.calling;
+  // Same look as the trip page's customer card: name and number in the outlined box, then solid Call and Navigate tiles.
   return (
     <View style={styles.customer}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials}</Text>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={styles.customerBox}>
         <Text style={styles.customerName} numberOfLines={1}>{name}</Text>
         <Text style={styles.customerSub} numberOfLines={2}>{contact.open ? contact.number : `Number opens ${contact.opensText}`}</Text>
       </View>
       <Pressable
-        style={({ pressed }) => [styles.callButton, off && styles.callOff, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.callButton, off ? styles.callOff : styles.tileLift, pressed && { opacity: 0.85 }]}
         disabled={off}
         onPress={contact.onCall}
         accessibilityRole="button"
         accessibilityLabel="Call customer"
-        hitSlop={6}
       >
-        <NxIcon name="phone" size={17} color={off ? nx.muted : nx.white} />
+        <NxIcon name="phoneCall" size={21} color={nx.white} strokeWidth={2.2} />
       </Pressable>
       {onNavigate ? (
-        <Pressable style={({ pressed }) => [styles.navButton, pressed && { opacity: 0.85 }]} onPress={onNavigate} accessibilityRole="button" accessibilityLabel={navLabel} hitSlop={6}>
-          <NxIcon name="navigate" size={17} color={nx.white} />
+        <Pressable style={({ pressed }) => [styles.navButton, styles.tileLift, { shadowColor: '#1A73E8' }, pressed && { opacity: 0.85 }]} onPress={onNavigate} accessibilityRole="button" accessibilityLabel={navLabel}>
+          <NxIcon name="navigate" size={21} color={nx.white} strokeWidth={2.2} />
         </Pressable>
       ) : null}
     </View>
@@ -465,14 +461,14 @@ const styles = StyleSheet.create({
   sosText: { fontSize: 11, fontWeight: '900', color: nx.white, letterSpacing: 0.4 },
 
 
-  customer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  avatar: { width: 38, height: 38, borderRadius: 13, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 13, fontWeight: '800', color: nx.red },
-  customerName: { fontSize: 13.5, fontWeight: '800', color: nx.ink },
-  customerSub: { fontSize: 11, color: nx.muted, marginTop: 1 },
-  callButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#0E8540', alignItems: 'center', justifyContent: 'center' },
-  callOff: { backgroundColor: nx.page, borderWidth: 1, borderColor: nx.line },
-  navButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1A73E8', alignItems: 'center', justifyContent: 'center' },
+  customer: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 2 },
+  customerBox: { flex: 1, minWidth: 0, minHeight: 58, borderRadius: 16, borderWidth: 1.5, borderColor: '#CFE7DA', backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 4 },
+  customerName: { fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: nx.ink, textAlign: 'center' },
+  customerSub: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: '#2A3140', textAlign: 'center' },
+  callButton: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#0E8540', shadowColor: '#0E8540', alignItems: 'center', justifyContent: 'center' },
+  tileLift: { shadowOpacity: 0.4, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  callOff: { backgroundColor: '#B4BAC4' },
+  navButton: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#1A73E8', alignItems: 'center', justifyContent: 'center' },
   cashHead: { alignItems: 'center', paddingTop: 9, paddingBottom: 8, paddingHorizontal: 12, borderTopLeftRadius: 21, borderTopRightRadius: 21, backgroundColor: nx.red, marginBottom: 6 },
   cashLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 2, color: nx.white, textAlign: 'center' },
   cashValue: { alignSelf: 'stretch', fontSize: 26, lineHeight: 33, fontWeight: '800', color: nx.white, textAlign: 'center' },

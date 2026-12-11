@@ -316,11 +316,11 @@ export function Sheet({
   dismissible?: boolean;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
       <View style={styles.sheetBackdrop}>
         <Pressable style={{ flex: 1 }} onPress={dismissible ? onClose : undefined} accessibilityLabel="Close" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheet}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <Text style={type.h2} numberOfLines={2}>
@@ -454,6 +454,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.xl,
     paddingHorizontal: space.lg,
     maxHeight: '90%',
+    // Tablets, landscape and desktop: a centred sheet, not one stretched across the whole screen.
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: space.sm },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, gap: space.md },

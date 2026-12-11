@@ -16,13 +16,14 @@ const over = (t: TripDetails) => t.status === 'Completed' || t.subStatus === 'Tr
 
 /** The trip Drive is showing, or null for the map. */
 function useShownTrip(): { shown: TripDetails | null; openId: string | null | undefined } {
-  const { bookings, upcomingTrips, activeTrip, rules } = useDriverData();
+  const { bookings, activeTrip, rules } = useDriverData();
   const openId = useDriveTripId();
   const now = useNow(15000);
   const opened = openId ? bookings.find((b) => b.id === openId) ?? null : null;
-  // A trip already under way is always shown, however the app was opened; so is one whose pickup time has come.
+  // A trip already under way is always shown, however the app was opened. One whose pickup time has come but that the driver has
+  // not started is not: Drive shows its "Slide to Start Trip" panel first, and the start steps open only after the slide.
   const underWay = activeTrip && !over(activeTrip) && tripIsActive(activeTrip) ? activeTrip : null;
-  const running = underWay ?? upcomingTrips.find((t) => pickupTimeCame(t, now)) ?? null;
+  const running = underWay;
   // A slid but not yet started trip gives way to one under way, and goes back to the map if its start window closes again.
   const keep = !!opened && (over(opened) || tripIsActive(opened) || (!running && arrivalWindow(opened, rules, now).open));
   return { shown: keep ? opened : running, openId };

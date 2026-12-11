@@ -15,12 +15,12 @@ const config: ExpoConfig = {
   scheme: 'nesamdriver',
   version: '1.0.0',
   platforms: ['android', 'ios', 'web'],
-  orientation: 'portrait',
+  orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   backgroundColor: '#F6F7F9',
   ios: {
-    supportsTablet: false,
+    supportsTablet: true,
     bundleIdentifier: 'com.nesamtours.driver',
   },
   android: {

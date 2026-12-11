@@ -8,7 +8,7 @@ export interface LowRatingRule { on: boolean; stars: number; count: number; days
 export type AppKey = "driver" | "vendor" | "customer";
 export interface AppUpdateRule { on: boolean; minVersion: string; url: string }
 
-export const APP_NAMES: Record<AppKey, string> = { driver: "NESAM Driver app", vendor: "NESAM Partner app", customer: "NESAM customer app" };
+export const APP_NAMES: Record<AppKey, string> = { driver: "NESAM Driver app", vendor: "NESAM Vendor app", customer: "NESAM customer app" };
 export const STORE_URL: Record<AppKey, string> = {
   driver: "https://play.google.com/store/apps/details?id=com.nesamtours.driver",
   vendor: "https://play.google.com/store/apps/details?id=com.nesamtours.vendor",
@@ -55,7 +55,7 @@ export const SUPPORT_AUDIENCES = ["nesam", "people_taxi", "onewaycarrentals", "d
 export type SupportAudience = (typeof SUPPORT_AUDIENCES)[number];
 export const SUPPORT_NAMES: Record<SupportAudience, string> = {
   nesam: "NESAM Cabs customers", people_taxi: "People Taxi customers", onewaycarrentals: "One Way Car Rentals customers",
-  driver: "Nesam Drivers and Fleet Drivers", vendor: "Nesam Partners",
+  driver: "Nesam Drivers and Fleet Drivers", vendor: "Nesam Vendors",
 };
 export const BUILT_IN_SUPPORT: Record<SupportAudience, string> = {
   nesam: "9025099990", people_taxi: "9025099990", onewaycarrentals: "9025099990", driver: "9025033330", vendor: "9025033330",
@@ -78,7 +78,7 @@ export function supportProblem(row: SupportRow): string {
 // ── TDS on partner payouts ───────────────────────────────────────────────
 
 export type TdsRole = "driver" | "vendor";
-export const TDS_NAMES: Record<TdsRole, string> = { driver: "Nesam Drivers", vendor: "Nesam Partners" };
+export const TDS_NAMES: Record<TdsRole, string> = { driver: "Nesam Drivers", vendor: "Nesam Vendors" };
 export interface TdsRow { on: boolean; percent: number }
 
 export function tdsRowOf(settings: unknown, role: TdsRole): TdsRow {

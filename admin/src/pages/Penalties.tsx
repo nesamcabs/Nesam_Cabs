@@ -64,15 +64,15 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
       <PageHeader title="Penalties" />
       <StageBar label="Penalty status" tabs={(["Pending", "Applied", "Reversed", "All"] as const).map((t) => ({ id: t, label: t, count: counts[t] }))} value={tab} onChange={setTab} />
       <div className="ds-filterbar pnx-bar">
-        <div className="ds-search"><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search duty ID, partner, reason or place" aria-label="Search penalties" /></div>
-        <select className="ds-select" aria-label="Partner" value={partner} onChange={(e) => setPartner(e.target.value)}><option value="All">All partners</option>{partners.map(([id, n]) => <option key={id} value={id}>{displayName(n)}</option>)}</select>
+        <div className="ds-search"><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search duty ID, vendor, reason or place" aria-label="Search penalties" /></div>
+        <select className="ds-select" aria-label="Vendor" value={partner} onChange={(e) => setPartner(e.target.value)}><option value="All">All vendors</option>{partners.map(([id, n]) => <option key={id} value={id}>{displayName(n)}</option>)}</select>
         {canAct && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Apply penalty</Button>}
       </div>
-      <div className="ds-toolbar-count pnx-count"><strong>{rows.length} notices</strong><InfoTip title="Reversal window" what="24-hour reversal window starts from the applied debit." how="Original penalty and wallet entries stay in history." caution="Partner action remains Acknowledge only." /></div>
+      <div className="ds-toolbar-count pnx-count"><strong>{rows.length} notices</strong><InfoTip title="Reversal window" what="24-hour reversal window starts from the applied debit." how="Original penalty and wallet entries stay in history." caution="Vendor action remains Acknowledge only." /></div>
       {raw === null ? <p className="text-[12px] text-muted">Loading penalties…</p> : rows.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
         <DataTable label="Penalties" minWidth={1120} fixed hasActions>
           <colgroup><col style={{ width: 170 }} /><col style={{ width: 190 }} /><col style={{ width: 230 }} /><col style={{ width: 100 }} /><col style={{ width: 140 }} /><col style={{ width: 160 }} /><col style={{ width: 180 }} /></colgroup>
-          <thead><tr><th>APPLIED · IST</th><th>DUTY / PARTNER</th><th>REASON</th><th className="ds-num">AMOUNT</th><th>ACKNOWLEDGEMENT</th><th>DEADLINE / STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
+          <thead><tr><th>APPLIED · IST</th><th>DUTY / VENDOR</th><th>REASON</th><th className="ds-num">AMOUNT</th><th>ACKNOWLEDGEMENT</th><th>DEADLINE / STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{rows.map((p) => {
             const deadline = (p.createdAt?.getTime() ?? 0) + WINDOW_MS;
             const b = data.bookings?.find((x) => x.id === p.bookingId);
@@ -80,7 +80,7 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
             return (
               <tr key={p.id} className="ds-row-stripe" data-tone={p.status === "Waived" ? "green" : p.status === "Disputed" ? "amber" : "red"}>
                 <td><strong>{stamp(p.createdAt)}</strong><small>{AUTO.test(p.reason) ? "Automatic" : p.id.slice(0, 12).toUpperCase()}</small></td>
-                <td><strong>{p.bookingId ? <BookingLink id={p.bookingId}>{p.bookingCode || p.bookingId}</BookingLink> : p.bookingCode || "No duty"}</strong><small>{p.party === "Driver" ? <DriverLink id={p.partyId}>{displayName(p.partyName)}</DriverLink> : displayName(p.partyName)}</small><small>{p.party === "Vendor" ? "Nesam Partner" : "Nesam Driver"}</small></td>
+                <td><strong>{p.bookingId ? <BookingLink id={p.bookingId}>{p.bookingCode || p.bookingId}</BookingLink> : p.bookingCode || "No duty"}</strong><small>{p.party === "Driver" ? <DriverLink id={p.partyId}>{displayName(p.partyName)}</DriverLink> : displayName(p.partyName)}</small><small>{p.party === "Vendor" ? "Nesam Vendor" : "Nesam Driver"}</small></td>
                 <td><span className="ds-cell-clip" title={p.reason}>{displayLabel(p.reason.replace(AUTO, ""))}</span><small>{b ? `${displayName(b.pickup)} → ${displayName(b.drop)}` : p.category}</small></td>
                 <td className="ds-num"><strong>{rupee(p.amount)}</strong></td>
                 <td>{p.acknowledged ? <><Badge tone="green">Acknowledged</Badge><small>{stamp(p.acknowledgedAt)}</small></> : <Badge tone="amber">Not acknowledged</Badge>}</td>
@@ -106,7 +106,7 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
 function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const partners = [
-    ...data.vendors.map((v) => ({ key: `Nesam Partner:${v.id}`, label: `${displayName(v.companyName || v.name)} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
+    ...data.vendors.map((v) => ({ key: `Nesam Vendor:${v.id}`, label: `${displayName(v.companyName || v.name)} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
     ...data.drivers.filter((d) => !d.vendorId).map((d) => ({ key: `Driver:${d.id}`, label: `${displayName(d.name)} · ${d.licenseNumber || d.id.slice(0, 10)}`, name: d.name })),
   ];
   const [key, setKey] = useState("");
@@ -121,24 +121,24 @@ function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: stri
   const duties = (data.bookings ?? []).filter((b) => !partyId || (party === "Vendor" ? b.assignedVendorId === partyId : b.assignedDriverId === partyId));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!key) return setError("Select the Nesam Partner / Nesam Driver.");
+    if (!key) return setError("Select the Nesam Vendor / Nesam Driver.");
     if (!reason) return setError("Select the reason.");
     if (explanation.trim().length < 10) return setError("Explain the penalty / policy calculation (at least 10 characters).");
     setBusy(true);
     setError(null);
     try {
       await createPenalty({ party, partyId, partyName: partners.find((p) => p.key === key)?.name ?? "", category: reason, reason: explanation.trim(), description: reference.trim() ? `Reference: ${reference.trim()}` : "", amount, customerCompensation: "", bookingId, incidentDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()) }, data.bookings ?? []);
-      onDone("Penalty applied. The partner has been sent the acknowledgement notice.");
+      onDone("Penalty applied. The vendor has been sent the acknowledgement notice.");
     } catch (err) {
       setError(err instanceof PenaltyActionError ? err.message : "The penalty was not applied.");
       setBusy(false);
     }
   };
   return (
-    <Modal title="Apply partner penalty" onClose={onClose} busy={busy} footer={<Button variant="danger" type="submit" form="apply-penalty" loading={busy}>Verify &amp; apply penalty</Button>}>
+    <Modal title="Apply vendor penalty" onClose={onClose} busy={busy} footer={<Button variant="danger" type="submit" form="apply-penalty" loading={busy}>Verify &amp; apply penalty</Button>}>
       <form id="apply-penalty" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-        <label className="ds-field"><span>Financial partner</span><select className="ds-select" value={key} onChange={(e) => { setKey(e.target.value); setBookingId(""); }}><option value="">Select Nesam Partner / Nesam Driver</option>{partners.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
+        <label className="ds-field"><span>Financial vendor</span><select className="ds-select" value={key} onChange={(e) => { setKey(e.target.value); setBookingId(""); }}><option value="">Select Nesam Vendor / Nesam Driver</option>{partners.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
         <label className="ds-field"><span>Related duty</span><select className="ds-select" value={bookingId} onChange={(e) => setBookingId(e.target.value)}><option value="">Select related duty</option>{duties.map((b) => <option key={b.id} value={b.id}>{bookingRef(b)} · {displayName(b.pickup)} → {displayName(b.drop)}</option>)}</select></label>
         <label className="ds-field"><span>Penalty amount · ₹</span><input className="ds-input" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="ds-field"><span>Reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select reason</option>{REFERENCE_REASONS.map((r) => <option key={r}>{r}</option>)}</select></label>
@@ -174,7 +174,7 @@ function ViewSheet({ p, canReverse, onReverse, onOpenDuty, onStatement, onClose 
         <section className="pvx-why">
           <h3>{displayLabel(p.category)}</h3>
           {p.reason && p.reason !== p.category && <p>{displayLabel(p.reason)}</p>}
-          {dispute && <p className="pvx-dispute"><b>Partner dispute</b> {dispute}</p>}
+          {dispute && <p className="pvx-dispute"><b>Vendor dispute</b> {dispute}</p>}
         </section>
 
         <dl className="pvx-facts">

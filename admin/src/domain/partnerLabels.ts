@@ -1,7 +1,7 @@
 // What the office sees for the three kinds of partner. The saved keys ("Vendors", "Vendor Drivers", "Driver Partners") stay as
 // they are — staff access, message groups and the server all use them — and only the words on screen change.
 const LABELS: Record<string, string> = {
-  Vendors: "Nesam Partners",
+  Vendors: "Nesam Vendors",
   "Vendor Drivers": "Fleet Drivers",
   "Driver Partners": "Nesam Drivers",
 };

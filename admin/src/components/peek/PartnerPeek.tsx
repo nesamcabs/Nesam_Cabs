@@ -111,7 +111,7 @@ function DriverBody({ d }: { d: Driver }) {
         ["Licence", d.licenseNumber || d.license],
         ["Valid until", until ? <span key="u">{day(until)} {expired && <Badge tone="red">Expired</Badge>}</span> : ""],
         ["Rating", ratings && d.rating ? `${Number(d.rating).toFixed(1)}★ · ${ratings} rating${ratings === 1 ? "" : "s"}` : "No ratings yet"],
-        ...(d.vendorId ? [["Nesam Partner", displayName(vendor?.companyName || vendor?.name)] as const] : []),
+        ...(d.vendorId ? [["Nesam Vendor", displayName(vendor?.companyName || vendor?.name)] as const] : []),
       ]} />
       <Section title="Car" rows={[
         ["Car number", plate ? <VehicleLink key="p" id={car?.id || plate}>{plate}</VehicleLink> : "Not linked"],
@@ -164,7 +164,7 @@ function VehicleBody({ v }: { v: Vehicle }) {
         ["Seats", fleet.seatingCapacity ? String(fleet.seatingCapacity) : ""],
       ]} />
       <Section title="Owner & driver" rows={[
-        ["Owner", fleet.vendorId ? displayName(fleet.vendorName || vendor?.companyName || vendor?.name) || "Nesam Partner" : "NESAM fleet"],
+        ["Owner", fleet.vendorId ? displayName(fleet.vendorName || vendor?.companyName || vendor?.name) || "Nesam Vendor" : "NESAM fleet"],
         ["Driver", driverName ? <DriverLink key="d" id={fleet.assignedDriverId}>{driverName}</DriverLink> : "Not linked"],
         ...(driver?.phone ? [["Mobile", <Phone key="m" number={driver.phone} />] as const] : []),
       ]} />

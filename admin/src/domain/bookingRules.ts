@@ -586,9 +586,9 @@ export function lateArrivalChargeOf(b: Doc, reachedMs: number): { commitment: Pa
 
 export type FailureKind = 'vendor_assignment_missed' | 'driver_no_show' | 'partner_cancelled';
 export const FAILURE_LABEL: Record<FailureKind, string> = {
-  vendor_assignment_missed: 'Nesam Partner Missed Assignment Deadline',
+  vendor_assignment_missed: 'Nesam Vendor Missed Assignment Deadline',
   driver_no_show: 'Driver No-Show',
-  partner_cancelled: 'Partner Cancelled',
+  partner_cancelled: 'Vendor Cancelled',
 };
 
 export type AttentionReason =
@@ -596,17 +596,17 @@ export type AttentionReason =
   | 'driver_missing_report' | 'customer_not_boarded'
   | 'cancellation_request' | 'reassign' | 'no_commitment' | 'liability_unclear' | 'unclaimed_past_cutoff' | 'auto_processing';
 export const ATTENTION_LABEL: Record<AttentionReason, string> = {
-  past_cutoff: 'Claim cutoff passed with no partner',
+  past_cutoff: 'Claim cutoff passed with no vendor',
   unclaimed_past_cutoff: 'Claim cutoff passed (auto-cancel is off)',
   no_pickup_time: 'No valid pickup time',
-  assignment_overdue: 'Nesam Partner assignment overdue (deadline not configured)',
+  assignment_overdue: 'Nesam Vendor assignment overdue (deadline not configured)',
   not_started: 'Pickup passed, trip not started',
   driver_no_show_review: 'Possible driver no-show: decide who is liable',
   customer_wait_unconfigured: 'Driver at pickup, customer not boarded',
   driver_missing_report: 'Customer says the driver is not at the pickup: call both',
   customer_not_boarded: 'Waiting time over, driver has not closed the trip',
-  cancellation_request: 'Partner cancellation request pending',
-  reassign: 'Partner failed: reassign',
+  cancellation_request: 'Vendor cancellation request pending',
+  reassign: 'Vendor failed: reassign',
   no_commitment: 'Overdue with no recorded commitment',
   liability_unclear: 'Responsibility unclear: review',
   auto_processing: 'Deadline passed: the server is closing it out',

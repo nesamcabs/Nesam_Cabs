@@ -83,9 +83,11 @@ function installLayout(): void {
   style.textContent = `
     html, body { background: #F6F7F9; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body { overflow: hidden; }
-    /* 100dvh tracks the visible area on phones whose address bar collapses. */
+    /* The app height is measured by script (--app-h, kept current by installViewportHeight); 100dvh is only the first guess. */
     html, body, #root { height: 100%; }
     @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+    html, body, #root { height: var(--app-h, 100%); }
+    @supports (height: 100dvh) { html, body, #root { height: var(--app-h, 100dvh); } }
     input, textarea, select, button { font-family: inherit; }
     /* Native inputs have an intrinsic width; without this a flex row of input + button overflows on narrow phones. */
     input, textarea, select { min-width: 0; }
@@ -97,7 +99,34 @@ function installLayout(): void {
   document.head.appendChild(style);
 }
 
+/**
+ * After a refresh the page can be measured while the window is still settling (device mode, the address bar, zoom), so the
+ * bottom bar was left floating above the real bottom edge until something resized the window. The height is measured again
+ * on every resize, on the visual viewport, when the page is shown from cache, and a few times just after loading.
+ */
+function installViewportHeight(): void {
+  const root = document.documentElement;
+  let last = 0;
+  const measure = () => {
+    const h = Math.round(window.visualViewport?.height ?? window.innerHeight);
+    if (h > 0 && h !== last) {
+      last = h;
+      root.style.setProperty('--app-h', h + 'px');
+    }
+  };
+  measure();
+  window.addEventListener('resize', measure);
+  window.addEventListener('orientationchange', measure);
+  window.addEventListener('pageshow', measure);
+  window.addEventListener('load', measure);
+  window.visualViewport?.addEventListener('resize', measure);
+  for (const wait of [50, 250, 600, 1500, 3000]) setTimeout(measure, wait);
+}
+
 installAlert();
 installLinking();
 installShare();
-if (typeof document !== 'undefined') installLayout();
+if (typeof document !== 'undefined') {
+  installLayout();
+  installViewportHeight();
+}

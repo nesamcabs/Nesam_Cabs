@@ -249,7 +249,7 @@ export const LETTERS: LetterDef[] = [
         { t: "list", items: [
           `You will be on probation for ${probation(v)}. The company may confirm, extend or end the probation after reviewing your work.`,
           `After confirmation, either side may end the employment by giving ${notice(v)} written notice, or pay in place of notice.`,
-          "You will keep customer, driver, partner and company information confidential during and after your employment.",
+          "You will keep customer, driver, vendor and company information confidential during and after your employment.",
           "You will follow the company's rules, attendance and conduct policies as told to you from time to time.",
           "Company property, documents and logins must be returned when your employment ends.",
         ] },
@@ -299,14 +299,14 @@ export const LETTERS: LetterDef[] = [
     }),
   },
   {
-    id: "nda", code: "NDA", group: "Joining", title: "Confidentiality Agreement", about: "Staff promise not to share customer, driver, partner or company information.",
+    id: "nda", code: "NDA", group: "Joining", title: "Confidentiality Agreement", about: "Staff promise not to share customer, driver, vendor or company information.",
     fields: [nameF, codeF, addressF, dateF, desigF],
     build: (v, c) => ({
       title: "CONFIDENTIALITY AGREEMENT", employeeSign: "Staff signature", closing: "For the company,",
       blocks: [
         { t: "p", text: `This agreement is made on ${D(v, "date")} between ${c.company.name || "NESAM CABS"} ("the company") and ${T(v, "name")}, ${T(v, "designation")} ("the staff member").` },
         { t: "list", items: [
-          "The staff member will see customer phone numbers, booking details, driver and partner records, fares, payments and business plans. All of this is confidential.",
+          "The staff member will see customer phone numbers, booking details, driver and vendor records, fares, payments and business plans. All of this is confidential.",
           "It must be used only for the company's work. It must not be copied, photographed, forwarded, sold or told to anyone outside the company, including after the employment ends.",
           "Customer and driver phone numbers may be viewed only as the company's access rules allow, and every view is recorded.",
           "Login IDs and passwords are personal and must not be shared.",

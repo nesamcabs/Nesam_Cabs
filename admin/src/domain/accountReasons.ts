@@ -97,9 +97,9 @@ const PARTNER: Reasons = {
 
 const FLEET_DRIVER: Reasons = {
   ...DRIVER,
-  "Suspend ID": [...DRIVER["Suspend ID"], "Nesam Partner (fleet) complaint"],
+  "Suspend ID": [...DRIVER["Suspend ID"], "Nesam Vendor (fleet) complaint"],
   "Mark inactive": [
-    "Left the Nesam Partner's fleet",
+    "Left the Nesam Vendor's fleet",
     "Stopped working on own request",
     "No duties taken for a long time",
     "Duplicate account",

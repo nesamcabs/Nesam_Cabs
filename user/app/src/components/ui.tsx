@@ -676,7 +676,7 @@ export function Sheet({
   const r = useResponsive();
   const wide = !r.isCompact;
   return (
-    <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={dismissible ? onClose : () => undefined} statusBarTranslucent>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={dismissible ? onClose : () => undefined} statusBarTranslucent>
       <View style={[styles.sheetBackdrop, wide && styles.sheetBackdropWide]}>
         <Pressable style={wide ? StyleSheet.absoluteFill : { flex: 1 }} onPress={dismissible ? onClose : undefined} accessibilityLabel="Close" accessibilityRole="button" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={wide ? styles.sheetWideWrap : undefined}>

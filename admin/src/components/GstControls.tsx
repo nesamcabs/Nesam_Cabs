@@ -62,13 +62,13 @@ export default function GstControls({ onDirtyChange }: { onDirtyChange: (value: 
         <h2>Commission, 9(5) and return journey</h2>
         <InfoTip title="Company-wide controls" how={<>
           <p>These apply to every brand and service, whatever the bar above shows. Only the Master account can save them, and each one starts switched off.</p>
-          <p><strong>Commission GST</strong> (IGST Act 12(2)): the commission NESAM already keeps is treated as including GST. Nothing extra is taken from a partner.</p>
-          <p><strong>Section 9(5)</strong>: new bills for partner rides are marked and totalled apart in Reports &amp; GST. Own Fleet rides are not marked.</p>
+          <p><strong>Commission GST</strong> (IGST Act 12(2)): the commission NESAM already keeps is treated as including GST. Nothing extra is taken from a vendor.</p>
+          <p><strong>Section 9(5)</strong>: new bills for vendor rides are marked and totalled apart in Reports &amp; GST. Own Fleet rides are not marked.</p>
           <p><strong>Return journey</strong> (IGST Act 12(9)): an automatic bill is held only for a round trip by a customer without GSTIN whose drop is in another state.</p>
         </>} />
       </header>
       <fieldset disabled={busy || !canEdit || !saved}>
-        <h3 className="gst-group">Commission from partners</h3>
+        <h3 className="gst-group">Commission from vendors</h3>
         <div className="gst-grid" data-cols="2">
           <label className="ds-field"><span>GST on commission (CA)</span><select className="ds-select" value={draft.commission.on ? "on" : "off"} onChange={(e) => commission({ on: e.target.value === "on" })}><option value="off">Off — no commission invoice</option><option value="on">On — GST inside the commission</option></select></label>
           <label className="ds-field"><span>Commission GST rate (%)</span><input className="ds-input" type="number" min="0" max="40" step="0.01" disabled={!draft.commission.on} value={Number.isFinite(rate) ? rate : ""} onChange={(e) => commission({ rate: e.target.value === "" ? NaN : Number(e.target.value) / 100 })} /></label>
@@ -77,7 +77,7 @@ export default function GstControls({ onDirtyChange }: { onDirtyChange: (value: 
         </div>
         <h3 className="gst-group">Customer bills</h3>
         <div className="gst-grid" data-cols="2">
-          <label className="ds-field"><span>E-commerce operator, s.9(5) (CA)</span><select className="ds-select" value={draft.eco95 ? "on" : "off"} onChange={(e) => edit({ eco95: e.target.value === "on" })}><option value="off">Off — not recorded</option><option value="on">On — mark and total partner rides</option></select></label>
+          <label className="ds-field"><span>E-commerce operator, s.9(5) (CA)</span><select className="ds-select" value={draft.eco95 ? "on" : "off"} onChange={(e) => edit({ eco95: e.target.value === "on" })}><option value="off">Off — not recorded</option><option value="on">On — mark and total vendor rides</option></select></label>
           <label className="ds-field"><span>Round trip return journey (CA)</span><select className="ds-select" value={draft.returnLeg} onChange={(e) => edit({ returnLeg: e.target.value as Controls["returnLeg"] })}><option value="pickup">One bill on the pickup state</option><option value="review">Hold for office check if the return starts in another state</option></select></label>
         </div>
         <h3 className="gst-group">Approval</h3>
@@ -148,7 +148,7 @@ function CommissionInvoices({ on, auto }: { on: boolean; auto: boolean }) {
     finally { setBusy(false); }
   };
   const saveDetails = async () => {
-    if (!partner) return setMessage("Choose a partner.");
+    if (!partner) return setMessage("Choose a vendor.");
     const number = normalizeGstin(gstin);
     const problem = number ? gstinProblem(number) : "";
     if (problem) return setMessage(problem);
@@ -157,22 +157,22 @@ function CommissionInvoices({ on, auto }: { on: boolean; auto: boolean }) {
       const result = await savePartnerGst({ ...partner, gstin: number, state: number ? "" : state });
       setDetails((all) => [...all.filter((d) => !(d.type === partner.type && d.partnerId === partner.id)), { type: partner.type, partnerId: partner.id, ...result }]);
       setHeld((all) => all.filter((h) => !(h.type === partner.type && h.id === partner.id)));
-      setMessage("Partner GST details saved.");
+      setMessage("Vendor GST details saved.");
     } catch (e) { setMessage(errorText(e, "The details could not be saved.")); }
     finally { setBusy(false); }
   };
   const live = (invoices ?? []).filter((i) => i.invoiceStatus === "Issued");
 
-  return <section className="gst-sec gst-full" aria-label="Partner commission invoices">
+  return <section className="gst-sec gst-full" aria-label="Vendor commission invoices">
     <header className="gst-head">
       <b className="gst-num" aria-hidden="true">6</b>
-      <h2>Partner commission invoices</h2>
+      <h2>Vendor commission invoices</h2>
       <Badge tone={on ? "green" : "amber"}>{auto ? "Automatic" : on ? "By button" : "Off"}</Badge>
-      <InfoTip title="Partner commission invoices" how={<>
-        <p>One tax invoice per partner for a finished month, from the commission recorded on completed trips, billed by the company GSTIN.</p>
-        <p>Place of supply: the partner's GSTIN state; without a GSTIN, the state of their address; with no address, the company's state.</p>
-        <p>A GSTIN typed by a partner is used only after you save it here.</p>
-        <p>With <strong>Automatic</strong>, the server makes them after each month ends, starting with the month it was switched on; older months are made with the button. A partner listed as needing details is tried again after you save them. A voided invoice is not made again by itself.</p>
+      <InfoTip title="Vendor commission invoices" how={<>
+        <p>One tax invoice per vendor for a finished month, from the commission recorded on completed trips, billed by the company GSTIN.</p>
+        <p>Place of supply: the vendor's GSTIN state; without a GSTIN, the state of their address; with no address, the company's state.</p>
+        <p>A GSTIN typed by a vendor is used only after you save it here.</p>
+        <p>With <strong>Automatic</strong>, the server makes them after each month ends, starting with the month it was switched on; older months are made with the button. A vendor listed as needing details is tried again after you save them. A voided invoice is not made again by itself.</p>
       </>} />
     </header>
     <div className="gst-grid" data-cols="2">
@@ -182,7 +182,7 @@ function CommissionInvoices({ on, auto }: { on: boolean; auto: boolean }) {
     <div className="gst-actions"><Button variant="primary" onClick={generate} disabled={busy || !on || !finance || !create}>{busy ? "Working…" : `Make invoices for ${monthText(month)}`}</Button></div>
     {message && <p className="gst-line" role="status">{message}</p>}
     {held.length > 0 && <ul className="gst-log gst-held">
-      {held.map((h) => <li key={`${h.type}_${h.id}`}><strong>{displayName(h.name)}</strong><span>{h.type === "vendor" ? "NESAM Partner" : "NESAM Driver"}</span><span>{h.reason}</span><span><Button size="sm" onClick={() => choose({ type: h.type, id: h.id })}>Add details</Button></span></li>)}
+      {held.map((h) => <li key={`${h.type}_${h.id}`}><strong>{displayName(h.name)}</strong><span>{h.type === "vendor" ? "NESAM Vendor" : "NESAM Driver"}</span><span>{h.reason}</span><span><Button size="sm" onClick={() => choose({ type: h.type, id: h.id })}>Add details</Button></span></li>)}
     </ul>}
     {invoices === null ? <p className="gst-line">Loading…</p> : !invoices.length ? <p className="gst-line">No commission invoices for {monthText(month)}.</p> : <>
       <p className="gst-line">{live.length} issued · GST {money(live.reduce((s, i) => s + i.totalTax, 0))} · Total {money(live.reduce((s, i) => s + i.grandTotal, 0))}</p>
@@ -197,20 +197,20 @@ function CommissionInvoices({ on, auto }: { on: boolean; auto: boolean }) {
       </ul>
     </>}
 
-    <h3 className="gst-group">Partner GSTIN and state</h3>
+    <h3 className="gst-group">Vendor GSTIN and state</h3>
     <fieldset disabled={busy || !finance || !create}>
       <div className="gst-grid" data-cols="3">
-        <label className="ds-field"><span>Partner</span>
+        <label className="ds-field"><span>Vendor</span>
           <SearchSelect className="ds-select" value={partner ? `${partner.type}:${partner.id}` : ""} onChange={(e) => { const [type, id] = e.target.value.split(":"); choose(id ? { type: type as PartnerKey["type"], id } : null); }}>
-            <option value="">Choose a partner</option>
-            <optgroup label="NESAM Partners">{vendors.map((v) => <option key={v.id} value={`vendor:${v.id}`}>{displayName(v.companyName || v.name)} · {v.phone}</option>)}</optgroup>
+            <option value="">Choose a vendor</option>
+            <optgroup label="NESAM Vendors">{vendors.map((v) => <option key={v.id} value={`vendor:${v.id}`}>{displayName(v.companyName || v.name)} · {v.phone}</option>)}</optgroup>
             <optgroup label="Drivers">{drivers.map((d) => <option key={d.id} value={`driver:${d.id}`}>{displayName(d.name)} · {d.phone}</option>)}</optgroup>
           </SearchSelect>
         </label>
         <label className="ds-field"><span>GSTIN</span><input className="ds-input" maxLength={15} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} /><small>{gstin && !gstinProblem(normalizeGstin(gstin)) ? gstStateLabel(stateOfGstin(normalizeGstin(gstin)) ?? "") : "Empty = not registered."}</small></label>
         <label className="ds-field"><span>State, if not registered</span><SearchSelect className="ds-select" disabled={!!gstin} value={gstin ? "" : state} onChange={(e) => setState(e.target.value)}><option value="">Read from their address</option><GstStateOptions /></SearchSelect></label>
       </div>
-      <div className="gst-actions"><Button onClick={saveDetails} disabled={!partner}>Save partner details</Button></div>
+      <div className="gst-actions"><Button onClick={saveDetails} disabled={!partner}>Save vendor details</Button></div>
     </fieldset>
   </section>;
 }

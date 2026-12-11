@@ -187,7 +187,7 @@ export function AgreementsScreen() {
   return (
     <Page title="Agreement & accepted copy" subtitle="Who accepted which version, and when.">
       {list === null ? <Small>Loading…</Small> : list.length === 0 ? (
-        <Empty icon="document-text-outline" title="No agreements recorded yet" text="When NESAM publishes terms for fleet partners, the ones you accept are listed here with the version and time." />
+        <Empty icon="document-text-outline" title="No agreements recorded yet" text="When NESAM publishes terms for fleet vendors, the ones you accept are listed here with the version and time." />
       ) : (
         <Grid>
           {list.map((a) => (

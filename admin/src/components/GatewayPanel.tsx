@@ -87,7 +87,7 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
       <div className="pay-sw">
         <Tile
           title="Online payments"
-          how={<>Razorpay. Customers pay a booking's balance by UPI, card, net banking or wallet. Money counts only after the server verifies it with Razorpay. Driver and Nesam partner payments are not affected by this switch.{s?.updatedByName ? ` Last changed by ${s.updatedByName}${s.updatedAt ? ` · ${formatDateTime12(new Date(s.updatedAt))}` : ""}.` : ""}</>}
+          how={<>Razorpay. Customers pay a booking's balance by UPI, card, net banking or wallet. Money counts only after the server verifies it with Razorpay. Driver and Nesam vendor payments are not affected by this switch.{s?.updatedByName ? ` Last changed by ${s.updatedByName}${s.updatedAt ? ` · ${formatDateTime12(new Date(s.updatedAt))}` : ""}.` : ""}</>}
           on={s ? s.onlineEnabled : undefined}
           note={!s?.keyConfigured ? "Set the Razorpay keys first" : s.onlineEnabled ? "Customers can pay online" : "Cash or UPI to the driver only"}
           disabled={!s?.keyConfigured}
@@ -97,7 +97,7 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
         />
         <Tile
           title="Auto record trip cash"
-          how={<>When a driver ends a trip, the balance they collect is recorded by itself and the wallet of the driver or Nesam partner is updated. A trip flagged for a kilometre or GPS check is recorded too, and stays flagged. A recorded payment cannot be undone after the trip; correct a mistake with a wallet adjustment. Trips already waiting are not changed.{cash?.updatedByName ? ` Last changed by ${cash.updatedByName}.` : ""}</>}
+          how={<>When a driver ends a trip, the balance they collect is recorded by itself and the wallet of the driver or Nesam vendor is updated. A trip flagged for a kilometre or GPS check is recorded too, and stays flagged. A recorded payment cannot be undone after the trip; correct a mistake with a wallet adjustment. Trips already waiting are not changed.{cash?.updatedByName ? ` Last changed by ${cash.updatedByName}.` : ""}</>}
           on={cashOn}
           note={cashOn ? "Recorded when the trip ends" : "Record each payment by hand"}
           busy={busy === "cash"}

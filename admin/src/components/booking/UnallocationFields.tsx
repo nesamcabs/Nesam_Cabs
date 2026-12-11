@@ -68,8 +68,8 @@ export default function UnallocationFields({ bookingId, value, onChange, refresh
         <div className="overflow-hidden rounded-lg border border-line" aria-label="Penalty for this removal">
           <div className="flex items-center justify-between gap-3 px-3 py-2">
             <span className="min-w-0">
-              <span className="block font-semibold text-ink">{quote.amount > 0 ? `Penalty for ${displayName(quote.partyName) || (quote.party === "vendor" ? "the Nesam partner" : "the driver")}` : "No penalty"}</span>
-              <span className="block text-xs text-muted">{quote.ruleLabel}{quote.amount > 0 ? ` · ${quote.party === "vendor" ? "Nesam partner" : "Driver"} wallet` : ""}</span>
+              <span className="block font-semibold text-ink">{quote.amount > 0 ? `Penalty for ${displayName(quote.partyName) || (quote.party === "vendor" ? "the Nesam vendor" : "the driver")}` : "No penalty"}</span>
+              <span className="block text-xs text-muted">{quote.ruleLabel}{quote.amount > 0 ? ` · ${quote.party === "vendor" ? "Nesam vendor" : "Driver"} wallet` : ""}</span>
             </span>
             <span className={`text-lg font-bold ${quote.amount > 0 ? "text-brand" : "text-muted"}`}>{money(quote.amount)}</span>
           </div>

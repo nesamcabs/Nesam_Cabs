@@ -38,7 +38,7 @@ export function RegistrationGate({ phone, onSignOut }: { phone: string; onSignOu
         <Text style={styles.usedText}>Use another number, or call us to convert it.</Text>
         <Btn title="Use another number" iconRight="arrow-forward" full onPress={onSignOut} style={styles.usedCta} />
         <View style={styles.links}>
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call vendor support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
             <Ionicons name="call-outline" size={15} color={colors.primary} />
             <Text style={[styles.linkText, { color: colors.primary }]}>Call support</Text>
           </Pressable>

@@ -31,7 +31,7 @@ import { bookingPartnerCode } from "../utils/partnerCode";
 import { customerRef } from "../utils/recordCode";
 import FindBox, { found, useBookingWords, bookingWords } from "../components/ui/FindBox";
 
-const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
+const TABS = ["Overview", "Collections", "Vendor payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
 type Sheet = "expense" | "bill" | "bank" | "recon" | "tax" | "refund" | "closing" | null;
 
@@ -104,14 +104,14 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       <StageBar label="Accounts" className="acc-bar" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={(t) => { setTab(t); setFind(""); }}
         aside={<Button size="sm" icon="download" onClick={exportRegister}>Export register</Button>} />
 
-      {["Overview", "Collections", "Partner payouts", "Expenses & bills", "Bank & cash", "Tax payments"].includes(tab) && (
+      {["Overview", "Collections", "Vendor payouts", "Expenses & bills", "Bank & cash", "Tax payments"].includes(tab) && (
         <div className="ds-filterbar">
           <label className="ds-field"><span>From</span><DateField label="From" value={from} onChange={setFrom} /></label>
           <label className="ds-field"><span>To</span><DateField label="To" value={to} onChange={setTo} /></label>
           <Button variant="ghost" icon="rotate-ccw" onClick={() => { setFrom(""); setTo(""); }}>Clear dates</Button>
           {tab !== "Overview" && (
             <div className="ds-field find-field"><span>Search</span>
-              <FindBox value={find} onChange={setFind} placeholder={tab === "Collections" ? "Booking ID, receipt or name" : tab === "Partner payouts" ? "Booking ID or partner" : "Payee, reference or amount"} />
+              <FindBox value={find} onChange={setFind} placeholder={tab === "Collections" ? "Booking ID, receipt or name" : tab === "Vendor payouts" ? "Booking ID or vendor" : "Payee, reference or amount"} />
             </div>
           )}
           <div className="ml-auto flex gap-2">
@@ -125,7 +125,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Overview" && (
         <section className="ds-panel ds-panel-pad">
           <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-            {([["NESAM collections", kpi.collections, "Recorded receipts"], ["Partner payout working", kpi.payouts, agentShares ? `Closed bills · includes agent shares ${rupee(agentShares)}` : "Verified closed trip bills"], ["Expenses & purchases", kpi.expenses, "Recorded bills · ITC unreviewed"], ["Tax payments", kpi.tax, "Verified references"]] as const).map(([l, v, n]) => (
+            {([["NESAM collections", kpi.collections, "Recorded receipts"], ["Vendor payout working", kpi.payouts, agentShares ? `Closed bills · includes agent shares ${rupee(agentShares)}` : "Verified closed trip bills"], ["Expenses & purchases", kpi.expenses, "Recorded bills · ITC unreviewed"], ["Tax payments", kpi.tax, "Verified references"]] as const).map(([l, v, n]) => (
               <div key={l} className="ds-kpi"><span className="ds-kpi-label">{l}</span><span className="ds-kpi-value">{rupee(v)}</span><span className="ds-kpi-note">{n}</span></div>
             ))}
           </div>
@@ -157,12 +157,12 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
         </section>
       )}
 
-      {tab === "Partner payouts" && (
+      {tab === "Vendor payouts" && (
         <section className="ds-panel ds-panel-pad">
-          <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="About partner payouts" how={<>Agreed payouts below are working liabilities from verified closed bills. Bank settlement entries stay separate.</>} /></div>
+          <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="About vendor payouts" how={<>Agreed payouts below are working liabilities from verified closed bills. Bank settlement entries stay separate.</>} /></div>
           {closedBills.length === 0 ? <EmptyState /> : shownBills.length === 0 ? noMatch : (
-            <DataTable label="Partner payouts" minWidth={860}>
-              <thead><tr><th>Booking</th><th>Bill date</th><th>Partner ID</th><th>Partner</th><th className="ds-num">Agreed payout</th><th className="ds-num">Driver collected</th><th className="ds-num">NESAM advance</th></tr></thead>
+            <DataTable label="Vendor payouts" minWidth={860}>
+              <thead><tr><th>Booking</th><th>Bill date</th><th>Vendor ID</th><th>Vendor</th><th className="ds-num">Agreed payout</th><th className="ds-num">Driver collected</th><th className="ds-num">NESAM advance</th></tr></thead>
               <tbody>{shownBills.map((b) => {
                 const pay = paymentOf(b);
                 return <tr key={b.id}><td><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td><td>{dayOf(bookingPickupDate(b))}</td><td>{bookingPartnerCode(b, data.vendorById, data.driverById) || "—"}</td><td>{displayName(b.assignedVendorName) || displayName(b.assignedDriverName) || "—"}</td><td className="ds-num">{payoutOf(b)}</td><td className="ds-num">{pay.partnerCashHeld}</td><td className="ds-num">{pay.advancePaid}</td></tr>;
@@ -176,7 +176,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
             if (!paid.length && !recorded.length) return find ? noMatch : <EmptyState />;
             return (
               <DataTable label="Recorded bank settlements" minWidth={700} hideTools>
-                <thead><tr><th>Date</th><th>Partner</th><th className="ds-num">Amount</th><th>Reference</th><th>Source</th></tr></thead>
+                <thead><tr><th>Date</th><th>Vendor</th><th className="ds-num">Amount</th><th>Reference</th><th>Source</th></tr></thead>
                 <tbody>
                   {paid.map((p) => <tr key={p.id}><td>{p.processedAt?.slice(0, 10) || dayOf(p.createdAt)}</td><td>{displayName(p.vendorName) || displayName(p.driverName)}</td><td className="ds-num">{rupee(Number(p.amount))}</td><td>{p.utr || "—"}</td><td>Payout request</td></tr>)}
                   {recorded.map((r) => <tr key={r.id}><td>{r.date}</td><td>{displayName(r.accountName)}</td><td className="ds-num">{rupee(r.amount)}</td><td>{r.reference}</td><td>{r.description}</td></tr>)}
@@ -273,7 +273,7 @@ type Acc = AccountRef & { code: string; fleet?: boolean; phone?: string };
 function StatementPicker({ initial, customers, business, vendors, drivers }: { initial: string; customers: Acc[]; business: Acc[]; vendors: Acc[]; drivers: Acc[] }) {
   const kinds: { type: Acc["type"]; label: string; icon: IconName; accounts: Acc[] }[] = [
     { type: "customer", label: "Customers", icon: "users-round", accounts: customers },
-    { type: "vendor", label: "Nesam Partners", icon: "building-2", accounts: vendors },
+    { type: "vendor", label: "Nesam Vendors", icon: "building-2", accounts: vendors },
     { type: "driver", label: "Nesam Drivers", icon: "user-round-check", accounts: drivers.filter((d) => !d.fleet) },
     ...(business.length ? [{ type: "business" as const, label: "Business accounts", icon: "briefcase" as const, accounts: business }] : []),
   ];
@@ -306,7 +306,7 @@ function StatementPicker({ initial, customers, business, vendors, drivers }: { i
       <section className="ds-panel stm-sheet">
         <header className="stm-head">
           <h2>Full account statement</h2>
-          <InfoTip title="Full account statement" how={<><p>Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate. A balance is receivable unless it is marked Payable.</p><p>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p></>} />
+          <InfoTip title="Full account statement" how={<><p>Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate. A balance is receivable unless it is marked Payable.</p><p>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original vendor / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p></>} />
         </header>
         {acc ? <Statement account={acc} code={acc.code} picker={picker} summary={acc.type === "vendor" || acc.type === "driver"} /> : <><div className="stm-bar">{picker}</div><EmptyState /></>}
       </section>
@@ -329,7 +329,7 @@ function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<st
   const shownTx = tx.filter((t) => found(find, t.label, Math.abs(t.amt), ...words(t.ref)));
   return (
     <section className="ds-panel ds-panel-pad">
-      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Nesam Partner</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{displayName(x.name)} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
+      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Nesam Vendor</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{displayName(x.name)} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
       <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
         <div className="ds-kpi"><span className="ds-kpi-label">Working wallet</span><span className="ds-kpi-value">{rupee(w ? w.available + w.pending : 0)}</span><span className="ds-kpi-note">Separate operating balance</span></div>
         <div className="ds-kpi"><span className="ds-kpi-label">Security deposit</span><span className="ds-kpi-value">{rupee(dep)}</span><span className="ds-kpi-note">{dep ? "Active · Refund at F&F only" : "Not recorded"}</span></div>

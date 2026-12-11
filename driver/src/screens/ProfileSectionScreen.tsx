@@ -183,7 +183,7 @@ export function ProfileSectionScreen({ route }: Props) {
               label={driver.rating == null ? 'No ratings yet' : driver.ratingCount ? `${driver.ratingCount} rating${driver.ratingCount === 1 ? '' : 's'}` : 'Rating'}
             />
             <Stat value={String(completedTrips.length)} label="Completed trips" />
-            {driver.joiningDate ? <Stat value={driver.joiningDate} label="Partner since" /> : null}
+            {driver.joiningDate ? <Stat value={driver.joiningDate} label="Driver since" /> : null}
           </View>
         </NxSheet>
         <NxSheet>

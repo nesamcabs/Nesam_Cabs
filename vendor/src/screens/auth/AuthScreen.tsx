@@ -150,14 +150,14 @@ export function AuthScreen({ agentLink = false }: { agentLink?: boolean }) {
   if (step === 'welcome') {
     return (
       <AuthFrame footer={null}>
-        <AuthCard title="Welcome, Partner" centerTitle>
+        <AuthCard title="Welcome, Vendor" centerTitle>
           <View style={{ gap: 12, marginTop: 22 }}>
             <Choice title="Log In" onPress={() => start('login')} primary />
             <Choice title="Register Your Fleet" onPress={() => start('signup')} />
             {agentOn ? <Choice title="Agent Login" onPress={() => start('agent')} /> : null}
           </View>
           {!online ? <Notice tone="amber" icon="cloud-offline-outline" title="You’re offline" text="Connect to the internet to sign in." style={{ marginTop: 16 }} /> : null}
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} style={styles.support}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call vendor support on ${SUPPORT.display}`} style={styles.support}>
             <Ionicons name="call-outline" size={15} color={colors.primary} />
             <Text style={styles.supportNumber}>{SUPPORT.display}</Text>
           </Pressable>

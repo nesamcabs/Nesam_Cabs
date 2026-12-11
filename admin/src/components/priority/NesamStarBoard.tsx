@@ -22,7 +22,7 @@ interface Settings {
 }
 
 const LEVEL: Record<Level, [string, BadgeTone]> = { diamond: ["Diamond", "green"], gold: ["Gold", "blue"], silver: ["Silver", "neutral"], watch: ["Watch", "red"] };
-const ROLE: Record<Role, string> = { driver: "Nesam Driver", fleet: "Fleet Driver", partner: "Nesam Partner" };
+const ROLE: Record<Role, string> = { driver: "Nesam Driver", fleet: "Fleet Driver", partner: "Nesam Vendor" };
 const msg = (e: unknown, f: string) => (e instanceof ActionError || e instanceof Error ? e.message || f : f);
 
 const cell = (r: Row, key: MeasureKey) => {
@@ -81,7 +81,7 @@ function Monitor() {
       </KpiGrid>
 
       <div className="ds-filterbar">
-        <label className="ds-field" style={{ minWidth: 240 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, phone or partner" /></label>
+        <label className="ds-field" style={{ minWidth: 240 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, phone or vendor" /></label>
         <label className="ds-field"><span>Who</span><select className="ds-select" value={role} onChange={(e) => setRole(e.target.value as typeof role)}><option value="All">All</option>{(Object.keys(ROLE) as Role[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</select></label>
         <label className="ds-field"><span>Show</span><select className="ds-select" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
           <option value="All">All</option><option value="watch">Watch</option><option value="silver">Silver</option><option value="gold">Gold</option><option value="diamond">Diamond</option><option value="new">New</option><option value="money">Extra money</option>
@@ -188,7 +188,7 @@ function Controls() {
       {!canSave && <p className="ds-note">Your access can read these controls but not change them.</p>}
       <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
         {marks("driver", "Driver marks")}
-        {marks("vendor", "Nesam Partner marks")}
+        {marks("vendor", "Nesam Vendor marks")}
         <section className="ds-panel p-4 grid gap-2 content-start">
           <h3 className="text-[14px] font-bold text-ink">Counting<InfoTip title="Counting" what="Which records make up a star." how="Duties and on-time records are counted for the work days, customer ratings and complaints for the rating days. A star shows only after the minimum number of duties." /></h3>
           {number("Work counted (days)", form.workDays, (n) => set({ workDays: n }))}
@@ -203,13 +203,13 @@ function Controls() {
           {number("Silver from ★", form.levels.silver, (n) => set({ levels: { ...form.levels, silver: n } }), 0.1)}
         </section>
         <section className="ds-panel p-4 grid gap-3 content-start">
-          <h3 className="text-[14px] font-bold text-ink">Show in apps<InfoTip title="Show in apps" what="Off hides the star card in the driver and partner apps. The office still sees every star here." /></h3>
-          {toggle("Star card in driver and partner apps", form.showInApps, (v) => set({ showInApps: v }))}
+          <h3 className="text-[14px] font-bold text-ink">Show in apps<InfoTip title="Show in apps" what="Off hides the star card in the driver and vendor apps. The office still sees every star here." /></h3>
+          {toggle("Star card in driver and vendor apps", form.showInApps, (v) => set({ showInApps: v }))}
         </section>
         <section className="ds-panel p-4 grid gap-3 content-start">
           <h3 className="text-[14px] font-bold text-ink">Extra money complaints<InfoTip title="Extra money complaints" what="What happens when a customer says a driver asked for extra money. The office is always told, and nothing is charged automatically." /></h3>
           {toggle("Notify the driver", form.complaints.notifyDriver, (v) => set({ complaints: { ...form.complaints, notifyDriver: v } }))}
-          {toggle("Notify the Nesam Partner", form.complaints.notifyVendor, (v) => set({ complaints: { ...form.complaints, notifyVendor: v } }))}
+          {toggle("Notify the Nesam Vendor", form.complaints.notifyVendor, (v) => set({ complaints: { ...form.complaints, notifyVendor: v } }))}
           {toggle("Show the count on the star card", form.complaints.showOnCard, (v) => set({ complaints: { ...form.complaints, showOnCard: v } }))}
         </section>
       </div>

@@ -181,7 +181,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<LocalFile
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
       throw new PickerError(
-        perm.canAskAgain ? 'Camera permission is needed to take a photo.' : 'Camera access is turned off for NESAM Partner. Enable it in Settings › Apps › NESAM Partner › Permissions.',
+        perm.canAskAgain ? 'Camera permission is needed to take a photo.' : 'Camera access is turned off for NESAM Vendor. Enable it in Settings › Apps › NESAM Vendor › Permissions.',
       );
     }
   }

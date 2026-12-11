@@ -38,7 +38,7 @@ export function SelectField({
         <Ionicons name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       {error ? <Text style={styles.err}>{error}</Text> : null}
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }} edges={['top', 'bottom']}>
           <View style={styles.header}>
             <Pressable onPress={() => setOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
@@ -47,6 +47,7 @@ export function SelectField({
             <Text style={type.h3}>{label}</Text>
           </View>
           <FlatList
+            contentContainerStyle={{ width: '100%', maxWidth: 640, alignSelf: 'center' }}
             data={options}
             keyExtractor={(o) => o.value}
             renderItem={({ item }) => (
@@ -82,6 +83,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   err: { color: colors.primaryDark, fontSize: 12, marginTop: 4 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  header: { width: '100%', maxWidth: 640, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
   option: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
 });

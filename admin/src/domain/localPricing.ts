@@ -202,7 +202,7 @@ export function ruleProblem(r: LocalRule): string {
 }
 export const rowIsEmpty = (r: RentalRow): boolean => ALL_ROW_FIELDS.every((f) => !((r[f] ?? 0) > 0));
 export const rowIsSet = (r: RentalRow | undefined | null): r is RentalRow => !!r && ROW_FIELDS.every((f) => (r[f] ?? 0) > 0);
-const ROW_LABEL: Record<RentalRowField, string> = { customerFare: 'customer fare', partnerPayout: 'partner payout', includedKm: 'included km', extraKmRate: 'extra km rate', extraHourRate: 'extra hour rate', partnerIncludedKm: 'partner included km', partnerExtraKmRate: 'partner extra km pay', partnerExtraHourRate: 'partner extra hour pay' };
+const ROW_LABEL: Record<RentalRowField, string> = { customerFare: 'customer fare', partnerPayout: 'vendor payout', includedKm: 'included km', extraKmRate: 'extra km rate', extraHourRate: 'extra hour rate', partnerIncludedKm: 'vendor included km', partnerExtraKmRate: 'vendor extra km pay', partnerExtraHourRate: 'vendor extra hour pay' };
 export function rowProblem(r: RentalRow): string {
   if (rowIsEmpty(r)) return '';
   const missing = ROW_FIELDS.filter((f) => !((r[f] ?? 0) > 0));

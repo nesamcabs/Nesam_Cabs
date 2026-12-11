@@ -15,6 +15,7 @@ import FareBreakupView from "../components/FareBreakupView";
 import DeliveryLog from "../components/DeliveryLog";
 import { Modal, Toast, useToast } from "../components/Feedback";
 import { BookingSourceBadge } from "../components/booking/BookingBadges";
+import { CUSTOMER_TYPE_LABEL, bookedForOf, customerTypeNote, customerTypeOf, paymentModeOf } from "../domain/bookingType";
 import { cancelTag, officeCancelReason } from "../domain/cancellation";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RecordPaymentModal, RefundModal, RejectDialog, VoidPaymentDialog } from "../components/booking/BookingActions";
 import { CorrectPaymentDialog, CorrectionsList } from "../components/booking/PaymentCorrection";
@@ -62,7 +63,7 @@ const stamp = (v: unknown) => {
 };
 const mapLink = (lat?: number, lng?: number) => (typeof lat === "number" && typeof lng === "number" ? `https://www.google.com/maps?q=${lat},${lng}` : null);
 
-const TABS = ["Overview", "Trip timeline", "Route & schedule", "Partner & assignment", "Fare & payments", "Activity", "Operations"] as const;
+const TABS = ["Overview", "Trip timeline", "Route & schedule", "Vendor & assignment", "Fare & payments", "Activity", "Operations"] as const;
 type Tab = (typeof TABS)[number];
 
 type Sheet =
@@ -322,6 +323,9 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             <Card title="Booking summary">
               <Facts items={[
                 ["Booking source", bookingSourceLabel(booking)],
+                ["Customer type", [CUSTOMER_TYPE_LABEL[customerTypeOf(booking)], customerTypeNote(booking)].filter(Boolean).join(" · ")],
+                ["Paid by", paymentModeOf(booking)],
+                ["Booked for", bookedForOf(booking).name],
                 ["Customer group", <Badge key="g" tone={group === "New" ? "green" : group === "Returning" ? "amber" : group === "Regular" ? "blue" : "neutral"}>{group}</Badge>],
                 ["Customer fare", rupee(fare)],
                 ...(publishDiffers ? [["Suggested payout", rupee(suggested)] as const] : []),
@@ -394,22 +398,22 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
         </div>
       )}
 
-      {tab === "Partner & assignment" && (
+      {tab === "Vendor & assignment" && (
         <div className="grid gap-5 lg:grid-cols-2">
-          <Card title="Partner acceptance">
+          <Card title="Vendor acceptance">
             <Facts items={[
               ["Accepted by", booking.assignedVendorName || vendor?.companyName || (booking.assignedDriverId && !driver?.vendorId ? booking.assignedDriverName : "") || "Not accepted"],
-              ["Role", booking.assignedVendorId ? "Nesam Partner" : booking.assignedDriverId ? "Nesam Driver" : "Not allocated"],
-              ["Partner / Driver ID", booking.assignedVendorId || driver?.licenseNumber || booking.assignedDriverId || "—"],
+              ["Role", booking.assignedVendorId ? "Nesam Vendor" : booking.assignedDriverId ? "Nesam Driver" : "Not allocated"],
+              ["Vendor / Driver ID", booking.assignedVendorId || driver?.licenseNumber || booking.assignedDriverId || "—"],
               ["Mobile", vendor?.phone || (booking.assignedDriverId && !booking.assignedVendorId ? booking.driverPhone : "") || "Not provided"],
               ["Accepted at", refDateTime((b.acceptedAt ?? b.assignedVendorAt) as never) || (booking.assignedVendorId || booking.assignedDriverId ? "Acceptance time not recorded" : "Not accepted")],
               ["Agreed payout", rupee(agreed || null)],
-              ["Source", booking.payoutSource === "bid" ? "Awarded bid" : booking.fulfilmentRoute === "marketplace" ? `${booking.assignedVendorId ? "Nesam Partner" : "Nesam Driver"} accepted` : booking.fulfilmentRoute ? "Office allocation" : "—"],
+              ["Source", booking.payoutSource === "bid" ? "Awarded bid" : booking.fulfilmentRoute === "marketplace" ? `${booking.assignedVendorId ? "Nesam Vendor" : "Nesam Driver"} accepted` : booking.fulfilmentRoute ? "Office allocation" : "—"],
               ["Published", refDateTime(booking.marketplacePublishedAt) || "Not recorded"],
             ]} />
             {canOps && (
               <div className="flex flex-wrap gap-2 mt-4">
-                {stage === "To publish" && <><Button variant="primary" icon="send" onClick={() => setSheet("publish")}>Publish</Button><Button icon="building-2" onClick={() => setSheet("vendor")}>Assign Nesam partner</Button><Button icon="user-round-check" onClick={() => setSheet("assign-driver")}>Assign Nesam driver</Button></>}
+                {stage === "To publish" && <><Button variant="primary" icon="send" onClick={() => setSheet("publish")}>Publish</Button><Button icon="building-2" onClick={() => setSheet("vendor")}>Assign Nesam vendor</Button><Button icon="user-round-check" onClick={() => setSheet("assign-driver")}>Assign Nesam driver</Button></>}
                 {stage === "Published" && <Button icon="radio-tower" onClick={() => setSheet("published")}>Manage published duty</Button>}
               </div>
             )}
@@ -461,9 +465,9 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               {canFinance && !["Cancelled", "Rejected"].includes(booking.status) && <Button variant="ghost" icon="pencil" onClick={() => setSheet("fare")}>{booking.fareVerified === true ? "Exceptional fare change…" : "Verify / set fare…"}</Button>}
             </div>
           </Card>
-          <Card title="Partner payout & extras">
+          <Card title="Vendor payout & extras">
             <Facts items={[
-              ["Nesam Partner payout", rupee(payout ?? null)],
+              ["Nesam Vendor payout", rupee(payout ?? null)],
               ["Customer fare / payout difference", payout ? rupee(fare - payout) : "—"],
               ["Toll / parking / state tax", terms?.items?.toll === "Included" ? "Included in the fare" : "Extra at verified actuals"],
               ["Hill / roof carrier", "As recorded in the accepted quote"],
@@ -472,7 +476,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               ...(booking.tollCharges ? [["Tolls", `${rupee(booking.tollCharges)} ${booking.tollsApproved ? "(approved)" : "(awaiting approval)"}`] as const] : []),
             ]} />
             {canFinance && booking.tollCharges && !booking.tollsApproved ? <Button className="mt-3" loading={busy === "tolls"} onClick={approveTolls}>Approve toll receipts</Button> : null}
-            <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="About these amounts" how={<>Customer fare and Nesam partner payout remain separate. Collections and settlement entries use verified records.</>} /></div>
+            <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="About these amounts" how={<>Customer fare and Nesam vendor payout remain separate. Collections and settlement entries use verified records.</>} /></div>
           </Card>
           <Card title="Fare breakup" className="bkd-breakup"><FareBreakupView breakup={booking.fareBreakup} total={fare} /></Card>
           <div className="bkd-side">
@@ -548,7 +552,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               <DataTable label="Office call history" minWidth={720} hideTools>
                 <thead><tr><th>DATE · IST</th><th>CONTACT TYPE</th><th>OUTCOME</th><th>STAFF / NOTE</th></tr></thead>
                 <tbody>{calls.map((c) => (
-                  <tr key={c.id}><td>{refDateTime(c.createdAt) || "Just now"}</td><td>{c.kind === "partner_call" ? `Partner · ${displayName(c.partnerName) ?? ""}` : c.kind === "driver_ack" ? "Driver acknowledgement" : "Customer"}</td><td><Badge tone="blue">{c.outcome}</Badge></td><td><strong>{c.createdByName}</strong><small>{c.note}</small></td></tr>
+                  <tr key={c.id}><td>{refDateTime(c.createdAt) || "Just now"}</td><td>{c.kind === "partner_call" ? `Vendor · ${displayName(c.partnerName) ?? ""}` : c.kind === "driver_ack" ? "Driver acknowledgement" : "Customer"}</td><td><Badge tone="blue">{c.outcome}</Badge></td><td><strong>{c.createdByName}</strong><small>{c.note}</small></td></tr>
                 ))}</tbody>
               </DataTable>
             )}
@@ -596,7 +600,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           {terms ? (
             <Facts items={[
               ["Customer extra km", `${rupee(terms.customerExtraKm ?? null)} / km`],
-              ["Partner extra km", `${rupee(terms.partnerExtraKm ?? null)} / km`],
+              ["Vendor extra km", `${rupee(terms.partnerExtraKm ?? null)} / km`],
               ...Object.entries(terms.items ?? {}).map(([k, v]) => [k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), v] as const),
               ["Receipts", terms.receiptRequired ? "Receipt required for actual expenses" : "Not required"],
             ]} />

@@ -31,7 +31,7 @@ export interface ServiceRule {
   partner?: Adjustment;
   /** Round Trip price changes only: the time-based packages the change applies to ('same:five', 'same:h6', 'next' …). Absent = every package. */
   packages?: string[];
-  limit?: { target: "Customer fare" | "Partner payout"; category: string; min: number; max: number; reference: string };
+  limit?: { target: "Customer fare" | "Vendor payout"; category: string; min: number; max: number; reference: string };
   reason: string;
   history?: { action: string; reason: string; byName: string; byUid?: string; at: Timestamp; rule?: string; location?: string; before?: string; after?: string }[];
   version?: number;
@@ -49,7 +49,7 @@ export function subscribeServiceRules(cb: (rows: ServiceRule[]) => void, onError
 export const summary = (r: Omit<ServiceRule, "id">) =>
   r.kind === "availability" ? r.availability ?? "Available"
   : r.kind === "categories" ? (r.categories ?? []).join(" · ")
-  : r.kind === "pricing" ? `Customer ${adjText(r.customer)} · Partner ${adjText(r.partner)}${r.fareService ? ` · ${serviceLabel(r.fareService)}` : " · all services"}${r.packages?.length ? ` · ${r.packages.length} package${r.packages.length === 1 ? "" : "s"}` : ""}`
+  : r.kind === "pricing" ? `Customer ${adjText(r.customer)} · Vendor ${adjText(r.partner)}${r.fareService ? ` · ${serviceLabel(r.fareService)}` : " · all services"}${r.packages?.length ? ` · ${r.packages.length} package${r.packages.length === 1 ? "" : "s"}` : ""}`
   : r.limit ? `${r.limit.target} ₹${r.limit.min}–₹${r.limit.max}` : "";
 
 export const adjText = (a?: Adjustment) => (!a || a.mode === "Normal" ? "normal" : `${a.mode === "Increase" ? "+" : "−"}${a.percent}%`);

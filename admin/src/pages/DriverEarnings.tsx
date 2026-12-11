@@ -114,8 +114,8 @@ export default function DriverEarnings() {
   const range = useMemo(() => rangeFor(preset, customFrom, customTo), [preset, customFrom, customTo]);
   const rangeError = preset === "custom" && customFrom && customTo && customFrom > customTo ? "The start date is after the end date." : "";
   const vendorName = useMemo(() => {
-    const m = new Map(vendors.map((v) => [v.id, v.companyName || (v as Vendor & { business?: { businessName?: string } }).business?.businessName || v.name || "Nesam Partner"]));
-    return (id?: string) => (id ? m.get(id) || "Nesam Partner" : "");
+    const m = new Map(vendors.map((v) => [v.id, v.companyName || (v as Vendor & { business?: { businessName?: string } }).business?.businessName || v.name || "Nesam Vendor"]));
+    return (id?: string) => (id ? m.get(id) || "Nesam Vendor" : "");
   }, [vendors]);
   const driverPayouts = useMemo(() => payouts.filter((p) => p.driverId), [payouts]);
 
@@ -169,7 +169,7 @@ export default function DriverEarnings() {
   const exportLedger = () =>
     downloadCsv(
       `nesam_driver_earnings_${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Driver", "Phone", "Type", "Nesam Partner", "Completed Trips", "Earning Trips", "Gross Fares", "Driver Earnings", "Approved Tolls", "Platform Share", "Cash Trips", "Available to Withdraw", "Pending Payouts", "Paid Out"],
+      ["Driver", "Phone", "Type", "Nesam Vendor", "Completed Trips", "Earning Trips", "Gross Fares", "Driver Earnings", "Approved Tolls", "Platform Share", "Cash Trips", "Available to Withdraw", "Pending Payouts", "Paid Out"],
       filteredRows.map((r) => [
         r.driver.name || "",
         r.driver.phone || "",
@@ -251,11 +251,11 @@ export default function DriverEarnings() {
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line bg-surface-2">
             <div className="flex flex-wrap items-center gap-2">
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, phone, Nesam partner…" className="px-3 py-1.5 text-[12px] border border-line rounded-lg min-w-[220px]" />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, phone, Nesam vendor…" className="px-3 py-1.5 text-[12px] border border-line rounded-lg min-w-[220px]" />
               <select aria-label="Driver type" value={driverType} onChange={(e) => setDriverType(e.target.value as typeof driverType)} className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white">
                 <option value="All">All drivers</option>
                 <option value="Independent">Independent</option>
-                <option value="Fleet">Fleet (Nesam partner)</option>
+                <option value="Fleet">Fleet (Nesam vendor)</option>
               </select>
             </div>
             <button onClick={exportLedger} disabled={filteredRows.length === 0} className="text-[12px] font-semibold px-4 py-2 rounded-lg border border-line bg-white text-brand hover:bg-brand-soft disabled:opacity-40">
@@ -282,7 +282,7 @@ export default function DriverEarnings() {
                     <td className="px-4 py-3 text-[12px] font-bold text-ink">{s.completedTrips}</td>
                     <td className="px-4 py-3 text-[12px] text-ink">{fleet ? "—" : rupees(s.grossFares)}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-green-700">
-                      {fleet ? <span className="text-[11px] font-normal text-faint">Paid via Nesam partner</span> : rupees(s.earnings)}
+                      {fleet ? <span className="text-[11px] font-normal text-faint">Paid via Nesam vendor</span> : rupees(s.earnings)}
                       {!fleet && s.awaitingFinance > 0 && <div className="text-[10px] font-normal text-amber-700">{s.awaitingFinance} trip(s) awaiting fare verification</div>}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-body">{fleet ? "—" : rupees(s.tolls)}</td>
@@ -424,7 +424,7 @@ export default function DriverEarnings() {
                         <td className="px-3 py-2 font-mono text-brand"><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td>
                         <td className="px-3 py-2 max-w-[200px] truncate">{displayName(b.pickup)} → {displayName(b.drop)}</td>
                         <td className="px-3 py-2">{rupees(parseAmount(b.fare))}</td>
-                        <td className="px-3 py-2">{fleetTrip ? "Nesam Partner trip" : tripPayout(b) !== null ? rupees(tripPayout(b)!) : "Not finalized"}</td>
+                        <td className="px-3 py-2">{fleetTrip ? "Nesam Vendor trip" : tripPayout(b) !== null ? rupees(tripPayout(b)!) : "Not finalized"}</td>
                         <td className="px-3 py-2">{b.tollCharges ? `${rupees(Number(b.tollCharges))}${b.tollsApproved ? "" : " (not approved)"}` : "—"}</td>
                         <td className="px-3 py-2">{b.paymentMethod || "—"} • {b.payment === "Paid" ? "Paid" : "Pending"}</td>
                         <td className="px-3 py-2">{fleetTrip ? "—" : tripEarningStatus(ledger, b.id) || "—"}</td>

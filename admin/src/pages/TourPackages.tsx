@@ -420,7 +420,7 @@ export default function TourPackages() {
                               <span key={c} className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">{c}</span>
                             ))}
                           </div>
-                          {pkg.preferredVendorName && <span className="text-blue-700 font-semibold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 truncate">Partner: {pkg.preferredVendorName}</span>}
+                          {pkg.preferredVendorName && <span className="text-blue-700 font-semibold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 truncate">Vendor: {pkg.preferredVendorName}</span>}
                         </div>
                       </div>
                     </div>
@@ -682,9 +682,9 @@ export default function TourPackages() {
                     ) : null}
 
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Preferred fleet partner</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">Preferred fleet vendor</label>
                       <select value={formData.preferredVendorId} onChange={(e) => set("preferredVendorId", e.target.value)} className={`${inputCls} bg-white`}>
-                        <option value="">No preferred partner (open assignment)</option>
+                        <option value="">No preferred vendor (open assignment)</option>
                         {approvedVendors.map((v) => (
                           <option key={v.id} value={v.id}>{vendorLabel(v)}{v.city ? ` (${displayName(v.city)})` : ""}</option>
                         ))}

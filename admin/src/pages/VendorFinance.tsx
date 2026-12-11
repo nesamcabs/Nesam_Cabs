@@ -168,7 +168,7 @@ export default function VendorFinance() {
   const exportLedger = () =>
     downloadCsv(
       `nesam_vendor_finance_${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Nesam Partner", "GSTIN", "Status", "Completed Trips", "Gross Fares", "Nesam Partner Earnings", "Approved Tolls", "Platform Share", "Effective Commission", "Cash Trips", "Cash Collected", "Available", "Reserved For Payouts", "Paid Out"],
+      ["Nesam Vendor", "GSTIN", "Status", "Completed Trips", "Gross Fares", "Nesam Vendor Earnings", "Approved Tolls", "Platform Share", "Effective Commission", "Cash Trips", "Cash Collected", "Available", "Reserved For Payouts", "Paid Out"],
       filteredRows.map((r) => [
         vendorName(r.vendor),
         r.vendor.gstin || r.vendor.business?.gstNumber || "",
@@ -193,15 +193,15 @@ export default function VendorFinance() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <div>
-        <h1 className="text-[20px] font-bold text-ink">Nesam Partner Finance<InfoTip title="Nesam Partner Finance" how={<>Fleet Nesam partners earn the payout agreed for each trip (fixed when the trip is finalized) plus approved tolls. All figures come from the partner ledger kept by the server.</>} /></h1>
+        <h1 className="text-[20px] font-bold text-ink">Nesam Vendor Finance<InfoTip title="Nesam Vendor Finance" how={<>Fleet Nesam vendors earn the payout agreed for each trip (fixed when the trip is finalized) plus approved tolls. All figures come from the vendor ledger kept by the server.</>} /></h1>
       </div>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Gross fares on Nesam Partner trips (period)", value: formatINR(kpis.gross), color: "#d6162a" },
-          { label: "Nesam Partner earnings (period)", value: formatINR(kpis.earnings), color: "#111" },
+          { label: "Gross fares on Nesam Vendor trips (period)", value: formatINR(kpis.gross), color: "#d6162a" },
+          { label: "Nesam Vendor earnings (period)", value: formatINR(kpis.earnings), color: "#111" },
           { label: `Open Payout Requests (${kpis.openCount})`, value: formatINR(kpis.openAmount), color: "#F59E0B" },
-          { label: "Paid out to Nesam Partners (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
+          { label: "Paid out to Nesam Vendors (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[20px] font-bold" style={{ color: s.color }}>{loading ? "—" : s.value}</div>
@@ -213,7 +213,7 @@ export default function VendorFinance() {
       <div className="tidy-tabrow flex flex-wrap items-center gap-3">
         <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
           {[
-            { key: "ledger" as const, label: "Nesam Partner ledger" },
+            { key: "ledger" as const, label: "Nesam Vendor ledger" },
             { key: "payouts" as const, label: `Payout Requests (${kpis.openCount})` },
             { key: "monthly" as const, label: "Monthly summary" },
           ].map((t) => (
@@ -251,9 +251,9 @@ export default function VendorFinance() {
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line bg-surface-2">
             <div className="flex flex-wrap items-center gap-2">
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Nesam partner, contact, GSTIN…" className="px-3 py-1.5 text-[12px] border border-line rounded-lg min-w-[220px]" />
-              <select aria-label="Nesam Partner status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white">
-                <option value="All">All Nesam partners</option>
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Nesam vendor, contact, GSTIN…" className="px-3 py-1.5 text-[12px] border border-line rounded-lg min-w-[220px]" />
+              <select aria-label="Nesam Vendor status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white">
+                <option value="All">All Nesam vendors</option>
                 <option value="APPROVED">Approved</option>
                 <option value="SUSPENDED">Suspended</option>
               </select>
@@ -266,7 +266,7 @@ export default function VendorFinance() {
             <table className="w-full min-w-[1100px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Nesam Partner", "Status", "Trips", "Gross Fares", "Nesam Partner Earnings", "Tolls", "Platform Share", "Commission", "Available", "Reserved", ""].map((h) => (
+                  {["Nesam Vendor", "Status", "Trips", "Gross Fares", "Nesam Vendor Earnings", "Tolls", "Platform Share", "Commission", "Available", "Reserved", ""].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -303,9 +303,9 @@ export default function VendorFinance() {
               </tbody>
             </table>
             {!loading && filteredRows.length === 0 && (
-              <div className="py-12 text-center text-[13px] text-faint">{rows.length === 0 ? "No approved Nesam partners yet." : "No Nesam partners match your filters."}</div>
+              <div className="py-12 text-center text-[13px] text-faint">{rows.length === 0 ? "No approved Nesam vendors yet." : "No Nesam vendors match your filters."}</div>
             )}
-            {loading && <div className="py-12 text-center text-[13px] text-faint">Loading Nesam partner finance…</div>}
+            {loading && <div className="py-12 text-center text-[13px] text-faint">Loading Nesam vendor finance…</div>}
           </div>
           <div className="inf-line px-5 py-2 text-[11px] text-faint border-t border-line-soft">
             How these figures are worked out<InfoTip {...MORE_HELP.partnerFinance} />
@@ -355,7 +355,7 @@ export default function VendorFinance() {
               </div>
             );
           })}
-          {!loading && shownPayouts.length === 0 && <div className="bg-white rounded-xl border border-line py-14 text-center text-[13px] text-faint">No Nesam partner payout requests in this view.</div>}
+          {!loading && shownPayouts.length === 0 && <div className="bg-white rounded-xl border border-line py-14 text-center text-[13px] text-faint">No Nesam vendor payout requests in this view.</div>}
         </div>
       )}
 
@@ -363,11 +363,11 @@ export default function VendorFinance() {
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line bg-surface-2 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[13px] font-bold text-ink">Nesam Partner trips by month<InfoTip title="Nesam Partner trips by month" how={<>Platform GST on customer fares is reported in Reports & Analytics → GST Summary.</>} /></div>
+              <div className="text-[13px] font-bold text-ink">Nesam Vendor trips by month<InfoTip title="Nesam Vendor trips by month" how={<>Platform GST on customer fares is reported in Reports & Analytics → GST Summary.</>} /></div>
             </div>
             <button
               onClick={() =>
-                downloadCsv("nesam_vendor_monthly.csv", ["Month", "Completed Trips", "Gross Fares", "Nesam Partner Earnings incl. Tolls", "Paid Out"], monthly.map((m) => [m.label, m.trips, m.gross, m.earnings, m.paid]))
+                downloadCsv("nesam_vendor_monthly.csv", ["Month", "Completed Trips", "Gross Fares", "Nesam Vendor Earnings incl. Tolls", "Paid Out"], monthly.map((m) => [m.label, m.trips, m.gross, m.earnings, m.paid]))
               }
               disabled={monthly.length === 0}
               className="text-[12px] font-semibold px-4 py-2 rounded-lg border border-line bg-white text-brand hover:bg-brand-soft disabled:opacity-40"
@@ -379,7 +379,7 @@ export default function VendorFinance() {
             <table className="w-full min-w-[650px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Month", "Completed Trips", "Gross Fares", "Nesam Partner Earnings (incl. tolls)", "Paid Out", "TDS deducted"].map((h) => (
+                  {["Month", "Completed Trips", "Gross Fares", "Nesam Vendor Earnings (incl. tolls)", "Paid Out", "TDS deducted"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
@@ -397,13 +397,13 @@ export default function VendorFinance() {
                 ))}
               </tbody>
             </table>
-            {monthly.length === 0 && <div className="py-12 text-center text-[13px] text-faint">No completed Nesam partner trips or payouts yet.</div>}
+            {monthly.length === 0 && <div className="py-12 text-center text-[13px] text-faint">No completed Nesam vendor trips or payouts yet.</div>}
           </div>
         </div>
       )}
 
       {detail && (
-        <Modal title={displayName(vendorName(detail.vendor))} subtitle={`Nesam Partner ID ${detail.vendor.id}`} onClose={() => setDetailId(null)} size="xl">
+        <Modal title={displayName(vendorName(detail.vendor))} subtitle={`Nesam Vendor ID ${detail.vendor.id}`} onClose={() => setDetailId(null)} size="xl">
           <div className="space-y-4 text-[12px]">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {[
@@ -426,7 +426,7 @@ export default function VendorFinance() {
               <table className="w-full min-w-[700px]">
                 <thead>
                   <tr className="bg-surface-2 border-b border-line text-[10px] uppercase text-faint">
-                    {["Completed", "Booking", "Route", "Fare", "Nesam Partner Payout", "Tolls", "Payment", "Ledger"].map((h) => (
+                    {["Completed", "Booking", "Route", "Fare", "Nesam Vendor Payout", "Tolls", "Payment", "Ledger"].map((h) => (
                       <th key={h} className="px-3 py-2 text-left">{h}</th>
                     ))}
                   </tr>

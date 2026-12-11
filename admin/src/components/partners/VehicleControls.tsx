@@ -6,8 +6,8 @@ import { useAccess, useCan, useCanDo } from "../AccessContext";
 import { Modal } from "../Feedback";
 import { Badge, Button, Icon } from "../ui";
 
-const REPAIR_REASONS = ["Breakdown", "Service / repair", "Accident", "Nesam Partner asked to stop duties", "Other"];
-const REMOVE_REASONS = ["Vehicle sold", "Added by mistake", "Duplicate record", "Nesam Partner asked to remove", "Other"];
+const REPAIR_REASONS = ["Breakdown", "Service / repair", "Accident", "Nesam Vendor asked to stop duties", "Other"];
+const REMOVE_REASONS = ["Vehicle sold", "Added by mistake", "Duplicate record", "Nesam Vendor asked to remove", "Other"];
 
 type Sheet = "repair" | "remove";
 

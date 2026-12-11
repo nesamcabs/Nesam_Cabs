@@ -18,11 +18,11 @@ export function UpdateGate() {
   const url = Platform.OS === 'web' ? '' : updateLink(settings, 'vendor', Application.nativeApplicationVersion);
   if (!url) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={() => undefined}>
       <SafeAreaView style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title} accessibilityRole="header">Update the app</Text>
-          <Text style={styles.body}>This version of NESAM Partner is too old. Update it to continue.</Text>
+          <Text style={styles.body}>This version of NESAM Vendor is too old. Update it to continue.</Text>
           <View style={styles.button}>
             <Button title="Update now" onPress={() => void Linking.openURL(url)} />
           </View>

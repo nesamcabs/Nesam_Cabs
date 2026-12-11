@@ -55,7 +55,7 @@ export function TripPickup({
         </View>
       ) : (
         <>
-          <NxSwipe label="I Have Arrived at Pickup" tone="green" pill flush hint disabled={!canArrive} busy={busy} onCommit={onArrive} />
+          <NxSwipe label="I Have Arrived at Pickup" tone="orange" finish flush disabled={!canArrive} busy={busy} onCommit={onArrive} />
           {arrivalNote ? <Text style={styles.note}>{arrivalNote}</Text> : null}
           <View style={styles.locked}>
             <Ionicons name="lock-closed-outline" size={13} color={nx.tripMuted} />

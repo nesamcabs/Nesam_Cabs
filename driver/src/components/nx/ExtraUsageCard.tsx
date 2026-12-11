@@ -40,7 +40,7 @@ export function ExtraUsageCard({ trip, onDone }: { trip: TripDetails; onDone: (m
     return (
       <NxSheet>
         <NxSectionHeading title="Waiting, hill & roof carrier" caption="Approved by the NESAM office" />
-        <Text style={nxText.copy}>Any approved charge is on the customer&apos;s bill and in this trip&apos;s partner settlement.</Text>
+        <Text style={nxText.copy}>Any approved charge is on the customer&apos;s bill and in this trip&apos;s vendor settlement.</Text>
       </NxSheet>
     );
   }

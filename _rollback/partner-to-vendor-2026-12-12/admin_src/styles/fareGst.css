@@ -1,0 +1,101 @@
+/*
+ * Fares → GST & tax: one white sheet, numbered sections divided by hairlines, long explanations behind ⓘ.
+ * The Brand / Service bar above is centred too. Look only.
+ */
+html body .ds-page-body.fare-reference .fs-scopebar { justify-content: center; }
+
+/* Full width, like the tab bar above. Setup check beside the supplier; the rate form across the whole sheet;
+   the GST split beside the history. */
+html body .ds-page-body.fare-reference #fare-gst-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: none; margin-inline: 0; background: #fff; border: 1px solid #e4e7ec; border-top: 3px solid var(--color-brand); border-radius: 14px; box-shadow: 0 18px 40px -34px rgb(15 23 42 / .45); text-align: center; }
+#fare-gst-settings .gst-sec { min-width: 0; padding: 22px 32px 24px; }
+#fare-gst-settings .gst-sec + .gst-sec { border-top: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-sec:nth-child(3) { grid-column: 1 / -1; }
+#fare-gst-settings .gst-sec:nth-child(2) { border-top: 0; border-left: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-sec:nth-child(5) { border-left: 1px solid #e9ecf1; }
+#fare-gst-settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Section heading: number, title, status, ⓘ on one line. */
+#fare-gst-settings .gst-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; }
+#fare-gst-settings .gst-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: #1f2a3d; }
+#fare-gst-settings .gst-num { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--color-brand); border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--color-brand); }
+
+#fare-gst-settings .gst-line { margin: 0 0 12px; font-size: 12px; color: var(--color-muted); }
+#fare-gst-settings .gst-line:last-child { margin-bottom: 0; }
+#fare-gst-settings .gst-line.text-warn { color: var(--color-warn, #a16207); }
+#fare-gst-settings .gst-hint { margin: 8px 0 0; font-size: 11px; color: var(--color-faint); }
+
+/* Setup check: numbered to-do rows with one straight left edge. */
+#fare-gst-settings .gst-todo { counter-reset: gst; list-style: none; width: fit-content; max-width: 100%; margin: 0 auto; padding: 0; text-align: left; }
+#fare-gst-settings .gst-todo li { counter-increment: gst; display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 12px; color: #344054; text-align: left; }
+#fare-gst-settings .gst-todo li + li { border-top: 1px dashed #e9ecf1; }
+#fare-gst-settings .gst-todo li::before { content: counter(gst); flex: none; width: 18px; height: 18px; border-radius: 50%; background: #fff7e6; border: 1px solid #f3d9a4; color: #92600a; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+#fare-gst-settings .gst-ca { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 10px 0 0; font-size: 11px; color: var(--color-faint); }
+
+/* Facts side by side, divided by thin rules. */
+#fare-gst-settings .gst-band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; border: 1px solid #e4e7ec; border-radius: 12px; }
+#fare-gst-settings .gst-band > div { min-width: 0; padding: 12px 14px; }
+#fare-gst-settings .gst-band > div + div { border-left: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-band dt { margin-bottom: 4px; font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--color-muted); }
+#fare-gst-settings .gst-band dd { margin: 0; font-size: 13px; font-weight: 600; color: #1f2a3d; overflow-wrap: anywhere; }
+
+#fare-gst-settings .gst-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+
+/* Further registrations (GstRegistrations.tsx). */
+#fare-gst-settings .gst-more { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #e4e7ec; }
+#fare-gst-settings .gst-more h3 { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1f2a3d; }
+#fare-gst-settings .gst-more h4 { text-align: center; }
+#fare-gst-settings .gst-more ul { list-style: none; margin-inline: auto; padding: 0; }
+#fare-gst-settings .gst-more li.flex { justify-content: center; }
+#fare-gst-settings .gst-more :is(div.flex.items-end, div.mt-3.flex) { justify-content: center; }
+#fare-gst-settings .gst-more fieldset > button { display: flex; margin-inline: auto; }
+#fare-gst-settings .gst-more .ds-check { justify-content: center; }
+#fare-gst-settings .gst-more > p { text-align: center; }
+
+/* The rule in force. */
+#fare-gst-settings .gst-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0 auto 16px; padding: 7px 16px 7px 8px; border: 1px solid #e4e7ec; border-radius: 999px; font-size: 12px; color: #344054; }
+#fare-gst-settings .gst-active strong { padding: 3px 10px; border-radius: 999px; background: #fdecee; color: var(--color-brand); font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+
+/* Fields, grouped under small ruled headings. */
+#fare-gst-settings .gst-state { max-width: 380px; margin-inline: auto; }
+#fare-gst-settings .gst-group { display: flex; align-items: center; gap: 12px; margin: 20px 0 12px; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--color-brand); }
+#fare-gst-settings .gst-group::before, #fare-gst-settings .gst-group::after { content: ""; flex: 1; height: 1px; background: #e9ecf1; }
+#fare-gst-settings .gst-grid { display: grid; grid-template-columns: repeat(var(--gst-cols), minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+#fare-gst-settings .gst-grid[data-cols="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, 1fr); }
+#fare-gst-settings .gst-grid[data-cols="3"] { --gst-cols: 3; }
+#fare-gst-settings .gst-grid[data-cols="2"] { --gst-cols: 2; }
+#fare-gst-settings .gst-wide { grid-column: 1 / -1; }
+html body .ds-page-body.fare-reference #fare-gst-settings :is(.ds-field, .ds-field > span, .ds-field > small) { text-align: center; }
+html body .ds-page-body.fare-reference #fare-gst-settings .ds-field > small { font-size: 11px; color: var(--color-faint); }
+html body .ds-page-body.fare-reference #fare-gst-settings :is(.ds-input, .ds-select) { text-align: center; text-align-last: center; }
+
+/* History: one ruled row per change. */
+#fare-gst-settings .gst-log { list-style: none; margin: 0; padding: 0; border: 1px solid #e4e7ec; border-radius: 12px; }
+#fare-gst-settings .gst-log li { display: grid; grid-template-columns: 150px 120px minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 14px; font-size: 12px; color: var(--color-muted); }
+#fare-gst-settings .gst-log li + li { border-top: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-log strong { font-weight: 600; color: #1f2a3d; }
+
+/* One column below a laptop width. */
+@media (max-width: 1100px) {
+  html body .ds-page-body.fare-reference #fare-gst-settings { grid-template-columns: minmax(0, 1fr); }
+  #fare-gst-settings .gst-sec:nth-child(n) { grid-column: auto; border-left: 0; border-top: 1px solid #e9ecf1; }
+  #fare-gst-settings .gst-sec:nth-child(1) { border-top: 0; }
+}
+@media (max-width: 900px) {
+  #fare-gst-settings .gst-sec { padding: 18px 16px 20px; }
+  #fare-gst-settings .gst-grid[data-cols] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fare-gst-settings .gst-log li { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (max-width: 600px) {
+  #fare-gst-settings .gst-grid[data-cols] { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+  #fare-gst-settings .gst-band { grid-auto-flow: row; }
+  #fare-gst-settings .gst-band > div + div { border-left: 0; border-top: 1px solid #e9ecf1; }
+  #fare-gst-settings .gst-active { border-radius: 14px; }
+}
+
+/* Company-wide controls and commission invoices: full width. */
+#fare-gst-settings .gst-sec.gst-full { grid-column: 1 / -1; border-left: 0; }
+#fare-gst-settings .gst-held { margin-block: 14px; }
+#fare-gst-settings .gst-held li { grid-template-columns: minmax(0, 1fr) 120px minmax(0, 2fr) 120px; }
+#fare-gst-settings .gst-bills li { grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 150px; }
+#fare-gst-settings .gst-bills li > span:last-child { display: flex; justify-content: center; gap: 6px; }
+@media (max-width: 1100px) { #fare-gst-settings :is(.gst-held, .gst-bills) li { grid-template-columns: minmax(0, 1fr); } }

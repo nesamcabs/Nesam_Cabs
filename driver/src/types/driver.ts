@@ -276,6 +276,10 @@ export interface TripDetails {
   balanceDue?: number;
   /** Confirmed receipts so far (server paymentSummary). */
   totalPaid?: number;
+  /** Of the confirmed receipts: what NESAM itself received (online / UPI / gateway / office advance). */
+  paidOnline?: number;
+  /** Of the confirmed receipts: the cash a partner already took from the customer. */
+  paidCash?: number;
   /** The cash the server recorded as collected by this driver when the cash trip ended (what to take from the customer). */
   cashAtTripEnd?: number;
   /** How that money was received: 'UPI' when the driver said so, else cash. */

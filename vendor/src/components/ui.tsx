@@ -354,7 +354,7 @@ export function Sheet({
   );
   if (fullScreen) {
     return (
-      <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} animationType="slide" statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
         <SafeAreaView edges={['top', 'bottom']} style={styles.fullPage}>
           <KeyboardAvoid keyboardOnly>
             {header}
@@ -367,7 +367,7 @@ export function Sheet({
     );
   }
   return (
-    <Modal visible={visible} transparent animationType={dialog ? 'fade' : 'slide'} statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} transparent animationType={dialog ? 'fade' : 'slide'} statusBarTranslucent onRequestClose={dismissible ? onClose : () => undefined}>
       <KeyboardAvoid style={styles.sheetBackdrop} innerStyle={dialog ? styles.dialogBackdrop : undefined} keyboardOnly={!dialog}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismissible ? onClose : undefined} accessibilityLabel="Close" />
         {!dialog ? <View style={{ flex: 1 }} pointerEvents="none" /> : null}

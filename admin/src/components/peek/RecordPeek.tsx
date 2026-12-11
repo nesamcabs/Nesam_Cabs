@@ -160,7 +160,7 @@ function PeekBody({ booking: b, data }: { booking: Booking; data: ReturnType<typ
         ["Driver", driverName ? <DriverLink key="dl" id={b.assignedDriverId}>{displayName(driverName)}</DriverLink> : "Not assigned"],
         ["Mobile", driverPhone ? <Phone key="d" number={driverPhone} /> : "—"],
         ["Car number", car ? <span key="cn"><VehicleLink id={b.assignedVehicleId || car}>{car}</VehicleLink>{vehicle?.model ? ` · ${vehicle.model}` : ""}</span> : "Not assigned"],
-        ["Nesam Partner", displayName(vendorName) || "—"],
+        ["Nesam Vendor", displayName(vendorName) || "—"],
       ] : [["Driver", "Not assigned yet"]]} />
     </div>
   );

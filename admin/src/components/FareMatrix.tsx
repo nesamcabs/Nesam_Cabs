@@ -37,7 +37,7 @@ interface Row { group: Group; label: string; sub?: string; def: Def }
 const EXTRA_KEYS: ReadonlySet<NumKey> = new Set(["carrierCharge", "petCharge", "partnerCarrierCharge", "partnerPetCharge", "waitingPerHour", "partnerWaitingPerHour", "hillCharge", "partnerHillCharge"]);
 export interface MatrixCard { cls: TariffClass; name: string; categoryId?: string; cng: boolean }
 
-const GROUP_TITLE: Record<Group, string> = { customer: "Customer pays", partner: "Partner gets", extras: "Extra charges" };
+const GROUP_TITLE: Record<Group, string> = { customer: "Customer pays", partner: "Vendor gets", extras: "Extra charges" };
 
 /** The rows of one vehicle, exactly as the server layers them (same values the single-vehicle form used). */
 function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: MatrixCard, showCng: boolean): Row[] {
@@ -62,8 +62,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
       d("cngExtraKmRate", "CNG extra km price", "₹/km", undefined, "positive"),
     ];
     partner = [
-      d("cngPartnerBase", "CNG partner base payout", "₹", undefined, "positive"),
-      d("cngPartnerRate", "CNG partner pay per extra km", "₹/km", undefined, "any"),
+      d("cngPartnerBase", "CNG vendor base payout", "₹", undefined, "positive"),
+      d("cngPartnerRate", "CNG vendor pay per extra km", "₹/km", undefined, "any"),
     ];
   } else if (showCng) {
     customer = [
@@ -75,8 +75,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
       ...(perDay ? [d("cngMinKmPerDay", "CNG minimum km per day", "km/day", base?.cng?.minKmPerDay)] : []),
     ];
     partner = [
-      d("cngPartnerRate", "CNG partner pay per km", "₹/km", base?.cng?.partnerRate, "positive"),
-      d("cngPartnerBata", "CNG partner driver allowance", allowance, base?.cng?.partnerBata, "any"),
+      d("cngPartnerRate", "CNG vendor pay per km", "₹/km", base?.cng?.partnerRate, "positive"),
+      d("cngPartnerBata", "CNG vendor driver allowance", allowance, base?.cng?.partnerBata, "any"),
     ];
   } else if (service === "One Way" || perDay) {
     customer = [
@@ -86,8 +86,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
       d("extraKmRate", "Extra km price", "₹/km", outstation?.extraKmRate ?? base?.customerRate),
     ];
     partner = [
-      d("partnerRate", "Partner pay per km", "₹/km", base?.partnerRate, "positive"),
-      d("partnerBata", "Partner driver allowance", allowance, base?.partnerBata, "any"),
+      d("partnerRate", "Vendor pay per km", "₹/km", base?.partnerRate, "positive"),
+      d("partnerBata", "Vendor driver allowance", allowance, base?.partnerBata, "any"),
     ];
   } else if (service === "Airport Taxi") {
     customer = [
@@ -96,8 +96,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
       d("extraKmRate", "Extra km price", "₹/km", undefined, "positive"),
     ];
     partner = [
-      d("partnerBase", "Partner base payout", "₹", t?.airport?.partnerBase, "positive"),
-      d("partnerRate", "Partner pay per extra km", "₹/km", undefined, "any"),
+      d("partnerBase", "Vendor base payout", "₹", t?.airport?.partnerBase, "positive"),
+      d("partnerRate", "Vendor pay per extra km", "₹/km", undefined, "any"),
     ];
   }
   // Roof carrier and pet travel: what the customer pays (added to the total when the customer ticks it) and what the partner gets.
@@ -112,10 +112,10 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
     // No waiting boxes for Hourly Rental or Round Trip. Values already saved are kept as they are.
     if (service !== "Local Rental" && service !== "Round Trip") {
       rows.push({ group: "extras", label: "Waiting · customer pays", sub: "₹/hour", def: d("waitingPerHour", "Waiting", "₹/hour", oldExtras?.customer?.waitingPerHour ?? (Number.isFinite(outstation?.waitingPerHour) ? outstation?.waitingPerHour : undefined)) });
-      rows.push({ group: "extras", label: "Waiting · partner gets", sub: "₹/hour", def: d("partnerWaitingPerHour", "Partner waiting", "₹/hour", oldExtras?.partner?.waitingPerHour) });
+      rows.push({ group: "extras", label: "Waiting · vendor gets", sub: "₹/hour", def: d("partnerWaitingPerHour", "Vendor waiting", "₹/hour", oldExtras?.partner?.waitingPerHour) });
     }
     rows.push({ group: "extras", label: "Hill station · customer pays", sub: "₹/trip", def: d("hillCharge", "Hill station", "₹/trip", oldExtras?.customer?.hill) });
-    rows.push({ group: "extras", label: "Hill station · partner gets", sub: "₹/trip", def: d("partnerHillCharge", "Partner hill", "₹/trip", oldExtras?.partner?.hill) });
+    rows.push({ group: "extras", label: "Hill station · vendor gets", sub: "₹/trip", def: d("partnerHillCharge", "Vendor hill", "₹/trip", oldExtras?.partner?.hill) });
   }
   return rows;
 }
@@ -298,7 +298,7 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", pa
     const rows = rowsByCard.get(c.cls) ?? [];
     for (let i = 0; part !== "fares" && i < rows.length - 1; i++) {
       const a = rows[i]!, b = rows[i + 1]!;
-      if (a.group === "extras" && a.label.endsWith("customer pays") && effective(c.cls, a.def) !== undefined && effective(c.cls, b.def) === undefined) out.push(`${c.name}: add the partner amount for ${a.label.split(" · ")[0]!.toLowerCase()}. Without it the charge waits for office review.`);
+      if (a.group === "extras" && a.label.endsWith("customer pays") && effective(c.cls, a.def) !== undefined && effective(c.cls, b.def) === undefined) out.push(`${c.name}: add the vendor amount for ${a.label.split(" · ")[0]!.toLowerCase()}. Without it the charge waits for office review.`);
     }
     return out;
   });

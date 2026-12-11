@@ -14,7 +14,7 @@ const STEPS: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string
 
 export function DeleteAccountDialog({ visible, onClose, onRequest }: { visible: boolean; onClose: () => void; onRequest: () => void }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.fill}>
         <Pressable style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close dialog" />
         <View style={styles.card} accessibilityViewIsModal>

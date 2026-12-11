@@ -345,10 +345,12 @@ describe('trip flow stages', () => {
     expect(arrivalWindow(trip({ pickupAt: at(20) }), rules, Date.now()).open).toBe(false);
   });
 
-  it('on the trip: offers the end-trip slider and the drop navigation', () => {
+  it('on the trip: no "On trip" slide; the page is the closing form with the drop navigation', () => {
     const text = flow(trip({ verificationSubmitted: true, boardingVerified: true, subStatus: 'Trip Started', status: 'Ongoing' }));
-    expect(text).toContain('Trip in progress');
-    expect(text).toContain('Slide to End Trip');
+    expect(text).not.toContain('Slide to End Trip');
+    // Three folder tabs, no "On trip" tab.
+    expect(text).toContain('Start Pickup Close');
+    expect(text).toContain('Total running KM');
     expect(text).toContain('Navigate');
   });
 

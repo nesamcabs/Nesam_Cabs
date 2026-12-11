@@ -75,7 +75,7 @@ export default function BaseFareCard({ names = {}, onStatus }: { names?: Vehicle
   // A car with something typed needs all three numbers; a switch that is on needs at least one finished car.
   const half = TARIFF_CLASSES.flatMap((c) => BASE_FARE_SERVICES.filter((s) => touched(cell(c, s)) && !complete(cell(c, s))).map((s) => ({ c, s })))[0];
   const empty = BASE_FARE_SERVICES.find((s) => enabled[s] && !TARIFF_CLASSES.some((c) => complete(cell(c, s))));
-  const problem = half ? `${vehicleName(names, half.c)} · ${chargeServiceLabel(half.s)}: enter what the customer pays, what the partner gets and the km it covers, each above zero, or clear all three.`
+  const problem = half ? `${vehicleName(names, half.c)} · ${chargeServiceLabel(half.s)}: enter what the customer pays, what the vendor gets and the km it covers, each above zero, or clear all three.`
     : empty ? `${chargeServiceLabel(empty)} is on but no vehicle has a base fare. Enter at least one, or switch it off.` : null;
 
   const save = async () => {
@@ -136,7 +136,7 @@ export default function BaseFareCard({ names = {}, onStatus }: { names?: Vehicle
               </div>
               <div className="xc-car__body">
                 <Amount label="Customer pays" sign="₹" placeholder="0" value={x.customer} disabled={off || !on} bad={bad && !within(x.customer, MAX_RUPEES)} aria={`Customer pays, ${vehicleName(names, c as ChargeClass)}`} onChange={(v) => setCell(c, service, "customer", v)} />
-                <Amount label="Partner gets" sign="₹" placeholder="0" value={x.partner} disabled={off || !on} bad={bad && !within(x.partner, MAX_RUPEES)} aria={`Partner gets, ${vehicleName(names, c as ChargeClass)}`} onChange={(v) => setCell(c, service, "partner", v)} />
+                <Amount label="Vendor gets" sign="₹" placeholder="0" value={x.partner} disabled={off || !on} bad={bad && !within(x.partner, MAX_RUPEES)} aria={`Vendor gets, ${vehicleName(names, c as ChargeClass)}`} onChange={(v) => setCell(c, service, "partner", v)} />
                 <Amount label="Covers first" sign="km" placeholder="0" value={x.km} disabled={off || !on} bad={bad && !within(x.km, MAX_KM)} aria={`Km covered, ${vehicleName(names, c as ChargeClass)}`} onChange={(v) => setCell(c, service, "km", v)} />
               </div>
             </div>

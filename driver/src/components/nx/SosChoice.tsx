@@ -19,7 +19,7 @@ const reachedSomeone = (r: Reach | null) => !r || r.officeContacts > 0 || r.vend
 const sentText = (r: Reach | null) => {
   if (!r) return 'Alert sent to the NESAM office.';
   if (!reachedSomeone(r)) return `Alert saved for the NESAM office, but no phone or e-mail contact was reached. Call ${EMERGENCY_NUMBER} or the office now.`;
-  return r.vendor ? 'Alert sent to the NESAM office and your Nesam partner.' : 'Alert sent to the NESAM office.';
+  return r.vendor ? 'Alert sent to the NESAM office and your Nesam vendor.' : 'Alert sent to the NESAM office.';
 };
 
 export function SosChoice({ tripCode }: { tripCode?: string }) {

@@ -96,7 +96,7 @@ export function SupplierBillForm({ onClose, onDone }: { onClose: () => void; onD
       () => (!f.payee.trim() || !f.reference.trim() ? "Enter the supplier and bill reference." : !(Number(f.taxable) > 0) ? "Enter the taxable value." : f.tax === "" ? "Enter the tax amount (0 if none)." : f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(f.gstin) ? "Enter a valid supplier GSTIN or leave it blank." : null),
       () => ({ kind: "supplier_bill", date: f.date, payee: f.payee.trim(), reference: f.reference.trim(), taxable: Number(f.taxable), tax: Number(f.tax), amount: Number(f.taxable) + Number(f.tax), gstin: f.gstin, category: "Supplier bill", itcStatus: "Unreviewed" }),
       "Supplier bill recorded."); }}>
-      <label className="ds-field"><span>Supplier / Nesam partner name *</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
+      <label className="ds-field"><span>Supplier / Nesam vendor name *</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
       <label className="ds-field"><span>Bill reference *</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
       <label className="ds-field"><span>Bill date *</span><DateField label="Bill date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field"><span>Taxable value *</span><input className="ds-input" type="number" min={0} value={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.value })} /></label>
@@ -198,16 +198,16 @@ export function SettlementForm({ account, outstanding, onClose, onDone }: { acco
   const [ok, setOk] = useState(false);
   const s = useSubmit(onDone);
   return (
-    <Form title="Record partner settlement" submit="Record verified settlement" note="Records a completed payment only. This does not initiate a bank transfer. Security deposit is excluded." busy={s.busy} error={s.error} onClose={onClose} onSubmit={(e) => { e.preventDefault(); s.run(
-      () => (!(Number(f.amount) > 0) ? "Enter the settlement amount." : f.reference.trim().length < 4 ? "Enter the verified bank / payment reference." : !ok ? "Confirm you checked the bank transaction and the partner outstanding." : null),
+    <Form title="Record vendor settlement" submit="Record verified settlement" note="Records a completed payment only. This does not initiate a bank transfer. Security deposit is excluded." busy={s.busy} error={s.error} onClose={onClose} onSubmit={(e) => { e.preventDefault(); s.run(
+      () => (!(Number(f.amount) > 0) ? "Enter the settlement amount." : f.reference.trim().length < 4 ? "Enter the verified bank / payment reference." : !ok ? "Confirm you checked the bank transaction and the vendor outstanding." : null),
       () => ({ kind: "settlement", date: f.date, direction: f.direction === "Bank settlement paid" ? "Debit" : "Credit", amount: Number(f.amount), reference: f.reference.trim(), description: f.direction, accountType: account.type, accountId: account.id, accountName: account.name }),
       "Settlement recorded."); }}>
-      <p className="ds-note" data-span="2">{displayName(account.name)} · Current balance {rupee(Math.abs(outstanding))} {outstanding > 0 ? "receivable from partner" : outstanding < 0 ? "payable to partner" : "settled"}</p>
-      <Choice label="Settlement direction" value={f.direction} options={["Bank settlement paid", "Partner remittance received"]} onChange={(direction) => setF({ ...f, direction })} />
+      <p className="ds-note" data-span="2">{displayName(account.name)} · Current balance {rupee(Math.abs(outstanding))} {outstanding > 0 ? "receivable from vendor" : outstanding < 0 ? "payable to vendor" : "settled"}</p>
+      <Choice label="Settlement direction" value={f.direction} options={["Bank settlement paid", "Vendor remittance received"]} onChange={(direction) => setF({ ...f, direction })} />
       <label className="ds-field"><span>Amount · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
       <label className="ds-field"><span>Bank transaction date</span><DateField label="Bank transaction date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field" data-span="2"><span>Verified bank / payment reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
-      <label className="ds-check" data-span="2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I checked the bank transaction and the partner outstanding.</label>
+      <label className="ds-check" data-span="2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I checked the bank transaction and the vendor outstanding.</label>
     </Form>
   );
 }

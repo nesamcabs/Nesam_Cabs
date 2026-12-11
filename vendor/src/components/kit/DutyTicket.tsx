@@ -1,5 +1,5 @@
 // The open-duty card, "Payout Hero" design:
-//   ┌ red ──────────────────────────────────────────────────────────┐
+//   ┌ pale pink ──────────────────────────────────────────────────────────┐
 //   │ [ONE WAY]                                      [◷ in 17 min] │  trip type, and the time left to pickup
 //   │                        YOUR PAYOUT                            │  NESAM OFFER on a bidding duty
 //   │                        ₹3,385.84                              │  (a fleet driver is shown neither)
@@ -42,6 +42,8 @@ export interface DutyTicketProps {
   region?: string;
   /** "in 1 hr 15 min". */
   eta?: string;
+  /** The same wait in milliseconds: it sets the colour of `eta` (black; yellow within 12 hours; red within 2 hours or past). */
+  etaMs?: number;
   time: string;
   date: string;
   /** "One Way", "Round Trip" … */
@@ -134,6 +136,8 @@ export function DutyTicket(p: DutyTicketProps) {
   const bidding = p.actions.some((a) => a.tone === 'bid');
   const car = (p.vehicle || 'Any vehicle').match(/^(.*?)\s+(or similar)$/i);
   const cng = /cng/i.test(p.fuel ?? '');
+  // The nearer the pickup, the louder the time: black, then yellow inside 12 hours, then red inside 2 hours (or once it is due).
+  const etaTone = p.etaMs === undefined ? null : p.etaMs <= 2 * HOUR ? k.etaNow : p.etaMs <= 12 * HOUR ? k.etaSoon : null;
   // The place under each district, without the district's own name again; nothing when that is all it says.
   const placeUnder = (place: string, district: string) => readable(place).split(', ').filter((part) => part.toLowerCase() !== district.toLowerCase()).join(', ');
   const pickupPlace = placeUnder(p.point, p.from);
@@ -142,35 +146,49 @@ export function DutyTicket(p: DutyTicketProps) {
     <View style={k.card}>
       <Pressable onPress={p.onPress} disabled={!p.onPress} accessibilityRole={p.onPress ? 'button' : undefined} accessibilityLabel={p.accessibilityLabel}>
         <View style={k.hero}>
+          {/* The golden glow: light at the top, deeper at the bottom (thin bands, so it looks the same on every phone). */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            {GLOW.map((c) => <View key={c} style={{ flex: 1, backgroundColor: c }} />)}
+          </View>
+          {/* Three columns: Booking ID over the time to pickup on the left, the payout in the middle, the trip type on the right.
+              The boxes are one size, white. A fleet driver is not shown the payout: the middle is then empty. */}
           <View style={k.heroTop}>
-            <View style={k.service}>
-              <View style={k.chip}><Text style={k.chipText} numberOfLines={1}>{p.service.toUpperCase()}</Text></View>
-              {/* The booked length hangs under the trip type, without making the head taller. */}
-              {p.duration ? (
-                <View style={k.hang}>
-                  <View style={k.hangLine} />
-                  <View style={k.hangTag}><Text style={k.hangText} numberOfLines={1}>{p.duration}</Text></View>
+            <View style={k.colSide}>
+              {p.bookingId ? (
+                <View style={k.idBox} accessible accessibilityLabel={`Booking ID ${p.bookingId}`}>
+                  <Text style={k.idCap}>BOOKING ID</Text>
+                  <Text style={k.idNum} numberOfLines={1}>{p.bookingId}</Text>
+                </View>
+              ) : null}
+              {p.eta ? (
+                <View style={[k.chip, etaTone && k.etaBox]}>
+                  <Text style={[k.chipText, etaTone]} numberOfLines={1}>{p.eta}</Text>
                 </View>
               ) : null}
             </View>
-            {p.eta ? (
-              <View style={k.chip}>
-                <Text style={k.chipText} numberOfLines={1}>{p.eta}</Text>
-              </View>
-            ) : null}
-          </View>
-          {/* A fleet driver is not shown the payout: the head is then just the two tags. */}
-          {p.payout ? (
-            <View accessible accessibilityLabel={`${p.payoutLabel} ${p.payout}`}>
-              <Text style={k.payLabel}>{bidding ? 'NESAM OFFER' : `YOUR ${p.payoutLabel.toUpperCase()}`}</Text>
-              <Text style={k.payText} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text>
+            <View style={k.colMid}>
+              {p.payout ? (
+                <View accessible accessibilityLabel={`${bidding ? 'Nesam offer' : 'Vendor amount'} ${p.payout}`}>
+                  <Text style={k.payLabel}>{bidding ? 'NESAM OFFER' : 'VENDOR AMOUNT'}</Text>
+                  <Text style={k.payText} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-          {/* Without the payout the booking ID would run into the hanging tag. */}
+            <View style={[k.colSide, k.colTop]}>
+              <View style={k.service}>
+                <View style={k.chip}><Text style={k.chipText} numberOfLines={1}>{p.service.toUpperCase()}</Text></View>
+                {/* The booked length hangs under the trip type, without making the head taller. */}
+                {p.duration ? (
+                  <View style={k.hang}>
+                    <View style={k.hangLine} />
+                    <View style={k.hangTag}><Text style={k.hangText} numberOfLines={1}>{p.duration}</Text></View>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </View>
+          {/* Without the payout the hanging tag would run into the route card. */}
           {p.duration && !p.payout ? <View style={k.hangRoom} /> : null}
-          {p.bookingId ? (
-            <View style={k.idTag}><Text style={k.idText} numberOfLines={1}><Text style={k.idName}>Booking ID: </Text>{p.bookingId}</Text></View>
-          ) : null}
         </View>
 
         <View style={k.route}>
@@ -236,6 +254,13 @@ const floatShadow = Platform.select({ web: { boxShadow: '0 5px 16px rgba(22,32,5
 
 /** The card fills a phone's width; on a tablet or wide window it stops here, centred. */
 const CARD_MAX_WIDTH = 440;
+const HOUR = 3600000;
+/** The head's golden glow, #FFF6D6 at the top to #FFE08A at the bottom, in 14 steps. */
+const GLOW = Array.from({ length: 14 }, (_, i) => {
+  const t = i / 13;
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * t).toString(16).padStart(2, '0').toUpperCase();
+  return `#${mix(0xff, 0xff)}${mix(0xf6, 0xe0)}${mix(0xd6, 0x8a)}`;
+});
 /** How far the route card rides up over the red head. */
 const OVERLAP = 10;
 /** The space between the card's border and its contents. */
@@ -244,21 +269,29 @@ const EDGE = 8;
 const k = StyleSheet.create({
   card: { width: '100%', maxWidth: CARD_MAX_WIDTH, alignSelf: 'center', backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: '#E6E8EE', overflow: 'hidden', ...shadow },
   // head
-  hero: { backgroundColor: colors.primary, paddingTop: 5, paddingHorizontal: 6, paddingBottom: OVERLAP + 3, gap: 0 },
+  hero: { backgroundColor: '#FFEDB0', paddingTop: 5, paddingHorizontal: 6, paddingBottom: OVERLAP + 3, gap: 0 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 18, paddingHorizontal: 8, borderRadius: 20, backgroundColor: colors.white, flexShrink: 1 },
-  chipText: { fontSize: 10, fontWeight: '800', color: '#000000', flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 24, paddingHorizontal: 6, borderTopLeftRadius: 7, borderTopRightRadius: 7, borderBottomLeftRadius: 7, borderBottomRightRadius: 7, backgroundColor: 'transparent', flexShrink: 1 },
+  chipText: { fontSize: 10.5, fontWeight: '800', color: '#000000', flexShrink: 1 },
+  colSide: { flex: 1, minWidth: 0, gap: 4, justifyContent: 'center' },
+  // The trip type sits level with the Booking ID, at the top.
+  colTop: { alignSelf: 'stretch', justifyContent: 'flex-start' },
+  // Yellow or red writing needs a white box under it to read clearly on the orange head.
+  etaBox: { backgroundColor: '#FFFFFF' },
+  etaSoon: { color: '#B97A00' },
+  etaNow: { color: '#E31E26' },
+  colMid: { flex: 1.3, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   service: { flexShrink: 1 },
   hang: { position: 'absolute', top: '100%', left: -12, right: -12, alignItems: 'center' },
   hangLine: { width: 1.5, height: 5, backgroundColor: colors.white },
   hangTag: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 8, backgroundColor: colors.white },
   hangText: { fontSize: 10, lineHeight: 13, fontWeight: '800', color: '#000000' },
   hangRoom: { height: 22 },
-  idTag: { alignSelf: 'center', marginTop: 2, maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 1, borderRadius: 20, backgroundColor: colors.white },
-  idText: { fontSize: 9, lineHeight: 12, fontWeight: '800', color: '#000000' },
-  idName: { fontWeight: '700' },
-  payLabel: { fontSize: 7.5, fontWeight: '700', letterSpacing: 1.8, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
-  payText: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: colors.white, textAlign: 'center' },
+  idBox: { height: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderTopLeftRadius: 7, borderTopRightRadius: 7, borderBottomLeftRadius: 7, borderBottomRightRadius: 7, backgroundColor: 'transparent' },
+  idCap: { fontSize: 6, lineHeight: 7, fontWeight: '700', letterSpacing: 1, color: '#000000' },
+  idNum: { fontSize: 10, lineHeight: 11, fontWeight: '800', color: '#000000' },
+  payLabel: { fontSize: 7.5, fontWeight: '700', letterSpacing: 1.8, color: '#000000', textAlign: 'center' },
+  payText: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: '#000000', textAlign: 'center' },
   // route
   route: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -OVERLAP, marginHorizontal: EDGE, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, backgroundColor: colors.white, ...floatShadow },
   end: { flex: 1, minWidth: 0, alignItems: 'center' },
@@ -267,9 +300,9 @@ const k = StyleSheet.create({
   endPlace: { fontSize: 8, lineHeight: 11, fontWeight: '500', color: '#4B5565', textAlign: 'center' },
   endCaption: { fontSize: 7.5, fontWeight: '600', color: '#6F7785' },
   mid: { width: 52, alignItems: 'center', gap: 1 },
-  midText: { fontSize: 8.5, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  midText: { fontSize: 8.5, fontWeight: '700', color: '#000000', textAlign: 'center' },
   dashes: { flexDirection: 'row', gap: 3 },
-  dash: { width: 5, height: 2, borderRadius: 1, backgroundColor: '#F2A9AC' },
+  dash: { width: 5, height: 2, borderRadius: 1, backgroundColor: '#E31E26' },
   // body
   body: { paddingHorizontal: EDGE, paddingTop: 5, gap: 4 },
   boxes: { flexDirection: 'row', alignItems: 'stretch', gap: 5 },

@@ -95,7 +95,7 @@ export default function ExtraUsagePanel({ booking }: { booking: Booking }) {
     try {
       const r = await reviewExtraUsage({ bookingId: booking.id, revision, decision, note: reviewNote.trim() });
       setReviewNote("");
-      setMsg({ tone: "ok", text: r.status === "approved" ? `Approved. ${inr(r.customerTotalPaise ?? 0)} is added to the customer's amount due and the partner's credit is posted to settlement.` : "Rejected. A new revision can be recorded." });
+      setMsg({ tone: "ok", text: r.status === "approved" ? `Approved. ${inr(r.customerTotalPaise ?? 0)} is added to the customer's amount due and the vendor's credit is posted to settlement.` : "Rejected. A new revision can be recorded." });
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
@@ -127,7 +127,7 @@ export default function ExtraUsagePanel({ booking }: { booking: Booking }) {
       {u?.status === "submitted" && u.submittedByName && <p className="text-xs text-muted">Recorded by {displayName(u.submittedByName)}{u.submittedRole ? ` (${u.submittedRole})` : ""}.</p>}
 
       {!live && <p className="text-[12px] text-muted">Extra usage can be recorded once the trip has started.</p>}
-      {locked && <p className="text-[12px] text-muted">Approved extra charges are final. They have been posted to the customer&rsquo;s amount due and the partner&rsquo;s settlement.</p>}
+      {locked && <p className="text-[12px] text-muted">Approved extra charges are final. They have been posted to the customer&rsquo;s amount due and the vendor&rsquo;s settlement.</p>}
 
       {live && !locked && canRecord && (
         <div className="grid gap-3 max-w-[560px]">

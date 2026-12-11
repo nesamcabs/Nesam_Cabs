@@ -61,7 +61,7 @@ export default function NightAllowanceCard({ names = {}, onStatus }: { names?: V
   const badOf = (src: Amounts) => CHARGE_CLASSES.find((c) => !Number.isFinite(numOf(src, c)) || numOf(src, c) < 0 || numOf(src, c) > MAX_RUPEES);
   const badCustomer = badOf(amounts), badPartner = badOf(partner);
   const problem = badCustomer ? `Enter what the customer pays for ${vehicleName(names, badCustomer)} as an amount from 0 to ${MAX_RUPEES.toLocaleString("en-IN")} rupees.`
-    : badPartner ? `Enter what the partner gets for ${vehicleName(names, badPartner)} as an amount from 0 to ${MAX_RUPEES.toLocaleString("en-IN")} rupees.`
+    : badPartner ? `Enter what the vendor gets for ${vehicleName(names, badPartner)} as an amount from 0 to ${MAX_RUPEES.toLocaleString("en-IN")} rupees.`
     : null;
   const hasAmount = CHARGE_CLASSES.some((c) => numOf(amounts, c) > 0 || numOf(partner, c) > 0);
 
@@ -101,7 +101,7 @@ export default function NightAllowanceCard({ names = {}, onStatus }: { names?: V
         {(c, carOn) => <>
           <ServiceDropdown services={servicesOf(c)} vehicle={vehicleName(names, c)} off={offBy[c] ?? []} disabled={!canEdit || busy || !on || !carOn} onChange={(v) => { setOffBy((all) => ({ ...all, [c]: v })); touch(); }} />
           {amount(c, carOn, "Customer pays", amounts, setAmounts)}
-          {amount(c, carOn, "Partner gets", partner, setPartner)}
+          {amount(c, carOn, "Vendor gets", partner, setPartner)}
         </>}
       </VehicleCards>
       {problem && dirty && <p className="ds-error m-3" role="alert">{problem}</p>}

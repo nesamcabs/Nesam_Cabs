@@ -79,7 +79,7 @@ export default function DisplayMarkupCard({ scope, names = {}, onStatus, brandPi
   return (
     <section className="xc-card xc-card--strike" aria-label="Strike out price">
       <div className="xc-bar">
-        <h3 className="xc-card__title">Strike out price<InfoTip title="Strike out price" what="Shown crossed out above the real fare in the customer apps." caution="Display only: the fare, GST and partner pay do not change. Choose the brand with the buttons beside the title." /></h3>
+        <h3 className="xc-card__title">Strike out price<InfoTip title="Strike out price" what="Shown crossed out above the real fare in the customer apps." caution="Display only: the fare, GST and vendor pay do not change. Choose the brand with the buttons beside the title." /></h3>
         {brandPicker}
         <OnSwitch label={on ? "On" : "Off"} checked={on} onChange={(v) => { setOn(v); touch(); }} disabled={!canEdit || busy} />
       </div>

@@ -162,6 +162,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
         region={stateRoute(offer.pickup.address, offer.drop.address)}
         // A duty can still be claimed for a while after its pickup time, so the tag stays and says so.
         eta={at ? (untilMs > 0 ? untilText(untilMs) : 'due now') : undefined}
+        etaMs={at ? untilMs : undefined}
         time={at ? formatTime12(at) : w.time}
         date={at ? dayOf(at) : w.date}
         service={tripName(offer) || 'Duty'}

@@ -171,7 +171,7 @@ export function plateHolder(driverId: string, plate: string, vehicles: readonly 
     const pairedWith = str(v.assignedDriverId);
     if (!vendorId && (!pairedWith || pairedWith === driverId)) continue;
     const driver = pairedWith && pairedWith !== driverId ? `driver ${str(v.assignedDriverName) || "(name not recorded)"}` : "";
-    const holder = vendorId ? [`Nesam partner ${str(v.vendorName) || "(name not recorded)"}`, driver].filter(Boolean).join(" · ") : driver;
+    const holder = vendorId ? [`Nesam vendor ${str(v.vendorName) || "(name not recorded)"}`, driver].filter(Boolean).join(" · ") : driver;
     return { vehicleId: str(v.id), holder };
   }
   return null;
@@ -193,7 +193,7 @@ export async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
     const all = await getDocs(collection(db, "vehicles"));
     // Every record with this number is checked, so a free duplicate never gets round another partner's record.
     const taken = plateHolder(r.id, number, all.docs.map((d) => ({ ...d.data(), id: d.id })));
-    if (taken) return `Vehicle ${number} is already registered to another partner: ${taken.holder}. Correct it in Vehicles before pairing this driver.`;
+    if (taken) return `Vehicle ${number} is already registered to another vendor: ${taken.holder}. Correct it in Vehicles before pairing this driver.`;
     // The server makes or pairs the vehicle record: one registration number has one Car ID.
     const done = await callFunction<{ driverId: string }, { added: boolean; paired: boolean }>("attachDriverVehicle", { driverId: r.id });
     if (!done.paired) return null;
@@ -265,7 +265,7 @@ export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approv
     await updateDoc(doc(db, colOf(kind), r.id), { verifiedLicenseExpiry: r.licenseExpiry }).catch(() => undefined);
   }
   const titles: Record<Approval, string> = { Approved: "Account approved", "Changes requested": "Application needs changes", Rejected: "Application rejected", Incomplete: "Application incomplete", Unapproved: "Application under review" };
-  await notifyPartner(kind, r, titles[decision], reason || (decision === "Approved" ? "Your Nesam partner account is approved." : "Open the app to see what to update."), again);
+  await notifyPartner(kind, r, titles[decision], reason || (decision === "Approved" ? "Your Nesam vendor account is approved." : "Open the app to see what to update."), again);
   if (decision !== "Approved") return null;
   return kind === "driver" ? attachRegisteredVehicle(r) : kind === "vendor" ? listSignupVehicles(r) : null;
 }

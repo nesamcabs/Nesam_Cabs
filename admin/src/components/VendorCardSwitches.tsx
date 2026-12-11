@@ -16,8 +16,8 @@ const card = "rounded-xl border border-line bg-white";
 const stamp = () => ({ updatedAt: serverTimestamp(), updatedByName: auth.currentUser?.displayName || auth.currentUser?.email?.split("@")[0] || "Staff" });
 
 const CARDS: { id: VendorCard; label: string; hint: string; hidden: string }[] = [
-  { id: "duties", label: "Driver duties", hint: "The partner’s own on/off for whether their drivers are shown duties.", hidden: "The partner cannot change it; their last choice stays." },
-  { id: "bidding", label: "Driver bidding", hint: "The partner’s own on/off for whether their drivers may bid.", hidden: "Their drivers cannot bid, because the partner cannot give the consent it needs." },
+  { id: "duties", label: "Driver duties", hint: "The vendor’s own on/off for whether their drivers are shown duties.", hidden: "The vendor cannot change it; their last choice stays." },
+  { id: "bidding", label: "Driver bidding", hint: "The vendor’s own on/off for whether their drivers may bid.", hidden: "Their drivers cannot bid, because the vendor cannot give the consent it needs." },
 ];
 
 function useCardSettings() {
@@ -72,22 +72,22 @@ export default function VendorCardSwitches() {
   };
 
   return (
-    <section className={card} aria-label="Partner app switches">
+    <section className={card} aria-label="Vendor app switches">
       <div className="flex items-center gap-1 border-b border-line px-4 py-3">
-        <h2 className="text-[14px] font-bold">Partner app switches</h2>
-        <InfoTip title="Partner app switches" what="Whether Nesam Partners see the “Driver duties” and “Driver bidding” switches on their Profile. Off hides the switch in every partner’s app."
-          how="To show or hide a switch for one partner only, open that partner’s profile under Nesam Partners; that choice wins over this one."
-          caution="Hiding Driver bidding turns bidding off for that partner’s drivers. Hiding Driver duties leaves the partner’s last choice as it is." />
+        <h2 className="text-[14px] font-bold">Vendor app switches</h2>
+        <InfoTip title="Vendor app switches" what="Whether Nesam Vendors see the “Driver duties” and “Driver bidding” switches on their Profile. Off hides the switch in every vendor’s app."
+          how="To show or hide a switch for one vendor only, open that vendor’s profile under Nesam Vendors; that choice wins over this one."
+          caution="Hiding Driver bidding turns bidding off for that vendor’s drivers. Hiding Driver duties leaves the vendor’s last choice as it is." />
       </div>
       {error ? <div className="px-4 pt-3"><Notice tone="error">These switches could not be read: {error}</Notice></div> : null}
       <ul>
         {CARDS.map((c) => (
           <li key={c.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
             <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-semibold">Partners can see “{c.label}”</span>
-              <span className="block text-[11px] text-muted">{form[c.id] ? c.hint : `Hidden from every partner. ${c.hidden}`}</span>
+              <span className="block text-[13px] font-semibold">Vendors can see “{c.label}”</span>
+              <span className="block text-[11px] text-muted">{form[c.id] ? c.hint : `Hidden from every vendor. ${c.hidden}`}</span>
             </span>
-            <Switch on={form[c.id]} disabled={locked} label={`Partners can see ${c.label}`} onChange={() => { setMsg(null); setDraft({ ...form, [c.id]: !form[c.id] }); }} />
+            <Switch on={form[c.id]} disabled={locked} label={`Vendors can see ${c.label}`} onChange={() => { setMsg(null); setDraft({ ...form, [c.id]: !form[c.id] }); }} />
           </li>
         ))}
       </ul>
@@ -95,8 +95,8 @@ export default function VendorCardSwitches() {
         <span className="min-w-[180px] flex-1 text-[12px] text-muted">
           {!canEdit ? "You can see these switches. Changing them needs the Settings permission."
             : changed ? "Not saved yet."
-            : own ? `${own} ${own === 1 ? "partner has" : "partners have"} their own choice, not changed here.`
-            : settings?.updatedByName ? `Last saved by ${settings.updatedByName}.` : "Every partner sees both switches."}
+            : own ? `${own} ${own === 1 ? "vendor has" : "vendors have"} their own choice, not changed here.`
+            : settings?.updatedByName ? `Last saved by ${settings.updatedByName}.` : "Every vendor sees both switches."}
         </span>
         {msg ? <span className={`text-[12px] font-semibold ${msg.tone === "ok" ? "text-green-700" : "text-brand"}`} role="status">{msg.text}</span> : null}
         {draft ? <Button variant="ghost" disabled={busy} onClick={() => { setDraft(null); setMsg(null); }}>Undo</Button> : null}
@@ -115,7 +115,7 @@ export function VendorCardControl({ vendorId, onDone }: { vendorId: string; onDo
   const { settings, error } = useCardSettings();
   const [busy, setBusy] = useState<VendorCard | null>(null);
   const [fault, setFault] = useState<string | null>(null);
-  if (settings === undefined) return error ? <p className="text-[11px] text-muted mt-2">Partner app switches could not be read: {error}</p> : null;
+  if (settings === undefined) return error ? <p className="text-[11px] text-muted mt-2">Vendor app switches could not be read: {error}</p> : null;
 
   const choose = async (c: (typeof CARDS)[number], choice: Choice) => {
     setBusy(c.id); setFault(null);
@@ -124,7 +124,7 @@ export function VendorCardControl({ vendorId, onDone }: { vendorId: string; onDo
       if (choice !== "follow") await setDoc(ref, { vendors: { [vendorId]: { [c.id]: choice === "show" } }, ...stamp() }, { merge: true });
       // Following the general choice again removes the partner's own; with nothing saved yet there is nothing to remove.
       else if (settings) await updateDoc(ref, { [`vendors.${vendorId}.${c.id}`]: deleteField(), ...stamp() });
-      onDone(`${c.label}: ${choice === "follow" ? "follows the general choice" : choice === "show" ? "shown to this partner" : "hidden from this partner"}.`);
+      onDone(`${c.label}: ${choice === "follow" ? "follows the general choice" : choice === "show" ? "shown to this vendor" : "hidden from this vendor"}.`);
     } catch (e) {
       setFault(describeDataError(e));
     } finally {
@@ -135,10 +135,10 @@ export function VendorCardControl({ vendorId, onDone }: { vendorId: string; onDo
   return (
     <div className="rounded-lg border border-line bg-white px-3 py-3 mt-3">
       <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2">
-        <strong className="text-[13px] text-ink">Switches in the partner’s app</strong>
-        <InfoTip title="Switches in the partner’s app" what="Whether this partner is shown “Driver duties” and “Driver bidding” on their Profile."
-          how="General follows Master Settings → Dispatch → Partner app switches. Show or Hide applies to this partner only."
-          caution="Hiding Driver bidding turns bidding off for this partner’s drivers. Hiding Driver duties leaves the partner’s last choice as it is." />
+        <strong className="text-[13px] text-ink">Switches in the vendor’s app</strong>
+        <InfoTip title="Switches in the vendor’s app" what="Whether this vendor is shown “Driver duties” and “Driver bidding” on their Profile."
+          how="General follows Master Settings → Dispatch → Vendor app switches. Show or Hide applies to this vendor only."
+          caution="Hiding Driver bidding turns bidding off for this vendor’s drivers. Hiding Driver duties leaves the vendor’s last choice as it is." />
       </div>
       <ul className="flex flex-col gap-2">
         {CARDS.map((c) => {
@@ -151,7 +151,7 @@ export function VendorCardControl({ vendorId, onDone }: { vendorId: string; onDo
                 <span className="block text-[12.5px] font-semibold text-ink">{c.label}</span>
                 <span className={`block text-[11px] font-bold ${shown ? "text-green-700" : "text-brand"}`}>{shown ? "Shown" : "Hidden"}{choice === "follow" ? " · general" : ""}</span>
               </span>
-              <span className="inline-flex rounded-full border border-line p-0.5" role="radiogroup" aria-label={`${c.label} for this partner`}>
+              <span className="inline-flex rounded-full border border-line p-0.5" role="radiogroup" aria-label={`${c.label} for this vendor`}>
                 {CHOICES.map((o) => (
                   <button key={o.id} type="button" role="radio" aria-checked={choice === o.id} disabled={!canEdit || busy !== null}
                     onClick={() => choice !== o.id && void choose(c, o.id)}

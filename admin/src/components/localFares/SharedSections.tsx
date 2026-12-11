@@ -74,7 +74,7 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
               <span>Time (IST)</span>
               <span>Charge type</span>
               <span>Customer pays</span>
-              <span>Partner gets</span>
+              <span>Vendor gets</span>
               <span>Max cap ₹</span>
               <span />
             </div>
@@ -98,9 +98,9 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                   <span className="lfx-peak__unit">{r.chargeMode === "percentage" ? "%" : "₹"}</span>
                 </div>
                 <div className="lfx-peak__num">
-                  <span className="lfx-peak__tag">Partner</span>
+                  <span className="lfx-peak__tag">Vendor</span>
                   <span className="lfx-peak__unit">+</span>
-                  <NumberBox label={`${r.label} partner extra`} className="w-16 text-center lf-green" max={r.chargeMode === "percentage" ? 100 : undefined} value={r.partnerValue ?? 0} onChange={(n) => setRule(r.id, { partnerValue: n })} />
+                  <NumberBox label={`${r.label} vendor extra`} className="w-16 text-center lf-green" max={r.chargeMode === "percentage" ? 100 : undefined} value={r.partnerValue ?? 0} onChange={(n) => setRule(r.id, { partnerValue: n })} />
                   <span className="lfx-peak__unit">{r.chargeMode === "percentage" ? "%" : "₹"}</span>
                 </div>
                 <div className="lfx-peak__num">
@@ -177,9 +177,9 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                     </span>
                   </label>
                   <label className="lfx-more__row">
-                    <span>Partner gets</span>
+                    <span>Vendor gets</span>
                     <span className="lfx-more__value">
-                      <NumberBox label="Partner night percent" className="w-16 lf-green" max={100} disabled={!night.percent} value={night.partnerPercent ?? 0} onChange={(n) => onChange({ ...settings, night: { ...night, partnerPercent: n } })} />
+                      <NumberBox label="Vendor night percent" className="w-16 lf-green" max={100} disabled={!night.percent} value={night.partnerPercent ?? 0} onChange={(n) => onChange({ ...settings, night: { ...night, partnerPercent: n } })} />
                       % extra
                     </span>
                   </label>
@@ -200,7 +200,7 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                     </span>
                   </div>
                   {strike && (
-                    <label className="lfx-more__row" title="The fare is shown as this % off a crossed-out price in the customer apps. The fare, GST and partner pay do not change.">
+                    <label className="lfx-more__row" title="The fare is shown as this % off a crossed-out price in the customer apps. The fare, GST and vendor pay do not change.">
                       <span>Strike-out price</span>
                       <span className="lfx-more__value">
                         <input type="number" inputMode="decimal" min={0} max={90} step="0.5" aria-label="Strike-out price percent off" className="lf-num w-16" value={strike.value}

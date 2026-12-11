@@ -1,4 +1,6 @@
 import { BookingLink } from "../components/peek/BookingLink";
+import { SourceCell } from "../components/booking/OfficeCells";
+import { useBookings } from "../hooks/useOfficeData";
 import { useEffect, useMemo, useState } from "react";
 import { collectionGroup, onSnapshot, type Timestamp } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -60,9 +62,11 @@ const STATUS_CHIP: Record<string, string> = {
   Outbid: "bg-gray-100 text-gray-600 border-gray-200",
 };
 
-const GRID = "md:grid md:grid-cols-[minmax(130px,1fr)_minmax(180px,1.6fr)_minmax(150px,1.3fr)_minmax(150px,1.1fr)_minmax(120px,0.9fr)_190px] md:items-center md:gap-4";
+const GRID = "md:grid md:grid-cols-[minmax(110px,0.9fr)_minmax(120px,0.9fr)_minmax(180px,1.6fr)_minmax(150px,1.3fr)_minmax(150px,1.1fr)_minmax(120px,0.9fr)_190px] md:items-center md:gap-4";
 
 export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: string) => void }) {
+  const bookingRows = useBookings().rows;
+  const bookingById = useMemo(() => new Map((bookingRows ?? []).map((x) => [x.id, x])), [bookingRows]);
   const canAct = useCan("operations");
   const { toast, show } = useToast(5000);
   const [raw, setRaw] = useState<Omit<Bid, "bookingCode">[]>([]);
@@ -85,12 +89,12 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
         const tripId = d.ref.parent.parent?.id || s(x.tripId);
         return {
           key: `${tripId}/${d.id}`, id: d.id, tripId, vendorId: s(x.vendorId) || s(x.driverId), vendorName: s(x.vendorName),
-          ownerDriver: x.bidderType === "driver", fleetOf: s(x.fleetVendorId) ? s(x.fleetVendorName) || "a Nesam Partner" : "", offered: n(x.offeredPayout), counter: n(x.vendorCounterRate), note: s(x.biddingNote),
+          ownerDriver: x.bidderType === "driver", fleetOf: s(x.fleetVendorId) ? s(x.fleetVendorName) || "a Nesam Vendor" : "", offered: n(x.offeredPayout), counter: n(x.vendorCounterRate), note: s(x.biddingNote),
           consent: x.autoAcceptConsent === true, status: s(x.status) || PENDING, submittedAt: dateOf(x.submittedAt),
         };
       }));
       setLoading(false);
-    }, () => { setLoadError("Nesam Partner bids could not be loaded. Check your access and connection."); setLoading(false); });
+    }, () => { setLoadError("Nesam Vendor bids could not be loaded. Check your access and connection."); setLoading(false); });
     const unsubTrips = subscribeMarketplace(setTrips, () => undefined);
     return () => { unsubBids(); unsubTrips(); };
   }, [retryKey]);
@@ -123,7 +127,7 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
     setBusy(true); setActionError("");
     try {
       await (confirm.action === "award" ? awardBid(confirm.bid.tripId, confirm.bid.id) : rejectBid(confirm.bid.tripId, confirm.bid.id));
-      show(confirm.action === "award" ? `Bid from ${confirm.bid.vendorName || "the Nesam partner"} awarded.` : `Bid from ${confirm.bid.vendorName || "the Nesam partner"} rejected.`);
+      show(confirm.action === "award" ? `Bid from ${confirm.bid.vendorName || "the Nesam vendor"} awarded.` : `Bid from ${confirm.bid.vendorName || "the Nesam vendor"} rejected.`);
       setConfirm(null);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "The action could not be completed.");
@@ -141,7 +145,7 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
 
       {/* The top bar and menu already name the page: the heading stays for screen readers only. */}
       <div className="tidy-tabrow flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sr-only">Nesam Partner bids</h1>
+        <h1 className="sr-only">Nesam Vendor bids</h1>
         <div role="tablist" className="flex flex-wrap gap-2">
           {tabs.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -151,12 +155,12 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
             </button>
           ))}
         </div>
-        <input className={`${inputCls} !w-full sm:!w-72`} type="search" placeholder="Search booking, Nesam partner or place" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search bids" />
+        <input className={`${inputCls} !w-full sm:!w-72`} type="search" placeholder="Search booking, Nesam vendor or place" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search bids" />
       </div>
 
       <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
         <div className={`hidden ${GRID} px-4 py-2 bg-surface-2 border-b border-line text-[11px] uppercase tracking-wide text-muted font-semibold`}>
-          <span>Booking</span><span>Route</span><span>Nesam Partner</span><span>Offer → Bid</span><span>Status</span><span className="text-right">Action</span>
+          <span>Booking ID</span><span>Source</span><span>Route</span><span>Nesam Vendor</span><span>Offer → Bid</span><span>Status</span><span className="text-right">Action</span>
         </div>
 
         {loading && <div className="py-12 text-center text-sm text-muted" role="status">Loading bids…</div>}
@@ -177,12 +181,13 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
                   <div className="text-[13px] font-bold text-ink"><BookingLink id={b.tripId}>{b.bookingCode}</BookingLink></div>
                   {onOpenBooking && <button type="button" onClick={() => onOpenBooking(b.tripId)} className="text-[11px] font-semibold text-brand hover:underline">View booking ↗</button>}
                 </div>
+                <div className="min-w-0 text-[12px]">{bookingById.get(b.tripId) ? <SourceCell b={bookingById.get(b.tripId)!} /> : <span className="text-faint">—</span>}</div>
                 <div className="min-w-0 text-[13px] text-body">
                   <div className="truncate" title={`${place(trip?.pickup)} → ${place(trip?.drop)}`}>{trip ? <>{place(trip.pickup)} <span className="text-faint">→</span> {place(trip.drop)}</> : "Trip no longer listed"}</div>
                   {trip ? <div className="text-[11px] text-muted truncate">{[trip.vehicleCategory || trip.vehicleType, trip.distanceKm ? `${trip.distanceKm} km` : ""].filter(Boolean).join(" · ")}</div> : null}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-ink truncate">{displayName(b.vendorName) || (b.ownerDriver ? "Nesam Driver" : "Nesam Partner")}</div>
+                  <div className="text-[13px] font-semibold text-ink truncate">{displayName(b.vendorName) || (b.ownerDriver ? "Nesam Driver" : "Nesam Vendor")}</div>
                   <div className="text-[11px] text-muted truncate">{b.fleetOf ? `Fleet Driver of ${b.fleetOf} · ` : b.ownerDriver ? "Nesam Driver · " : ""}{partyRef(b.fleetOf || b.ownerDriver ? "driver" : "vendor", b.vendorId)}</div>
                 </div>
                 <div>
@@ -214,8 +219,8 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
         <ConfirmDialog
           title={confirm.action === "award" ? "Award this bid?" : "Reject this bid?"}
           message={confirm.action === "award"
-            ? <>Award <strong>{shortCode(confirm.bid.bookingCode)}</strong> to <strong>{displayName(confirm.bid.vendorName) || "this Nesam partner"}</strong> at <strong>{rupee(confirm.bid.counter)}</strong>? The duty goes to them and other bids on it close.</>
-            : <>Reject the {rupee(confirm.bid.counter)} bid from <strong>{displayName(confirm.bid.vendorName) || "this Nesam partner"}</strong> on {shortCode(confirm.bid.bookingCode)}?</>}
+            ? <>Award <strong>{shortCode(confirm.bid.bookingCode)}</strong> to <strong>{displayName(confirm.bid.vendorName) || "this Nesam vendor"}</strong> at <strong>{rupee(confirm.bid.counter)}</strong>? The duty goes to them and other bids on it close.</>
+            : <>Reject the {rupee(confirm.bid.counter)} bid from <strong>{displayName(confirm.bid.vendorName) || "this Nesam vendor"}</strong> on {shortCode(confirm.bid.bookingCode)}?</>}
           confirmLabel={confirm.action === "award" ? "Award bid" : "Reject bid"}
           danger={confirm.action === "reject"}
           busy={busy}

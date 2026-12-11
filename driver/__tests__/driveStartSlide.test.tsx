@@ -27,6 +27,8 @@ jest.mock('../src/services/dutySwitch', () => ({ runningDuty: () => null }));
 jest.mock('../src/services/dutyState', () => ({ retryDuty: jest.fn(), useDutyState: () => ({ phase: 'starting' }) }));
 jest.mock('../src/navigation/openDutySelfie', () => ({ openDutySelfie: jest.fn() }));
 jest.mock('../src/services/localDutyService', () => ({ pingDuty: jest.fn() }));
+// The customer chat under the route listens to Firestore; no chat here.
+jest.mock('../src/services/tripChat', () => ({ CHAT_MAX_LENGTH: 300, subscribeToChatUnread: () => () => undefined, subscribeToTripMessages: () => () => undefined, sendTripMessage: jest.fn(), markTripChatRead: jest.fn() }));
 jest.mock('../src/hooks/usePresence', () => ({ usePresence: () => ({ online: true, busy: false, locked: false, toggle: jest.fn() }) }));
 jest.mock('../src/services/riderVisibility', () => ({ useRiderVisibility: () => ({ state: 'visible' }) }));
 jest.mock('../src/services/locationService', () => ({ getCurrentPosition: jest.fn(), getLocationPermission: jest.fn(), watchPosition: jest.fn(() => () => undefined) }));

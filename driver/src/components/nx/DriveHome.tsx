@@ -26,6 +26,7 @@ import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, NxInfo, placeName } from './primitives';
 import { NxSwipe } from './Swipe';
 import { TimeNotch, DutyRoute } from './DutyNotch';
+import { StartContact } from './StartContact';
 import { arrivalWindow, tripIsActive } from './tripFormat';
 import { openOnDrive } from '../../services/driveTrip';
 import { runningDuty } from '../../services/dutySwitch';
@@ -34,7 +35,7 @@ import { openDutySelfie } from '../../navigation/openDutySelfie';
 import { pingDuty } from '../../services/localDutyService';
 import { DutyPayBar } from './DutyPay';
 import { useDriverData } from '../../context/DriverData';
-import { useNow } from '../../hooks/useNow';
+import { useFocusedNow } from '../../hooks/useNow';
 import { usePresence } from '../../hooks/usePresence';
 import { useRiderVisibility } from '../../services/riderVisibility';
 import { getCurrentPosition, getLocationPermission, watchPosition, type DevicePosition, type LocationErrorKind } from '../../services/locationService';
@@ -90,7 +91,8 @@ export function DriveHome() {
   const presence = usePresence(notify);
   const riders = useRiderVisibility();
   const fleet = !!driver.vendorId;
-  const now = useNow(1000);
+  // Ticks every second only while the Drive page is in front.
+  const now = useFocusedNow(1000);
   const [fix, setFix] = useState<DevicePosition | null>(null);
   const [recentre, setRecentre] = useState(0);
   const [gps, setGps] = useState<LocationErrorKind | null>(null);
@@ -367,20 +369,27 @@ export function DriveHome() {
               to={paused.localMode === 'rental' || !paused.drop.address ? '' : placeName(paused.drop.address)}
             />
             {requestsPaused !== false ? <Text style={[styles.readyNote, styles.centred]}>Local requests are paused while you are on this duty.</Text> : null}
+            {toStart ? <StartContact trip={paused} now={now} /> : null}
             {toStart ? (
               <>
-                <NxSwipe
-                  key={paused.id}
-                  label="Slide to Start Trip"
-                  tone="green"
-                  pill
-                  disabled={!startWindow?.open}
-                  onCommit={async () => {
-                    openOnDrive(paused.id);
-                    // The knob goes back, ready for the next time this page is shown.
-                    return false;
-                  }}
-                />
+                {/* Narrower than the panel, centred. */}
+                <View style={styles.startSlide}>
+                  <NxSwipe
+                    key={paused.id}
+                    label="Slide to Start Trip"
+                    tone="green"
+                    pill
+                    ignition
+                    shortLabel="Start Trip"
+                    subLabel="Slide to begin"
+                    disabled={!startWindow?.open}
+                    onCommit={async () => {
+                      openOnDrive(paused.id);
+                      // The knob goes back, ready for the next time this page is shown.
+                      return false;
+                    }}
+                  />
+                </View>
                 {startWindow && !startWindow.open && startWindow.opensAt ? <Text style={[styles.readyNote, styles.centred]}>{`Trip start opens ${dutyDay(startWindow.opensAt, now)} at ${formatTime12(startWindow.opensAt)}.`}</Text> : null}
               </>
             ) : (
@@ -508,6 +517,8 @@ const styles = StyleSheet.create({
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6, textAlign: 'center' },
   centred: { textAlign: 'center' },
+  // The Start Trip slider is narrower than the panel, in the middle.
+  startSlide: { alignSelf: 'center', width: '78%', minWidth: 230, maxWidth: 300 },
   blockedBox: { backgroundColor: nx.amberSoft, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', gap: 4 },
   blockedTitle: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: nx.amber, textAlign: 'center' },
   blockedPlate: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: nx.ink, letterSpacing: 0.6, textAlign: 'center' },

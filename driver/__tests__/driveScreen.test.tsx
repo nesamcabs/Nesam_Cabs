@@ -46,9 +46,12 @@ it('is the map until the trip is started, then the trip, through to its closed s
   expect(shows('DriveMap')).toBe(true);
 });
 
-it('turns active by itself once the pickup time has come', async () => {
+it('keeps the "Slide to Start Trip" panel first even once the pickup time has come', async () => {
   mockTrip = duty({ pickupAt: new Date(Date.now() - 60000) });
   await draw();
+  expect(shows('DriveMap')).toBe(true);
+  // The start steps open only after the slide.
+  await act(async () => openOnDrive('t1'));
   expect(shows('DriveTrip')).toBe(true);
 });
 

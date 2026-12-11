@@ -96,7 +96,7 @@ export async function savePartnerDetails(kind: PartnerKind, r: Raw, changes: Rec
     const plate = regKey(typed);
     const vehicles = await getDocs(collection(db, "vehicles"));
     const taken = plateHolder(r.id, plate, vehicles.docs.map((d) => ({ ...d.data(), id: d.id })));
-    if (taken) throw new PartnerDetailError(`${formatRegNumber(typed)} is already registered to another partner: ${taken.holder}.`);
+    if (taken) throw new PartnerDetailError(`${formatRegNumber(typed)} is already registered to another vendor: ${taken.holder}.`);
     numbers.cab = plate;
     delete patch["vehicleInfo.vehicleNumber"];
   }

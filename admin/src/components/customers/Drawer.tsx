@@ -1,4 +1,5 @@
-import { BookingLink } from "../peek/BookingLink";
+import DashTable from "../dashboard/DashTable";
+import { useOfficeData } from "../../hooks/useOfficeData";
 import GstinVerify from "../GstinVerify";
 import { isGstinVerified } from "../../domain/gstin";
 import { useEffect, useState } from "react";
@@ -7,9 +8,7 @@ import Icon from "../ui/Icon";
 import InfoTip from "../ui/InfoTip";
 import { paymentOf } from "../../domain/bookingFlow";
 import { brandLabel, isActiveStatus, isBlockedStatus, joinCompanyGstin, offerFor, primaryBadge, statusLabel, type Row } from "../../domain/customerDirectory";
-import { refDateTime } from "../../domain/officeStage";
 import { fetchSavedPlaces } from "../../services/customerDirectoryService";
-import { bookingPickupDate } from "../../utils/time";
 import { CloseButton, Layer, useTitleId } from "./Layer";
 import { cabChoices } from "./Dialogs";
 import { PhoneLine, customerCodeOf, maskedEmailOf } from "./CustomerTable";
@@ -58,6 +57,7 @@ export function CustomerDrawer(p: DrawerProps) {
   const due = s.outstanding;
 
   const [tab, setTab] = useState<Tab>("Trips");
+  const officeData = useOfficeData();
   const [places, setPlaces] = useState<{ state: "loading" | "ready" | "error"; list: { id: string; name: string; address: string }[] }>({ state: "loading", list: [] });
   useEffect(() => {
     let live = true;
@@ -190,22 +190,15 @@ export function CustomerDrawer(p: DrawerProps) {
             ))}
           </div>
           <div className="cdp-list" role="tabpanel">
-            {list.length === 0 ? <p className="cdp-muted">{tab === "Trips" ? "No completed trips recorded yet." : tab === "Bookings" ? "No bookings yet." : "No payments recorded."}</p> : list.map((b) => {
-              const pay = paymentOf(b);
-              return (
-                <div key={b.id} className="cdp-trip">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 break-words">{displayName(b.pickup)} → {displayName(b.drop)}</p>
-                    <p className="text-[11px] text-slate-500 break-words">
-                      <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> • {refDateTime(bookingPickupDate(b)) || "Date not recorded"} • {b.vehicleCategory || b.vehicle || "Vehicle not recorded"}
-                      {tab === "Bookings" ? ` • ${b.status}` : ""}
-                      {tab === "Payments" ? ` • ${pay.status} · paid ${inr(pay.totalPaid)} · balance ${inr(pay.balanceDue)}` : ""}
-                    </p>
-                  </div>
-                  <span className={`font-semibold shrink-0 ${tab === "Payments" && pay.balanceDue > 0 ? "text-amber-700" : "text-emerald-700"}`}>{inr(tab === "Payments" ? pay.balanceDue || pay.totalPaid : pay.amountDue)}</span>
-                </div>
-              );
-            })}
+            {list.length === 0 ? <p className="cdp-muted">{tab === "Trips" ? "No completed trips recorded yet." : tab === "Bookings" ? "No bookings yet." : "No payments recorded."}</p> : (
+              <DashTable label={tab === "Payments" ? "Payments" : "Bookings"} hideTools data={officeData} now={new Date()} warningHours={0} rows={list.map((b) => ({ b }))}
+                cols={["booking", "source", "date", "route", "status", "amount"]} widths={{ booking: 100, source: 96, date: 96, route: 140, status: 100, amount: 84 }}
+                labels={tab === "Payments" ? { status: "PAYMENT", amount: "BALANCE" } : undefined}
+                custom={tab === "Payments" ? {
+                  status: (b) => <>{paymentOf(b).status}<small>paid {inr(paymentOf(b).totalPaid)}</small></>,
+                  amount: (b) => { const pay = paymentOf(b); return <strong className={pay.balanceDue > 0 ? "text-amber-700" : "text-emerald-700"}>{inr(pay.balanceDue || pay.totalPaid)}</strong>; },
+                } : { amount: (b) => <strong className="text-emerald-700">{inr(paymentOf(b).amountDue)}</strong> }} />
+            )}
           </div>
           <div className="cdp-statements">
             <button type="button" onClick={p.onCopyStatement} className="cdp-link"><Icon name="file-text" size={13} /><span>Copy statement</span></button>

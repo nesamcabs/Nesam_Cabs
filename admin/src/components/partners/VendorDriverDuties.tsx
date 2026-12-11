@@ -89,7 +89,7 @@ function DutySheet({ driver, settings, onClose, onDone }: { driver?: DutyDriver;
       footer={<Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>}>
       <div className="flex items-center justify-center gap-1.5 mb-3 text-[12px] text-muted">
         <span>{!driver && own ? `${own} ${own === 1 ? "driver has" : "drivers have"} a separate setting, not changed here` : "How this works"}</span>
-        <InfoTip title="When a type is off" how={owner ? <>A type that is off is not rung, listed or accepted for this driver, and they cannot switch it on in the app. A type left on, they switch on or off on their own phone. Trips the office assigns directly still reach them.</> : <>A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the Nesam partner assigns directly still reach them.</>} />
+        <InfoTip title="When a type is off" how={owner ? <>A type that is off is not rung, listed or accepted for this driver, and they cannot switch it on in the app. A type left on, they switch on or off on their own phone. Trips the office assigns directly still reach them.</> : <>A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the Nesam vendor assigns directly still reach them.</>} />
       </div>
       {driver && !owner ? (
         <div className="grid grid-cols-2 gap-2 mb-3" role="radiogroup" aria-label="Which setting this driver follows">

@@ -16,7 +16,7 @@ import { isoDateIST } from "../../utils/time";
 /** Partner's side of an account: plus is money for the partner, minus is money for NESAM. */
 const net = (lines: StatementLine[]) => Math.round(lines.reduce((s, l) => s + l.credit - l.debit, 0) * 100) / 100;
 const signed = (n: number) => (n < 0 ? `− ${rupee(-n)}` : rupee(n));
-const standing = (n: number) => (n > 0 ? "NESAM owes the partner" : n < 0 ? "Partner owes NESAM" : "Settled");
+const standing = (n: number) => (n > 0 ? "NESAM owes the vendor" : n < 0 ? "Vendor owes NESAM" : "Settled");
 const longDate = (d: Date) => d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 
 /** The lines of one group, added up by entry name. */
@@ -87,11 +87,11 @@ export default function AccountSummary({ account, lines, ledger, registerDeposit
 
   const depositText = deposit && deposit.amount > 0 && deposit.status !== "Refunded" ? `${rupee(deposit.amount)} · ${deposit.status}` : registerDeposit ? rupee(registerDeposit) : "Not recorded";
   const working: { letter: string; label: string; value: number; how: string; rows?: ReturnType<typeof parts> }[] = [
-    { letter: "A", label: "Opening balance", value: a, how: "The opening amount recorded by the office. Plus is owed to the partner; minus is owed to NESAM." },
+    { letter: "A", label: "Opening balance", value: a, how: "The opening amount recorded by the office. Plus is owed to the vendor; minus is owed to NESAM." },
     { letter: "B", label: "Total earnings", value: b, how: "Trip payouts, toll reimbursements and approved extra charges, including those waiting for the customer's payment.", rows: parts(of("earnings"), 1) },
-    { letter: "C", label: "Paid to the partner", value: c, how: "Payouts and bank settlements to the partner. A payout already requested is counted here too.", rows: parts(of("paid"), -1) },
+    { letter: "C", label: "Paid to the vendor", value: c, how: "Payouts and bank settlements to the vendor. A payout already requested is counted here too.", rows: parts(of("paid"), -1) },
     { letter: "D", label: "Adjustments and penalties", value: d, how: "Office adjustments and penalty deductions.", rows: parts(of("adjustments"), 1) },
-    { letter: "E", label: "Cash, recharges and dues", value: e, how: "Fares the partner collected in cash (minus), wallet recharges and dues paid to NESAM (plus).", rows: parts(of("collections"), 1) },
+    { letter: "E", label: "Cash, recharges and dues", value: e, how: "Fares the vendor collected in cash (minus), wallet recharges and dues paid to NESAM (plus).", rows: parts(of("collections"), 1) },
   ];
   const open: [string, string][] = [
     ["Earnings waiting for customer payment", rupee(waitingCustomer)],

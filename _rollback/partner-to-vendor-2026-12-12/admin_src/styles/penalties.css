@@ -1,0 +1,6 @@
+/* Penalties: search, partner and "Apply penalty" in one line, the count with its ⓘ underneath. */
+.pnx .ds-filterbar.pnx-bar { flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; }
+.pnx .pnx-bar .ds-search { flex: 1 1 280px; max-width: 460px; }
+.pnx .pnx-bar .ds-select { width: 220px; }
+.pnx .ds-toolbar-count.pnx-count { justify-content: center; gap: 4px; margin: 0 0 10px; }
+@media (max-width: 640px) { .pnx .pnx-bar > * { width: 100%; max-width: none; } .pnx .pnx-bar .ds-search { flex: 0 0 auto; } }

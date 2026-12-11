@@ -1,4 +1,6 @@
 import { BookingLink } from "../components/peek/BookingLink";
+import { SourceCell } from "../components/booking/OfficeCells";
+import { useBookings } from "../hooks/useOfficeData";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -55,9 +57,11 @@ const BID_STATUS_STYLE: Record<string, string> = {
 };
 
 /** One row of the trips list: booking, route, vehicle, payout, status, action (stacked on phones). */
-const ROW = "md:grid md:grid-cols-[minmax(130px,1fr)_minmax(200px,2fr)_minmax(110px,0.9fr)_100px_130px_130px] md:items-center md:gap-4";
+const ROW = "md:grid md:grid-cols-[minmax(110px,0.9fr)_minmax(120px,0.9fr)_minmax(200px,2fr)_minmax(110px,0.9fr)_100px_130px_130px] md:items-center md:gap-4";
 
 export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
+  const bookingRows = useBookings().rows;
+  const bookingById = useMemo(() => new Map((bookingRows ?? []).map((b) => [b.id, b])), [bookingRows]);
   const canFinance = useCan("finance");
   const canOperations = useCan("operations");
   const { toast, show: showToast } = useToast();
@@ -226,7 +230,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
           className="pbf bg-white rounded-2xl border border-line shadow-sm space-y-4 transition-all"
         >
           <div className="pbf-head">
-              <h2 className="text-base font-bold text-ink">Post booking to Open Marketplace<InfoTip title="Post to Open Marketplace" how={<><p>The booking must be fare-verified and approved. Partners will receive real-time notifications based on eligibility.</p><p>ℹ️ When posted, Nesam partners will see this trip under their Marketplace offers. If no custom payout is specified by Finance, the offer is the tariff's partner payout.</p></>} /></h2>
+              <h2 className="text-base font-bold text-ink">Post booking to Open Marketplace<InfoTip title="Post to Open Marketplace" how={<><p>The booking must be fare-verified and approved. Vendors will receive real-time notifications based on eligibility.</p><p>ℹ️ When posted, Nesam vendors will see this trip under their Marketplace offers. If no custom payout is specified by Finance, the offer is the tariff's vendor payout.</p></>} /></h2>
             <span className="pbf-tag">Operations action</span>
           </div>
 
@@ -248,8 +252,8 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
 
               {canFinance ? (
                 <Field
-                  label="Partner payout (₹, optional)"
-                  hint="Leave empty to use the tariff's partner payout"
+                  label="Vendor payout (₹, optional)"
+                  hint="Leave empty to use the tariff's vendor payout"
                 >
                   <input
                     type="number"
@@ -263,9 +267,9 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                 </Field>
               ) : (
                 <div className="bg-gray-50 rounded-xl p-3 border border-line flex flex-col justify-center">
-                  <span className="text-xs font-semibold text-muted">Partner payout</span>
+                  <span className="text-xs font-semibold text-muted">Vendor payout</span>
                   <span className="text-xs text-faint mt-1">
-                    Taken automatically from the tariff's partner rate (Finance restricted).
+                    Taken automatically from the tariff's vendor rate (Finance restricted).
                   </span>
                 </div>
               )}
@@ -329,7 +333,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
       {/* Trips as a compact list */}
       <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
         <div className={`hidden ${ROW} px-4 py-2 bg-surface-2 border-b border-line text-[11px] uppercase tracking-wide text-muted font-semibold`}>
-          <span>Booking</span><span>Route</span><span>Vehicle</span><span className="text-right">Payout</span><span>Status</span><span className="text-right">Action</span>
+          <span>Booking ID</span><span>Source</span><span>Route</span><span>Vehicle</span><span className="text-right">Payout</span><span>Status</span><span className="text-right">Action</span>
         </div>
 
         {loading && (
@@ -389,6 +393,8 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                     )}
                   </div>
 
+                  <div className="min-w-0 text-[12px]">{bookingById.get(trip.id) ? <SourceCell b={bookingById.get(trip.id)!} /> : <span className="text-faint">—</span>}</div>
+
                   <div className="min-w-0 text-[13px] text-body">
                     <div className="truncate" title={`${pickupAddr} → ${dropAddr}`}>
                       {pickupAddr} <span className="text-faint">→</span> {dropAddr}
@@ -437,7 +443,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-ink uppercase tracking-wide flex items-center gap-2">
-                          <span>Nesam Partner Bids</span>
+                          <span>Nesam Vendor Bids</span>
                           <span className="text-xs bg-gray-200 text-gray-800 px-2 py-0.5 rounded-full font-semibold">
                             {bids.length}
                           </span>
@@ -453,7 +459,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
 
                       {!bidsLoading && bids.length === 0 && (
                         <div className="bg-white rounded-xl border border-dashed border-line-strong p-4 text-center text-xs text-faint">
-                          No Nesam partner bids received yet for this listing.
+                          No Nesam vendor bids received yet for this listing.
                         </div>
                       )}
 
@@ -471,7 +477,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <div className="text-sm font-bold text-ink">{displayName(b.vendorName) || (b.bidderType === "driver" ? "Nesam Driver" : "Nesam Partner")}{b.fleetVendorId ? ` · Fleet driver of ${b.fleetVendorName || "a Nesam partner"}` : b.bidderType === "driver" ? " · Nesam driver" : ""}</div>
+                                    <div className="text-sm font-bold text-ink">{displayName(b.vendorName) || (b.bidderType === "driver" ? "Nesam Driver" : "Nesam Vendor")}{b.fleetVendorId ? ` · Fleet driver of ${b.fleetVendorName || "a Nesam vendor"}` : b.bidderType === "driver" ? " · Nesam driver" : ""}</div>
                                     <div className="text-xs text-muted font-mono mt-0.5">ID: {partyRef(b.fleetVendorId || b.bidderType === "driver" ? "driver" : "vendor", b.vendorId || b.id)}</div>
                                   </div>
                                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${statusCls}`}>

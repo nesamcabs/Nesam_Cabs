@@ -21,7 +21,7 @@ export function AlertPopup({ icon, title, amount, text, button, onPress, onClose
   children?: React.ReactNode;
 }) {
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityRole="alert" accessibilityViewIsModal>
           <View style={styles.seal}>

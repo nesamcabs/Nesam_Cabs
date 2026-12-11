@@ -12,6 +12,7 @@ import { PolicyTable } from './Cancellation';
 import { kmText, payoutCaption, payoutLabel } from './tripFormat';
 import { useDriverData } from '../../context/DriverData';
 import { SUPPORT } from '../../config/constants';
+import { formatINR } from '../../utils/format';
 import type { TripDetails } from '../../types/driver';
 import { nx } from '../../theme/nx';
 
@@ -35,6 +36,19 @@ export function TripDetailsPanel({ trip }: { trip: TripDetails }) {
     ...(trip.acceptedAt ? [{ label: 'Accepted', parts: [when(trip.acceptedAt)] }] : []),
   ].filter((r) => r.parts.some(Boolean));
 
+  // What the customer pays, for every duty: the fare, what was paid online (to NESAM), the cash a partner already took, and what is left.
+  const paid = trip.totalPaid ?? 0;
+  const cash = Math.min(paid, trip.paidCash ?? 0);
+  const online = trip.paidOnline ?? Math.max(0, paid - cash);
+  const balance = trip.balanceDue ?? Math.max(0, trip.fareAmount - paid);
+  const done = trip.status === 'Completed' || trip.subStatus === 'Trip Ended';
+  const money: { label: string; value: string; strong?: boolean; tone?: string }[] = trip.fareAmount > 0 || paid > 0 ? [
+    ...(trip.fareAmount > 0 ? [{ label: 'Customer fare', value: formatINR(trip.fareAmount) }] : []),
+    { label: 'Paid online', value: formatINR(online) },
+    { label: 'Cash collected', value: formatINR(cash) },
+    { label: done ? 'Balance' : 'Balance to collect', value: balance > 0 ? formatINR(balance) : 'Nil', strong: true, tone: balance > 0 ? nx.red : nx.green },
+  ] : [];
+
   return (
     <View style={styles.panel}>
       <View style={styles.facts}>
@@ -48,6 +62,18 @@ export function TripDetailsPanel({ trip }: { trip: TripDetails }) {
           </View>
         ))}
       </View>
+
+      {money.length ? (
+        <View style={styles.pay}>
+          <Text style={styles.payTitle}>Customer payment</Text>
+          {money.map((m) => (
+            <View key={m.label} style={[styles.payRow, m.strong && styles.payTotal]}>
+              <Text style={[styles.payLabel, m.strong && styles.payStrong]}>{m.label}</Text>
+              <Text style={[styles.payValue, m.strong && styles.payStrong, m.tone ? { color: m.tone } : null]}>{m.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         <Action title="Duty terms" icon="document-text-outline" onPress={() => setTerms(true)} />
@@ -113,6 +139,13 @@ const styles = StyleSheet.create({
   factLabel: { width: 44, fontSize: 9, lineHeight: 13, color: nx.faint },
   parts: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 },
   factValue: { fontSize: 9.5, lineHeight: 13, fontWeight: '600', color: nx.ink },
+  pay: { gap: 4, padding: 8, borderRadius: 9, backgroundColor: '#FFF9FA', borderWidth: 1, borderColor: '#F7CDD3' },
+  payTitle: { fontSize: 9, lineHeight: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: nx.faint, textAlign: 'center' },
+  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  payTotal: { marginTop: 2, paddingTop: 4, borderTopWidth: 1, borderTopColor: '#F7CDD3' },
+  payLabel: { fontSize: 10, lineHeight: 14, color: nx.muted },
+  payValue: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.ink },
+  payStrong: { fontSize: 11.5, lineHeight: 16, fontWeight: '700' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   action: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 30, paddingHorizontal: 5, borderRadius: 9, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white },
   actionWide: { flexBasis: '100%' },

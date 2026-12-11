@@ -28,7 +28,7 @@ export function mapShift(id: string, d: DocumentData): LocalShift {
   return {
     id,
     plannedByVendor: d.createdByRole === 'vendor',
-    vendorName: str(d.vendorName) || 'Your fleet partner',
+    vendorName: str(d.vendorName) || 'Your fleet vendor',
     vehicleId: str(d.vehicleId),
     vehicleNumber: str(d.vehicleNumber),
     vehicleCategory: str(d.vehicleCategory),

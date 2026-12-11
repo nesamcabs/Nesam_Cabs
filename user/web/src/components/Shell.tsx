@@ -485,6 +485,9 @@ function Footer() {
               <li>
                 <Link to="/legal#deletion">{t('Account & Data Deletion')}</Link>
               </li>
+              <li>
+                <Link to="/photo-credits">{t('Photo credits')}</Link>
+              </li>
             </ul>
           </nav>
         </div>

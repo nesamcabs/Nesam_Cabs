@@ -54,13 +54,13 @@ export default function DuplicateNumbersCard() {
 
   return (
     <section className={card} aria-label="Duplicate numbers">
-      <h2 className={heading}>Duplicate numbers <span className="font-medium text-muted text-[12px]">· Master only</span><InfoTip title="Duplicate numbers" how={<><b>Find duplicates</b> only reads: licence, vehicle number, Aadhaar and PAN that are on more than one account. One person may be one driver and one partner.
-        <b> Free a number</b> lets it be registered again; it changes no driver, partner or vehicle.</>} /></h2>
+      <h2 className={heading}>Duplicate numbers <span className="font-medium text-muted text-[12px]">· Master only</span><InfoTip title="Duplicate numbers" how={<><b>Find duplicates</b> only reads: licence, vehicle number, Aadhaar and PAN that are on more than one account. One person may be one driver and one vendor.
+        <b> Free a number</b> lets it be registered again; it changes no driver, vendor or vehicle.</>} /></h2>
       <div className="grid gap-3 px-4 py-3">
         {message ? <p className={`text-[12px] font-semibold ${message.ok ? "text-green-700" : "text-brand"}`} role="alert">{message.text}</p> : null}
         {report ? (
           <div className="grid gap-2" role="status">
-            <p className="text-[12.5px] font-semibold">{report.drivers} drivers · {report.vendors} partners · {report.vehicles} vehicles checked</p>
+            <p className="text-[12.5px] font-semibold">{report.drivers} drivers · {report.vendors} vendors · {report.vehicles} vehicles checked</p>
             {report.total ? (
               <>
                 <p className="text-[12.5px] font-semibold text-brand">{report.total} to look at{report.total > report.duplicates.length ? ` (first ${report.duplicates.length} shown)` : ""}.</p>
@@ -68,7 +68,7 @@ export default function DuplicateNumbersCard() {
                   {report.duplicates.map((d, i) => (
                     <li key={i} className="px-3 py-2">
                       <p className="text-[12.5px] font-semibold">{NAME[d.kind]} ending {d.ending}{d.side ? ` · as ${d.side === "vendor" ? "partner" : "driver"}` : ""}</p>
-                      <p className="text-[11.5px] text-muted break-all">{d.records.map((r) => `${r.type === "Vendor" ? "Partner" : r.type}: ${r.label} (${r.id})`).join(" · ")}</p>
+                      <p className="text-[11.5px] text-muted break-all">{d.records.map((r) => `${r.type === "Vendor" ? "Vendor" : r.type}: ${r.label} (${r.id})`).join(" · ")}</p>
                     </li>
                   ))}
                 </ul>
@@ -87,7 +87,7 @@ export default function DuplicateNumbersCard() {
             {personal ? (
               <select className="ds-select" aria-label="Held as" value={side} onChange={(e) => setSide(e.target.value as "driver" | "vendor")}>
                 <option value="driver">As driver</option>
-                <option value="vendor">As partner</option>
+                <option value="vendor">As vendor</option>
               </select>
             ) : null}
             <input className="ds-input" aria-label="Number" placeholder="Full number" value={number} onChange={(e) => setNumber(e.target.value.toUpperCase())} />

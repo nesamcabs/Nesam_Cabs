@@ -12,7 +12,8 @@ import { toDate } from "../services/paymentService";
 import { ConfirmDialog, ErrorBanner, Toast, useToast } from "../components/Feedback";
 import { cancelBooking } from "../services/bookingOpsService";
 import { tripSubStatusOf } from "../domain/bookingFlow";
-import { BookingSourceBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
+import { bookingSourceRowCls } from "../components/booking/BookingBadges";
+import { SourceInline } from "../components/booking/OfficeCells";
 import { displayName } from "../utils/displayFormat";
 import { bookingRef } from "../utils/recordCode";
 import ContactReveal from "../components/booking/ContactReveal";
@@ -104,7 +105,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   : String(a.fare).startsWith("₹")
                     ? a.fare
                     : `₹${a.fare}`,
-            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "Nesam Partner fleet" : a.assignedDriverId ? "Independent driver" : "—",
+            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "Nesam Vendor fleet" : a.assignedDriverId ? "Independent driver" : "—",
             driverPhone: a.driverPhone || a.assignedDriverPhone || "",
             preTrip: a.preTrip || null,
             vehicleVerification: a.vehicleVerification || null,
@@ -209,7 +210,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                       >
                         <BookingLink id={t.id}>{t.bookingId}</BookingLink>
                       </div>
-                      <BookingSourceBadge booking={t} size="sm" />
+                      <SourceInline b={t as never} />
                     </div>
                     <div className="text-[12px] font-semibold text-ink mt-0.5">
                       <DriverLink id={t.driverId}>{displayName(t.driver)}</DriverLink>
@@ -331,7 +332,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   {[
                     { label: "Driver", value: <DriverLink id={trip.driverId}>{trip.driver}</DriverLink> },
                     { label: "Vehicle", value: <VehicleLink id={trip.vehicleId}>{trip.vehicle}</VehicleLink> },
-                    { label: "Nesam Partner", value: trip.vendor },
+                    { label: "Nesam Vendor", value: trip.vendor },
                     { label: "Started", value: trip.startedAt },
                     { label: "Fare", value: trip.fare },
                   ].map((f) => (

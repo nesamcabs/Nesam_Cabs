@@ -63,7 +63,7 @@ export function ExtraMoneyComplaints({ onOpenBooking }: { onOpenBooking?: (id: s
           ))}</tbody>
         </DataTable>
       )}
-      <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="Who is told" how={<>The driver and their Nesam Partner are told the trip only, not who complained. Nothing is charged automatically: add a penalty from Penalties if the complaint is true.</>} /></div>
+      <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="Who is told" how={<>The driver and their Nesam Vendor are told the trip only, not who complained. Nothing is charged automatically: add a penalty from Penalties if the complaint is true.</>} /></div>
       {open && <ComplaintSheet complaint={open} canAct={canAct} onOpenBooking={onOpenBooking} onClose={() => setOpen(null)} onDone={(t) => { setOpen(null); show(t); load(); }} />}
     </>
   );
@@ -93,7 +93,7 @@ function ComplaintSheet({ complaint: c, canAct, onOpenBooking, onClose, onDone }
       footer={canAct ? <Button variant="primary" type="submit" form="complaint-follow-up" loading={busy}>Save follow-up</Button> : undefined}>
       <dl className="ds-facts" data-cols={2}>
         <div><dt>Driver</dt><dd>{displayName(c.driverName) || "—"}</dd></div>
-        <div><dt>Nesam Partner</dt><dd>{displayName(c.vendorName) || "—"}</dd></div>
+        <div><dt>Nesam Vendor</dt><dd>{displayName(c.vendorName) || "—"}</dd></div>
         <div><dt>Customer</dt><dd>{displayName(c.customerName) || "—"}</dd></div>
         <div><dt>Reported through</dt><dd>{FROM[c.source]}</dd></div>
         <div style={{ gridColumn: "1 / -1" }}><dt>What the customer said</dt><dd>{c.detail || "No details"}</dd></div>

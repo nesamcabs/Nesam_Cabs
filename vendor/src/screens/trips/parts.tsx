@@ -1,9 +1,9 @@
 // Marketplace duty row (the reference's q-duty-row) and the accept / bid dialogs used on Trips, Duty details and My bids.
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { NavigationContext, useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
 import { Sheet } from '../../components/ui';
@@ -43,13 +43,36 @@ export const opensToVendorsAt = (t: MarketTrip, releaseSeconds: number, now = Da
   return at > now ? at : 0;
 };
 
-/** Re-renders every `ms` so countdowns and closing offers stay current. */
+/**
+ * Re-renders every `ms` so countdowns and closing offers stay current. It only ticks while its screen is in front (a page left
+ * open underneath another is not redrawn), and the moment the page comes back the time is current before it is drawn.
+ */
 export function useNow(ms = 15000): number {
+  const navigation = useContext(NavigationContext);
   const [now, setNow] = useState(() => Date.now());
+  // Outside a navigator (no screen to be hidden) it always runs.
+  const [active, setActive] = useState(() => (navigation ? navigation.isFocused() : true));
+  const was = useRef(active);
   useEffect(() => {
+    if (!navigation) return undefined;
+    const sync = () => setActive(navigation.isFocused());
+    sync();
+    const offFocus = navigation.addListener('focus', sync);
+    const offBlur = navigation.addListener('blur', sync);
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+  useLayoutEffect(() => {
+    if (active && !was.current) setNow(Date.now());
+    was.current = active;
+  }, [active]);
+  useEffect(() => {
+    if (!active) return undefined;
     const t = setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(t);
-  }, [ms]);
+  }, [active, ms]);
   return now;
 }
 export const canBid = (t: MarketTrip, now = Date.now()) => t.mode !== 'accept_offer' && (!t.cutoffMs || now < t.cutoffMs) && (!t.pickupMs || now < t.pickupMs);
@@ -151,7 +174,7 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
   const tags = dutyTags(t);
   const addOns = [t.addOns?.roofCarrier ? 'Roof carrier' : '', t.addOns?.pets ? 'Pet travel' : ''].filter(Boolean).join(' · ');
   // One line saying where this duty stands for this vendor (nothing when it is simply open).
-  const status = t.priority ? (secondsLeft > 0 ? `Priority duty for you · ${secondsLeft} s before it opens to other partners` : 'Priority duty offered to you')
+  const status = t.priority ? (secondsLeft > 0 ? `Priority duty for you · ${secondsLeft} s before it opens to other vendors` : 'Priority duty offered to you')
     : opensAt ? `Opens to vendors at ${timeText(new Date(opensAt))}`
     : isBidding(t) && !bidOpen ? 'Bidding closed'
     : '';
@@ -174,6 +197,7 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
       bookingId={t.bookingId}
       region={stateRoute([t.pickup.address, t.pickup.city].filter(Boolean).join(', '), [t.drop.address, t.drop.city].filter(Boolean).join(', '))}
       eta={untilMs > 0 ? untilText(untilMs) : undefined}
+      etaMs={untilMs > 0 ? untilMs : undefined}
       time={pickup ? timeText(pickup) : t.pickup.time || '—'}
       date={pickup ? dayText(pickup) : t.travelDate || '—'}
       service={marketType(t)}

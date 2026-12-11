@@ -208,8 +208,8 @@ test('duty slip: branded, contact only when the booking carries it, vendor amoun
   assert.ok(!/\+91/.test(redacted));
   const vendor = D.buildDutySlip(b({ id: 's2', source: 'oneway', assignedVendorName: 'Sri Murugan Travels', status: 'Confirmed', fare: 9200 }), { pickupText: 'x', payout: 8100 });
   assert.match(vendor, /^\*ONE WAY CAR RENTALS — VENDOR DUTY SLIP\*/);
-  assert.match(vendor, /Driver: \*To be updated by Nesam partner\*/);
-  assert.match(vendor, /Nesam Partner agreed amount: \*₹8,100\*/);
+  assert.match(vendor, /Driver: \*To be updated by Nesam vendor\*/);
+  assert.match(vendor, /Nesam Vendor agreed amount: \*₹8,100\*/);
 });
 
 test('final bill: written from the saved figures; payment stays outstanding when nothing was paid', () => {

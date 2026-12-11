@@ -15,7 +15,7 @@ interface LegalDoc {
   version: number; status: "Template" | "Draft" | "Published"; draftRevision?: number; changeSummary?: string; publishedAt?: unknown; publishedByName?: string;
 }
 
-const ROLE_LABEL: Record<string, string> = { customer: "Customers", driver: "Drivers", vendor: "Nesam Partners", admin: "Staff" };
+const ROLE_LABEL: Record<string, string> = { customer: "Customers", driver: "Drivers", vendor: "Nesam Vendors", admin: "Staff" };
 /** The group heading already names the role, so "— Customers" is not repeated on every line. */
 const shortTitle = (title: string) => title.replace(/ — (Customers|Driver Partners|Drivers|Vendors|Nesam Partners|Staff)$/, "");
 

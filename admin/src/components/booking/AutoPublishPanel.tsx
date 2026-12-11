@@ -18,8 +18,8 @@ import "../../styles/autoPublish.css";
 const PAGES: { mode: PostingModeKey; icon: IconName }[] = [{ mode: "fixed", icon: "indian-rupee" }, { mode: "bid", icon: "badge-indian-rupee" }];
 
 const TYPE_INFO: Record<AutoPublishTripType, { icon: IconName; what: string }> = {
-  local: { icon: "map-pin", what: "Local Pickup & Drop inside a city. An immediate ride never goes to Nesam partners." },
-  rental: { icon: "clock", what: "Hourly rental packages. An immediate rental never goes to Nesam partners." },
+  local: { icon: "map-pin", what: "Local Pickup & Drop inside a city. An immediate ride never goes to Nesam vendors." },
+  rental: { icon: "clock", what: "Hourly rental packages. An immediate rental never goes to Nesam vendors." },
   one_way: { icon: "arrow-right", what: "Outstation one way drops." },
   round_trip: { icon: "arrow-left-right", what: "Outstation round trips." },
   multicity: { icon: "route", what: "Outstation tours through several cities." },
@@ -50,7 +50,7 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms, bidS
       <div className="ap-bar">
         <span className="ap-bar__ico" aria-hidden="true"><Icon name="send" size={17} /></span>
         <span className="ap-bar__title">Auto Publish</span>
-        <InfoTip title="Auto Publish" what="Send approved bookings to partners without manual publishing."
+        <InfoTip title="Auto Publish" what="Send approved bookings to vendors without manual publishing."
           how={rule.enabled ? "Switch on the trip types that publish this way. Each type is on in one page only." : undefined}
           affects={rule.enabled ? (page === "fixed" ? FIXED_TERMS : biddingTermsText(terms, bidStartBelow)) : undefined} caution={rule.enabled ? SAVED_NOTE : undefined} />
         {rule.enabled ? (

@@ -34,7 +34,7 @@ export function StyledNoticePopup<T extends StyledNotice>({ notifications, brand
   const toLeft = kind === 'top' || kind === 'bubble';
   const picture = n.imageUrl ? <Image source={{ uri: n.imageUrl }} style={[s.picture, inset && s.pictureInset]} resizeMode="contain" /> : null;
   return (
-    <Modal visible transparent={!full} animationType={kind === 'sheet' || kind === 'corner' || kind === 'bubble' ? 'slide' : 'fade'} onRequestClose={close}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent={!full} animationType={kind === 'sheet' || kind === 'corner' || kind === 'bubble' ? 'slide' : 'fade'} onRequestClose={close}>
       <View style={[s.screen, place[kind]]}>
         <View style={[s.card, card[kind]]} accessibilityViewIsModal>
           {kind === 'badge' ? <View style={s.badge}><Text style={s.badgeIcon}>🔔</Text></View> : null}

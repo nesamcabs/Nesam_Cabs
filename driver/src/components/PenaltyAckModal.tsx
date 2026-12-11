@@ -39,7 +39,7 @@ export function PenaltyAckModal({ penalty, onDone }: { penalty: DriverPenalty; o
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={() => undefined}>
       <SafeAreaView style={styles.backdrop}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>

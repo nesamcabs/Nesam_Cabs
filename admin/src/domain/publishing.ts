@@ -22,7 +22,7 @@ export const driverGroupOf = (offer: { audience?: unknown; driverGroup?: unknown
 // ── Send to: any of Vendors, Vendor drivers and Owner drivers ───────────────
 
 export type Recipient = "vendor" | "fleet" | "owner";
-export const RECIPIENTS: readonly (readonly [Recipient, string])[] = [["vendor", "Nesam Partners"], ["fleet", "Fleet Drivers"], ["owner", "Nesam Drivers"]];
+export const RECIPIENTS: readonly (readonly [Recipient, string])[] = [["vendor", "Nesam Vendors"], ["fleet", "Fleet Drivers"], ["owner", "Nesam Drivers"]];
 export interface SendTo { audience: OfferAudience; driverGroup: DriverGroup }
 
 export function recipientsOf({ audience, driverGroup }: SendTo): Recipient[] {
@@ -54,7 +54,7 @@ export function sendToHelp(to: SendTo): string {
   const picked = recipientsOf(to);
   const has = (r: Recipient) => picked.includes(r);
   const drivers = has("fleet") && has("owner") ? "Nesam drivers and fleet drivers see it in the Driver app." : has("owner") ? "Nesam Drivers see it in the Driver app; fleet drivers cannot accept it on their own." : has("fleet") ? "Fleet Drivers see it in the Driver app; Nesam drivers cannot accept it." : "";
-  const vendors = !has("vendor") ? "Nesam Partners do not see it." : drivers ? "Nesam Partners see it in the Nesam Partner app. Immediate Local and Rental trips never go to Nesam partners." : "Only Nesam partners see it, in the Nesam Partner app. A fleet driver gets it when their Nesam partner assigns it.";
+  const vendors = !has("vendor") ? "Nesam Vendors do not see it." : drivers ? "Nesam Vendors see it in the Nesam Vendor app. Immediate Local and Rental trips never go to Nesam vendors." : "Only Nesam vendors see it, in the Nesam Vendor app. A fleet driver gets it when their Nesam vendor assigns it.";
   return [drivers, vendors].filter(Boolean).join(" ");
 }
 
@@ -172,7 +172,7 @@ function summaryLine(autoApprove: boolean, rule: AutoPublishRule): string {
 /** How an automatically published bidding duty behaves, with the terms in force (Rules & penalties and Rules & Limits). */
 export function biddingTermsText(terms: Record<string, number>, belowPercent: number): string {
   const closes = terms.bidCloseMinutes % 60 ? `${terms.bidCloseMinutes} minutes` : `${terms.bidCloseMinutes / 60} ${terms.bidCloseMinutes === 60 ? "hour" : "hours"}`;
-  return `Bidding starts ${belowPercent}% below the driver payout and can rise up to the driver payout. Bidding closes ${closes} before pickup. Select the winning bid from View dispatch or Nesam Partner bids.`;
+  return `Bidding starts ${belowPercent}% below the driver payout and can rise up to the driver payout. Bidding closes ${closes} before pickup. Select the winning bid from View dispatch or Nesam Vendor bids.`;
 }
 
 // ── Standard bidding and duty terms: what the publish-by-hand form starts with (Auto Publish uses Rules & Limits) ───────

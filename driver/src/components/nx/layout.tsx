@@ -15,7 +15,9 @@ export const WIDE_BREAKPOINT = nxBreakpoints.phone + 1;
  */
 export function useLayout() {
   const { width, height } = useWindowDimensions();
-  const mode: FrameMode = width <= nxBreakpoints.phone ? 'phone' : width <= nxBreakpoints.rail ? 'rail' : 'sidebar';
+  // A phone held sideways is wide but very short: it keeps the slim rail instead of the 190px labelled sidebar.
+  const sidewaysPhone = height < 500 && width > height;
+  const mode: FrameMode = width <= nxBreakpoints.phone ? 'phone' : width <= nxBreakpoints.rail || sidewaysPhone ? 'rail' : 'sidebar';
   const sidebarWidth = mode === 'sidebar' ? (width <= nxBreakpoints.compactSidebar ? 190 : 226) : mode === 'rail' ? 80 : 0;
   const contentWidth = width - sidebarWidth;
   return {

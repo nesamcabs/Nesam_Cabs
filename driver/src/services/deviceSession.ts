@@ -12,7 +12,7 @@ const CHECK_EVERY_MS = 2 * 60 * 1000;
 const KEY = 'nesam.deviceId';
 
 const MESSAGES = {
-  ended: 'You were logged out of this phone because your ID was signed in on another phone, or NESAM or your partner logged this phone out. Sign in again with OTP to use this phone.',
+  ended: 'You were logged out of this phone because your ID was signed in on another phone, or NESAM or your vendor logged this phone out. Sign in again with OTP to use this phone.',
   blocked: 'NESAM office has blocked this phone for your ID. Please call the office.',
   busy: 'A trip is running on your other phone. Finish that trip, or call the NESAM office.',
 } as const;

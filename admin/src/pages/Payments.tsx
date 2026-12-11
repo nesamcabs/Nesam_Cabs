@@ -235,7 +235,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
         {[
           { key: "transactions" as const, label: `Transactions (${payments.length})` },
           { key: "awaiting" as const, label: `Awaiting Verification (${awaiting.length})` },
-          { key: "settlements" as const, label: "Partner payouts due" },
+          { key: "settlements" as const, label: "Vendor payouts due" },
         ].map((t) => (
           <button
             key={t.key}

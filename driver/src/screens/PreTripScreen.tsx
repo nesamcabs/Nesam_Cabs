@@ -67,7 +67,7 @@ export function PreTripScreen({ route, navigation }: Props) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
           <NxBackLink label="Drive" onPress={toTrip} />
-          <NxEmpty icon="taxi" title="This duty is closed" message="Your fleet partner may have changed or ended it." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
+          <NxEmpty icon="taxi" title="This duty is closed" message="Your fleet vendor may have changed or ended it." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
         </NxScreen>
       );
     }
@@ -345,7 +345,7 @@ export function CaptureModal({ session, slot, simple, onClose, onDone }: { sessi
   };
 
   return (
-    <Modal visible animationType="slide" onRequestClose={() => !busy && onClose()}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible animationType="slide" onRequestClose={() => !busy && onClose()}>
       <SafeAreaView style={styles.modal}>
         <View style={styles.modalBody}>
           <Pressable style={styles.back} onPress={onClose} disabled={busy} accessibilityRole="button" accessibilityLabel="Close camera">
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   permission: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 20 },
   frame: { width: '100%', backgroundColor: '#192025', borderRadius: 18, overflow: 'hidden', marginTop: 19, marginBottom: 12 },
   frameSelfie: { aspectRatio: 4 / 5, maxHeight: '58%' },
-  frameCar: { aspectRatio: 4 / 3 },
+  frameCar: { aspectRatio: 4 / 3, maxHeight: '58%' },
   guide: { position: 'absolute', borderWidth: 2, borderColor: 'rgba(246,247,249,0.66)' },
   guideSelfie: { top: '12%', bottom: '12%', left: '18%', right: '18%', borderRadius: 200 },
   guideCar: { top: '19%', bottom: '19%', left: '8%', right: '8%', borderRadius: 12 },

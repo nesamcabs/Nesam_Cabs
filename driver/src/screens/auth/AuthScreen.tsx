@@ -121,13 +121,13 @@ export function AuthScreen() {
   if (step === 'welcome') {
     return (
       <AuthFrame footer={null}>
-        <AuthCard title="Welcome, Partner" centerTitle>
+        <AuthCard title="Welcome, Driver" centerTitle>
           <View style={{ gap: 12, marginTop: 22 }}>
             <Choice title="Log In" onPress={() => start('login')} primary />
             <Choice title="Register as a Driver" onPress={() => start('signup')} />
           </View>
           {!online ? <NxInfo tone="amber">You’re offline. Connect to the internet to log in.</NxInfo> : null}
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} style={styles.support}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call support on ${SUPPORT.display}`} style={styles.support}>
             <NxIcon name="phone" size={15} color={nx.red} />
             <Text style={styles.supportNumber}>{SUPPORT.display}</Text>
           </Pressable>

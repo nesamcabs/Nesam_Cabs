@@ -94,7 +94,7 @@ export function SupportMenuAction({ active, glass }: { active?: boolean; glass?:
       >
         <Icon name="headphones" size={21} color={active || open ? colors.white : colors.primary} strokeWidth={1.9} />
       </PressableScale>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.menuPanel, { top: insets.top + 64 }]}>
           {item('sparkles', colors.primarySoft, colors.primary, 'Ask NESAM', 'Instant travel help', () => { setOpen(false); setChat(true); })}

@@ -77,7 +77,7 @@ export default function DutyVisibility({ onDirtyChange }: { onDirtyChange?: (dir
         <div className="flex items-center gap-1 border-b border-line px-4 py-3">
           <h2 className="text-[14px] font-bold">Duty types</h2>
           <InfoTip title="Duty types" what="A switch that is off hides that kind of duty from that panel: it is not listed, not announced and cannot be taken."
-            caution="A trip the office or a Nesam partner assigns directly still reaches the driver." />
+            caution="A trip the office or a Nesam vendor assigns directly still reaches the driver." />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-left">
@@ -120,7 +120,7 @@ export default function DutyVisibility({ onDirtyChange }: { onDirtyChange?: (dir
           <div className="flex items-center gap-1">
             <h2 className="text-[14px] font-bold">Cab categories</h2>
             <InfoTip title="Cab categories" what="A driver gets duties of the car they added or were paired with, and of the lower categories switched on here. A higher category is never given."
-              how="A NESAM Partner is shown every category. Auto and Bike take only their own."
+              how="A NESAM Vendor is shown every category. Auto and Bike take only their own."
               caution="The booked seat count still applies: a 6-seat car does not take a 7-seat duty. The office can still give one booking to another car from Assign driver." />
           </div>
           <div className="ml-auto inline-flex rounded-full border border-line p-0.5" role="tablist" aria-label="Kind of driver">

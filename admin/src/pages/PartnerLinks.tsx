@@ -117,7 +117,7 @@ export default function PartnerLinks() {
       onSnapshot(
         query(collection(db, "partner_links"), orderBy("createdAt", "desc"), limit(300)),
         (snap) => { setLinks(snap.docs.map((d) => mapLink(d.id, d.data()))); setLoading(false); },
-        () => fail("Could not load partner requests. Check your connection and permissions."),
+        () => fail("Could not load vendor requests. Check your connection and permissions."),
       ),
       subscribeVendors(setVendors, fail),
       onSnapshot(
@@ -159,7 +159,7 @@ export default function PartnerLinks() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <div>
-        <h1 className="text-xl font-bold text-ink">Partner links<InfoTip title="Partner links" how={<>Nesam Drivers and Fleet Drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
+        <h1 className="text-xl font-bold text-ink">Vendor links<InfoTip title="Vendor links" how={<>Nesam Drivers and Fleet Drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
           Anything that cannot finish automatically waits here for you.</>} /></h1>
       </div>
 
@@ -189,7 +189,7 @@ export default function PartnerLinks() {
       {(tab === "review" || tab === "all") && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="pl-bar px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2">
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, plate or Nesam partner…" aria-label="Search requests" className={`${inputCls} min-w-[14rem] !w-auto`} />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, plate or Nesam vendor…" aria-label="Search requests" className={`${inputCls} min-w-[14rem] !w-auto`} />
             <select aria-label="Type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)} className={`${inputCls} !w-auto`}>
               <option value="All">Drivers & vehicles</option>
               <option value="driver">Drivers</option>
@@ -204,7 +204,7 @@ export default function PartnerLinks() {
             <div className="overflow-x-auto">
               <table className="pl-table w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
-                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">From</th><th className="px-4 py-2.5">To Nesam partner</th><th className="px-4 py-2.5">Status<InfoTip {...PEOPLE_FLEET_HELP.requestStatus} /></th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
+                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">From</th><th className="px-4 py-2.5">To Nesam vendor</th><th className="px-4 py-2.5">Status<InfoTip {...PEOPLE_FLEET_HELP.requestStatus} /></th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {list.map((l) => (
@@ -237,12 +237,12 @@ export default function PartnerLinks() {
 
       {tab === "agreements" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="About agreements" how={<>Who accepted which version of the Nesam partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.</>} /></div>
+          <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="About agreements" how={<>Who accepted which version of the Nesam vendor and driver agreements, and when. Texts are edited under Terms &amp; Privacy.</>} /></div>
           {acceptances.length === 0 ? <div className="py-12 text-center text-sm text-muted">No acceptances recorded yet.</div> : (
             <div className="overflow-x-auto">
               <table className="pl-table w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
-                  <tr><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Role</th><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Version</th><th className="px-4 py-2.5">Accepted</th><th className="px-4 py-2.5">Source</th></tr>
+                  <tr><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Role</th><th className="px-4 py-2.5">Vendor</th><th className="px-4 py-2.5">Version</th><th className="px-4 py-2.5">Accepted</th><th className="px-4 py-2.5">Source</th></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {acceptances.map((a) => (
@@ -319,7 +319,7 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
 
   return (
     <div className="bg-white rounded-xl border border-line shadow-sm p-5 max-w-2xl space-y-4">
-      <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="Starting a link" how={<>Start a link on a Nesam partner's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</>} /></div>
+      <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="Starting a link" how={<>Start a link on a Nesam vendor's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</>} /></div>
       <div className="flex gap-2">
         {([["driver", "Driver", canPeople], ["vehicle", "Vehicle", canFleet]] as const).map(([k, label, ok]) => (
           <button key={k} disabled={!ok} onClick={() => { setKind(k); setFound(null); setError(""); setSubject(""); }}
@@ -341,9 +341,9 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
         </div>
       )}
       {found && (
-        <Field label="Move to Nesam partner">
+        <Field label="Move to Nesam vendor">
           <select className={inputCls} value={toVendorId} onChange={(e) => setToVendorId(e.target.value)}>
-            <option value="">Choose an approved Nesam partner</option>
+            <option value="">Choose an approved Nesam vendor</option>
             {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || v.id}</option>)}
           </select>
         </Field>
@@ -398,13 +398,13 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${pill[link.status]}`}>{link.status}</span>
-          {link.officeHelp && <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">Nesam Partner asked for help</span>}
+          {link.officeHelp && <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">Nesam Vendor asked for help</span>}
           {link.method && <span className="text-xs text-muted">Finished by: {link.method}</span>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <Info label="From" value={fromLabel(link)} />
-          <Info label="To Nesam partner" value={link.toVendorName} />
+          <Info label="To Nesam vendor" value={link.toVendorName} />
           <Info label="Requested by" value={`${link.requestedByName} (${link.requestedByRole})`} />
           <Info label="Asked" value={formatDateTime12(link.createdAt) || "—"} />
           {link.kind === "driver"
@@ -473,7 +473,7 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
         <RejectDialog busy={busy} error={error} onCancel={() => setConfirm(null)} onConfirm={(r) => run("decidePartnerLink", { decision: "reject", reason: r }, "Declined.", true)} />
       )}
       {confirm === "cancel" && (
-        <ConfirmDialog title="Cancel this request?" message="The Nesam partner will see it as cancelled and any pending code stops working." confirmLabel="Cancel request" danger busy={busy} error={error}
+        <ConfirmDialog title="Cancel this request?" message="The Nesam vendor will see it as cancelled and any pending code stops working." confirmLabel="Cancel request" danger busy={busy} error={error}
           onCancel={() => setConfirm(null)} onConfirm={() => run("cancelPartnerLink", {}, "Request cancelled.", true)} />
       )}
     </Modal>
@@ -485,7 +485,7 @@ function RejectDialog({ busy, error, onCancel, onConfirm }: { busy: boolean; err
   return (
     <Modal title="Decline this request" onClose={onCancel} busy={busy}
       footer={<><button className={secondaryBtn} onClick={onCancel} disabled={busy}>Back</button><button className={primaryBtn} disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}>Decline</button></>}>
-      <Field label="Reason shown to the Nesam partner" required>
+      <Field label="Reason shown to the Nesam vendor" required>
         <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Field>
       {error && <Notice tone="error">{error}</Notice>}

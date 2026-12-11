@@ -113,7 +113,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
     if (e.cust === undefined && e.part === undefined && e.packages === undefined) { if (status) ops.push({ kind: "update", rule: r, status }); continue; }
     if (badPct(c) || badPct(p)) { problems.push(`${name}: a price change must be between −99% and +99%.`); continue; }
     const customer = adjOf(c), partner = adjOf(p);
-    if (customer.mode === "Normal" && partner.mode === "Normal") { problems.push(`${name}: enter a change for the customer fare or the partner pay, or remove the row.`); continue; }
+    if (customer.mode === "Normal" && partner.mode === "Normal") { problems.push(`${name}: enter a change for the customer fare or the vendor pay, or remove the row.`); continue; }
     ops.push({ kind: "update", rule: r, patch: { customer, partner, packages: pk.length ? pk : undefined }, status });
   }
   for (const n of added) {
@@ -127,7 +127,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
 
   // ── Add form ──
   const serviceChoices = common ? [ALL, ...SERVICES] : SERVICES;
-  const addProblem = !pins.canAdd ? "This zone has no pincode. Choose another zone, or All zones." : !services.length ? "Choose at least one service." : badPct(cust) || badPct(part) ? "A price change must be between −99% and +99%." : adjOf(cust).mode === "Normal" && adjOf(part).mode === "Normal" ? "Enter a change for the customer fare or the partner pay." : "";
+  const addProblem = !pins.canAdd ? "This zone has no pincode. Choose another zone, or All zones." : !services.length ? "Choose at least one service." : badPct(cust) || badPct(part) ? "A price change must be between −99% and +99%." : adjOf(cust).mode === "Normal" && adjOf(part).mode === "Normal" ? "Enter a change for the customer fare or the vendor pay." : "";
   const addRow = () => {
     if (addProblem) return setMessage({ ok: false, text: addProblem });
     setMessage(null);
@@ -209,7 +209,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
           return (
             <td key={f} className="pr-3 text-right">
               {mine && canEdit
-                ? <input className={`ds-input w-20 text-right ${badPct(v) ? "ds-input--bad" : ""}`} inputMode="decimal" value={v} disabled={gone} onChange={(ev) => setEdit(r.id, { [f]: ev.target.value })} aria-label={f === "cust" ? "Customer fare change" : "Partner pay change"} />
+                ? <input className={`ds-input w-20 text-right ${badPct(v) ? "ds-input--bad" : ""}`} inputMode="decimal" value={v} disabled={gone} onChange={(ev) => setEdit(r.id, { [f]: ev.target.value })} aria-label={f === "cust" ? "Customer fare change" : "Vendor pay change"} />
                 : <span>{shown(f === "cust" ? r.customer : r.partner)}</span>}
             </td>
           );
@@ -238,7 +238,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
 
   const total = rows.length;
   return (
-    <SettingCard id="rules-prices" label="Price changes" title={<>Price changes by service<InfoTip title="Price changes by service" what="Raise or lower the customer fare or the partner pay for a place, for the services you choose." how="A Round Trip change can cover all packages or only some (for example just the short hour slabs). A rule for one service beats an all-services rule; a rule for named packages beats an all-packages rule." /></>}
+    <SettingCard id="rules-prices" label="Price changes" title={<>Price changes by service<InfoTip title="Price changes by service" what="Raise or lower the customer fare or the vendor pay for a place, for the services you choose." how="A Round Trip change can cover all packages or only some (for example just the short hour slabs). A rule for one service beats an all-services rule; a rule for named packages beats an all-packages rule." /></>}
       footer={canEdit
         ? <SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!pending || problems.length > 0 || !loaded || !!loadError} message={message}
             note={pending ? `${ops.length} change${ops.length === 1 ? "" : "s"} not saved yet.` : "Type 10 for +10%, -5 for −5%. Shared rows come from All brands and are changed there."} />
@@ -248,7 +248,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
           <PlacePicker value={pick} onChange={setPick} scope={pins} stateOptions={stateOptions} citiesOf={citiesOf} />
           <div className="fm-place-picker mt-3">
             <label className="fm-mini"><span>Customer fare %</span><input className="ds-input text-right" inputMode="decimal" value={cust} placeholder="0" onChange={(e) => setCust(e.target.value)} aria-label="Customer fare change" /></label>
-            <label className="fm-mini"><span>Partner pay %</span><input className="ds-input text-right" inputMode="decimal" value={part} placeholder="0" onChange={(e) => setPart(e.target.value)} aria-label="Partner pay change" /></label>
+            <label className="fm-mini"><span>Vendor pay %</span><input className="ds-input text-right" inputMode="decimal" value={part} placeholder="0" onChange={(e) => setPart(e.target.value)} aria-label="Vendor pay change" /></label>
           </div>
           <fieldset className="mt-3">
             <legend className="text-[11px] font-bold uppercase text-muted">Applies to which service</legend>
@@ -283,7 +283,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
                 <thead>
                   <tr className="text-left text-[11px] font-bold uppercase text-muted">
                     <th className="py-2 pr-3">Place</th><th className="pr-3">Service</th><th className="pr-3">Packages</th>
-                    <th className="pr-3 text-right">Customer fare %</th><th className="pr-3 text-right">Partner pay %</th><th className="pr-3">On / off</th><th />
+                    <th className="pr-3 text-right">Customer fare %</th><th className="pr-3 text-right">Vendor pay %</th><th className="pr-3">On / off</th><th />
                   </tr>
                 </thead>
                 <tbody>

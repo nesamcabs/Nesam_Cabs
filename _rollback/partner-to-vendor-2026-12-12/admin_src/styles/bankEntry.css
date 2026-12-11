@@ -1,0 +1,23 @@
+/* Accounts entry forms (bank / cash, expense, tax payment, settlement and the rest): a compact popup with one-click
+   choices. `.bke` marks these forms, so no other popup is touched. */
+html body .ds-overlay .ds-dialog:has(.bke) { max-width: 520px !important; border-radius: 20px; }
+html body .ds-overlay .ds-dialog:has(.bke) .ds-dialog-foot { gap: 7px; border-top: 0; padding: 2px 24px 18px; }
+html body .ds-overlay .ds-dialog:has(.bke) .ds-dialog-foot .ds-btn { min-height: 40px; padding-inline: 34px; border-radius: 999px; font-weight: 700; }
+html body .ds-overlay .ds-dialog:has(.bke) .ds-dialog-footnote { order: 2; }
+
+html body .ds-overlay .bke .ds-field > span { text-align: center; }
+html body .ds-overlay .bke .ds-field > span.flex { justify-content: center; }
+
+html body .ds-overlay .bke .ds-seg { gap: 4px; padding: 4px; border-radius: 13px; background: #fdf0f1; }
+html body .ds-overlay .bke .ds-seg > button { min-width: 0; min-height: 34px; padding: 0 6px; gap: 7px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: #111827; font-size: 12px; font-weight: 600; line-height: 1.25; }
+html body .ds-overlay .bke .ds-seg > button svg { flex: none; color: var(--color-brand); }
+html body .ds-overlay .bke .ds-seg > button:hover { background: #fff; }
+html body .ds-overlay .bke .ds-seg > button[aria-pressed='true'] { background: var(--color-brand); color: #fff; }
+html body .ds-overlay .bke .ds-seg > button[aria-pressed='true'] svg { color: #fff; }
+/* There is no down-left arrow in the icon set, so Money in turns the up-right one round. */
+html body .ds-overlay .bke .bke-in { transform: rotate(180deg); }
+
+@media (max-width: 480px) {
+  html body .ds-overlay .bke .ds-seg > button svg { display: none; }
+  html body .ds-overlay .bke .ds-seg > button { white-space: normal; line-height: 1.25; }
+}

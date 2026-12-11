@@ -41,7 +41,7 @@ export default function Roster({ fleet }: { fleet: OwnFleet }) {
     <Shell fleet={fleet} needsAccount={false} title="NESAM Own Fleet"
       info={{
         what: "Keeps the company's own drivers and vehicles together, so they can be paid, marked present, and checked for cash and cost.",
-        how: "Add a NESAM Partner account for the company (Partners → Vendors) and put its drivers and vehicles under it as Fleet Drivers. Choose that account here; the other four Own Fleet pages then use it.",
+        how: "Add a NESAM Vendor account for the company (Vendors → Vendors) and put its drivers and vehicles under it as Fleet Drivers. Choose that account here; the other four Own Fleet pages then use it.",
         caution: "Only one account is the NESAM Own account. Choosing another moves every Own Fleet page to that account; entries already saved stay in the record.",
       }}>
       <Lane icon="building-2" title="Own account" fieldsClass="up-two">
@@ -83,7 +83,7 @@ export default function Roster({ fleet }: { fleet: OwnFleet }) {
                 ))}
               </tbody>
             </DataTable>
-          ) : <p className="up-empty">No driver is under this account yet. Add Fleet Drivers to it from Partners.</p>}
+          ) : <p className="up-empty">No driver is under this account yet. Add Fleet Drivers to it from Vendors.</p>}
           <h4 className="of-title">Vehicles</h4>
           {fleet.ownVehicles.length ? (
             <DataTable label="Own vehicles" minWidth={760} hideTools>

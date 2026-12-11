@@ -150,7 +150,7 @@ export function DeviceGate({ onSignOut }: { onSignOut: () => void }) {
   const copy = COPY[block];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={() => undefined}>
       <SafeAreaView style={styles.backdrop}>
         <View style={styles.card}>
           <View style={styles.icon}>

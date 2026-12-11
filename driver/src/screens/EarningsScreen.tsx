@@ -100,7 +100,7 @@ export function EarningsScreen() {
           <DrivenSection area={area} />
           <DrivenTrips area={area} />
         </View>
-        <Text style={styles.fleetNote}>{`${account.driver.vendorName || 'Your fleet partner'} pays you for these trips.`}</Text>
+        <Text style={styles.fleetNote}>{`${account.driver.vendorName || 'Your fleet vendor'} pays you for these trips.`}</Text>
       </NxScreen>
     );
   }

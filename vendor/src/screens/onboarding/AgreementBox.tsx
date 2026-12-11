@@ -82,7 +82,7 @@ export function AgreementBox({ read, onRead, onVersion, intro, children, submit 
   return (
     <>
       <View style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">{ta ? 'Partner ஒப்பந்தம்' : 'Partner Agreement'}</Text>
+        <Text style={styles.title} accessibilityRole="header">{ta ? 'Vendor ஒப்பந்தம்' : 'Vendor Agreement'}</Text>
         {translated ? (
           <View style={styles.langs}>
             {(['en', 'ta'] as const).map((l) => (

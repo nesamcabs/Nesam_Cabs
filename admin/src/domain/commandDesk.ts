@@ -269,14 +269,14 @@ export function rankPendingBids<T extends RankableBid>(bids: T[]): T[] {
 
 export const MAX_PAYOUT = 1_000_000;
 export function fixedPayoutError(fare: number, payout: number): string | null {
-  if (!Number.isInteger(payout) || payout <= 0) return "Enter the partner payout in whole rupees.";
+  if (!Number.isInteger(payout) || payout <= 0) return "Enter the vendor payout in whole rupees.";
   if (payout > MAX_PAYOUT) return "That payout looks too high. Check the amount.";
   if (payout > fare) return "The payout must be within the customer fare.";
   return null;
 }
 export function biddingError(fare: number, start: number, cap: number): string | null {
   const first = fixedPayoutError(fare, start);
-  if (first) return first.replace("partner payout", "starting bid");
+  if (first) return first.replace("vendor payout", "starting bid");
   if (!Number.isInteger(cap) || cap <= 0) return "Enter the maximum ending price in whole rupees.";
   if (cap <= start) return "The maximum price must be above the starting bid.";
   if (cap > fare) return "The maximum price cannot exceed the customer fare.";
@@ -297,13 +297,13 @@ export function assigneeOf(r: TripRow): Assignee {
     const offer = Number(market?.offeredPayout) || 0;
     const cap = market?.ceiling ?? (market?.escalation?.ceilingPaise ? market.escalation.ceilingPaise / 100 : 0);
     return bidding
-      ? { primary: `Bidding · ${rupee(offer)}${cap ? ` → ${rupee(cap)}` : ""}`, secondary: "Open to partners", tone: "info" }
-      : { primary: `Fixed ${rupee(offer)}`, secondary: "Open to partners", tone: "info" };
+      ? { primary: `Bidding · ${rupee(offer)}${cap ? ` → ${rupee(cap)}` : ""}`, secondary: "Open to vendors", tone: "info" }
+      : { primary: `Fixed ${rupee(offer)}`, secondary: "Open to vendors", tone: "info" };
   }
-  if (stage === "assign") return { primary: b.assignedVendorName ? `Nesam Partner: ${b.assignedVendorName}` : "Accepted", secondary: "Needs driver & cab", tone: "warn" };
-  if (stage === "attention") return { primary: driver || (b.assignedVendorName ? `Nesam Partner: ${b.assignedVendorName}` : "No partner"), secondary: "Needs attention", tone: "warn" };
+  if (stage === "assign") return { primary: b.assignedVendorName ? `Nesam Vendor: ${b.assignedVendorName}` : "Accepted", secondary: "Needs driver & cab", tone: "warn" };
+  if (stage === "attention") return { primary: driver || (b.assignedVendorName ? `Nesam Vendor: ${b.assignedVendorName}` : "No vendor"), secondary: "Needs attention", tone: "warn" };
   return {
-    primary: driver || (b.assignedVendorName ? `Nesam Partner: ${b.assignedVendorName}` : "Assigned"),
+    primary: driver || (b.assignedVendorName ? `Nesam Vendor: ${b.assignedVendorName}` : "Assigned"),
     secondary: [driver && b.assignedVendorName ? b.assignedVendorName : "", b.assignedVehicleNumber ?? ""].filter(Boolean).join(" · "),
     tone: "ok",
   };
@@ -330,16 +330,16 @@ export function buildDutySlip(b: Booking, ctx: SlipContext): string {
   const collect = `Fare ${rupee(fareOf(b))} · Paid ${rupee(pay.totalPaid)} · Collect from customer *${rupee(pay.balanceDue)}*`;
   const lines: string[] = [];
   if (b.assignedVendorName && !b.assignedDriverId) {
-    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Nesam Partner: *${b.assignedVendorName}*`);
+    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Nesam Vendor: *${b.assignedVendorName}*`);
   } else if (b.assignedVendorName) {
-    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Nesam Partner: *${b.assignedVendorName}*`);
+    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Nesam Vendor: *${b.assignedVendorName}*`);
   } else {
     lines.push(`*${brand.toUpperCase()} — DRIVER DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`);
   }
   lines.push(`Service: ${displayTripType(b.service || b.serviceType || b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, ...(ctx.reportingText ? [`Reporting time: *${ctx.reportingText}*`] : []), `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
-  lines.push(`Driver: *${b.assignedDriverName || b.driver || "To be updated by Nesam partner"}*${b.driverPhone ? ` (${e164(String(b.driverPhone)) || b.driverPhone})` : ""}`);
+  lines.push(`Driver: *${b.assignedDriverName || b.driver || "To be updated by Nesam vendor"}*${b.driverPhone ? ` (${e164(String(b.driverPhone)) || b.driverPhone})` : ""}`);
   lines.push(`Cab: *${b.assignedVehicleNumber || b.vehicleCategory || b.vehicle || "To be updated"}*`, collect);
-  if (b.assignedVendorName && ctx.payout) lines.push(`Nesam Partner agreed amount: *${rupee(ctx.payout)}*`);
+  if (b.assignedVendorName && ctx.payout) lines.push(`Nesam Vendor agreed amount: *${rupee(ctx.payout)}*`);
   lines.push(extras, b.assignedVendorName ? "_Collect toll, parking & permit actuals with receipt_" : "_Collect toll, parking & permit actuals with receipt. Safe drive!_");
   return lines.join("\n");
 }

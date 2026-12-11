@@ -29,7 +29,7 @@ You operate a fleet of vehicles and drivers as an independent business and accep
 • Do not send a different vehicle category or an unapproved driver. Do not ask the customer for extra money or an off-app trip.
 
 5. PAYMENTS AND PAYOUTS
-• Your earnings follow our commission policy, or the fixed partner payout shown on the trip before you accept it.
+• Your earnings follow our commission policy, or the fixed vendor payout shown on the trip before you accept it.
 • Cash your drivers collect from customers is adjusted against what we owe you.
 • Payouts become due a set number of hours after a trip is completed, as shown in your wallet. A payout may be held while a payment, complaint or dispute is checked.
 • Where tax has to be deducted at source (TDS), we take it from your payout at the rate shown before you withdraw, and the payout record shows it.

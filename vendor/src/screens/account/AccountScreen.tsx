@@ -194,7 +194,7 @@ export function AccountScreen() {
   const [deletionOpen, setDeletionOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const alerts = Math.max(unreadCount, unacknowledged.length);
-  const name = profile.companyName || 'Fleet partner';
+  const name = profile.companyName || 'Fleet vendor';
   const vendorId = `NSM-VN-${profile.id.slice(0, 6).toUpperCase()}`;
   const bankPending = requests.find((r) => r.type === 'bank_change' && r.status === 'Pending');
 

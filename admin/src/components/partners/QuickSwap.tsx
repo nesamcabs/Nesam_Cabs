@@ -69,7 +69,7 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
           {/* The ⓘ sits outside the label, so tapping the words still goes to the box. */}
           <span className="flex items-center justify-center gap-1.5">
             <label htmlFor="quick-swap-find">{isVehicle ? "Vehicle registration number" : "Driver mobile number"}</label>
-            <InfoTip title={isVehicle ? "Swap vehicle" : "Swap driver"} how={<>It moves directly; no OTP is sent. Only approved, active Nesam partners are listed, and any vehicle–driver pairing is released. The permanent ID and earlier trips and payouts stay as they were. The swap is recorded in the status history with your name.</>} />
+            <InfoTip title={isVehicle ? "Swap vehicle" : "Swap driver"} how={<>It moves directly; no OTP is sent. Only approved, active Nesam vendors are listed, and any vehicle–driver pairing is released. The permanent ID and earlier trips and payouts stay as they were. The swap is recorded in the status history with your name.</>} />
           </span>
           <input id="quick-swap-find" className="ds-input" value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} placeholder={isVehicle ? "TN 01 AB 1234" : "98765 43210"} inputMode={isVehicle ? "text" : "tel"} autoFocus autoCapitalize={isVehicle ? "characters" : "off"} />
         </div>

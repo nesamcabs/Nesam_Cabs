@@ -230,7 +230,7 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
 
           {/* 5 · Search records: an input-style trigger for the one global search dialog (Ctrl/⌘ K) */}
           <button type="button" onClick={() => setSheet("search")} aria-label="Search records" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"
-            title={`Search bookings, drivers, Nesam partners and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
+            title={`Search bookings, drivers, Nesam vendors and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
             className={`hdr-search group inline-flex items-center gap-2 ${SIZE} pl-3 pr-2.5 rounded-xl border border-slate-200/90 bg-slate-50 text-left cursor-text
               hover:bg-white hover:border-slate-300 ${FOCUS} focus-visible:bg-white focus-visible:border-[var(--color-brand)] transition-colors
               flex-1 min-w-0 @min-[740px]:min-w-[200px] @min-[1340px]:flex-none @min-[1340px]:min-w-0 @min-[1340px]:w-[160px] @min-[1340px]:@max-[1439px]:w-10 @min-[1340px]:@max-[1439px]:px-0 @min-[1340px]:@max-[1439px]:justify-center @min-[1540px]:w-[184px] @min-[1680px]:w-[220px]`}>

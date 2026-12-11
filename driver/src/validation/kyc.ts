@@ -132,7 +132,7 @@ export function validateStep(step: number, d: RegistrationData, opts: ValidateOp
       if (!v.vahan?.manualType) e.vehicleType = 'Choose your vehicle type.';
     } else if (!v.vahan || v.vahan.lookupId !== normalizePlate(v.vehicleNumber)) e.vehicleNumber = 'Check the vehicle first: tap "Detect vehicle".';
     else if (v.vahan.status === 'not_found') e.vehicleNumber = 'This registration number was not found in the vehicle register. Check it and try again.';
-    else if (v.vahan.duplicate) e.vehicleNumber = 'This vehicle is already registered with another NESAM partner. Contact NESAM support.';
+    else if (v.vahan.duplicate) e.vehicleNumber = 'This vehicle is already registered with another NESAM driver or vendor. Contact NESAM support.';
     else if (v.vahan.status !== 'found' && !v.vahan.manualType) e.vehicleType = 'Choose your vehicle type.';
     // A year outside the rule is refused: from the register look-up, or as typed.
     if (v.year && !isVehicleYear(v.year)) {

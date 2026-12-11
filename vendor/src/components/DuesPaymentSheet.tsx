@@ -16,7 +16,7 @@ export const checkoutHtml = (o: RechargeOrder, description = 'Outstanding dues')
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>
 var post=function(m){window.ReactNativeWebView.postMessage(JSON.stringify(m))};
 var rz=new Razorpay({key:${JSON.stringify(o.keyId)},amount:${o.amount},currency:${JSON.stringify(o.currency)},order_id:${JSON.stringify(o.orderId)},
-name:'NESAM Partner',description:${JSON.stringify(description)},prefill:{name:${JSON.stringify(o.name)},contact:${JSON.stringify(o.phone)}},theme:{color:'#E31E24'},
+name:'NESAM Vendor',description:${JSON.stringify(description)},prefill:{name:${JSON.stringify(o.name)},contact:${JSON.stringify(o.phone)}},theme:{color:'#E31E24'},
 handler:function(r){post({ok:true,orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature})},
 modal:{ondismiss:function(){post({ok:false,reason:'Payment was cancelled. No money was taken.'})}}});
 rz.on('payment.failed',function(){post({ok:false,reason:'The payment failed. You have not been charged; please try again.'})});

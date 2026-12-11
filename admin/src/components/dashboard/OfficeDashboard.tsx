@@ -12,7 +12,7 @@ import { latestFollowups } from "../../services/officeOpsService";
 import { Toast, useToast } from "../Feedback";
 import { Button, DataTable, EmptyState, Icon, PageHeader } from "../ui";
 import { Section } from "../ui/ListKit";
-import { AcceptedByCell, AssignmentCell, BookingExpand, CustomerCell, DateCell, FareCell, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../booking/OfficeCells";
+import { AcceptedByCell, AssignmentCell, BookingExpand, BookingIdCell, CustomerCell, DateCell, FareCell, PayoutCell, RouteCell, SourceCell, TripTypeCell, VehicleCell } from "../booking/OfficeCells";
 import { AssignOnBehalfDrawer } from "../booking/DutyDrawers";
 import { AckRemindersDialog, AlertsDialog, AlertsTable, useOfficeFollowups } from "../shell/AlertDialogs";
 import { bookingPickupDate } from "../../utils/time";
@@ -125,18 +125,18 @@ export default function OfficeDashboard({ onNavigate, onSelectBooking }: {
 
       <Section title="New bookings" actions={<Button variant="ghost" icon="arrow-right" onClick={() => onNavigate("bookings", "New bookings")}>View all</Button>} flush>
         {newBookings.length === 0 ? <EmptyState title={listNotice ?? "No new bookings"} hint={listNotice ? listHint : "New bookings appear here for office review."} /> : (
-          <DataTable label="New bookings" minWidth={1092} fixed hasActions>
-            <colgroup><col style={{ width: 120 }} /><col style={{ width: 250 }} /><col style={{ width: 100 }} /><col style={{ width: 96 }} /><col style={{ width: 190 }} /><col style={{ width: 126 }} /><col style={{ width: 210 }} /></colgroup>
-            <thead><tr><th>PICKUP DATE / TIME</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th>CUSTOMER</th><th className="ds-num">CUSTOMER FARE</th><th className="ds-actions">ACTIONS</th></tr></thead>
+          <DataTable label="New bookings" minWidth={1300} fixed hasActions>
+            <colgroup><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 110 }} /><col style={{ width: 190 }} /><col style={{ width: 100 }} /><col style={{ width: 96 }} /><col style={{ width: 150 }} /><col style={{ width: 126 }} /><col style={{ width: 220 }} /></colgroup>
+            <thead><tr><th>BOOKING ID</th><th>SOURCE</th><th>PICKUP</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th>CUSTOMER</th><th className="ds-num">CUSTOMER FARE</th><th className="ds-actions">ACTIONS</th></tr></thead>
             <tbody>
               {newBookings.slice(0, 5).map((b) => (
                 <Fragment key={b.id}>
                   <tr className="ds-row-stripe" data-tone={groups.get(b.id) === "New" ? "green" : "amber"}>
-                    <td><DateCell b={b} /></td><td><RouteCell b={b} /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
+                    <td><BookingIdCell b={b} /></td><td><SourceCell b={b} /></td><td><DateCell b={b} /></td><td><RouteCell b={b} split /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
                     <td><CustomerCell b={b} group={groups.get(b.id) ?? "Unclassified"} /></td><td><FareCell b={b} /></td>
                     <td className="ds-actions"><div>{details(b)}<Button size="sm" onClick={() => onSelectBooking(b.id)}>Open ↗</Button>{canApprove && <Button size="sm" variant="primary" loading={approving === b.id} onClick={() => approve(b)}>Approve</Button>}</div></td>
                   </tr>
-                  {expanded === b.id && <tr className="ds-expand-row"><td colSpan={7}><BookingExpand b={b} data={data} onOpen={() => onSelectBooking(b.id)} /></td></tr>}
+                  {expanded === b.id && <tr className="ds-expand-row"><td colSpan={9}><BookingExpand b={b} data={data} onOpen={() => onSelectBooking(b.id)} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>
@@ -146,19 +146,19 @@ export default function OfficeDashboard({ onNavigate, onSelectBooking }: {
 
       <Section title="Assignment priority" actions={<Button icon="alarm-clock" onClick={() => setSheet("alerts")}>Open reminders</Button>} flush>
         {priority.length === 0 ? <EmptyState title={listNotice ?? "No assignment pending"} hint={listNotice ? listHint : "Accepted duties waiting for a driver and cab appear here."} /> : (
-          <DataTable label="Assignment priority" minWidth={1300} fixed hasActions>
-            <colgroup><col style={{ width: 120 }} /><col style={{ width: 230 }} /><col style={{ width: 100 }} /><col style={{ width: 96 }} /><col style={{ width: 126 }} /><col style={{ width: 200 }} /><col style={{ width: 190 }} /><col style={{ width: 200 }} /></colgroup>
-            <thead><tr><th>PICKUP DATE / TIME</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th className="ds-num">VENDOR PAYOUT</th><th>ACCEPTED BY / TIME</th><th>ASSIGNMENT / DEADLINE</th><th className="ds-actions">ACTIONS</th></tr></thead>
+          <DataTable label="Assignment priority" minWidth={1420} fixed hasActions>
+            <colgroup><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 110 }} /><col style={{ width: 200 }} /><col style={{ width: 100 }} /><col style={{ width: 96 }} /><col style={{ width: 126 }} /><col style={{ width: 180 }} /><col style={{ width: 170 }} /><col style={{ width: 200 }} /></colgroup>
+            <thead><tr><th>BOOKING ID</th><th>SOURCE</th><th>PICKUP</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th className="ds-num">PAYOUT</th><th>ACCEPTED BY</th><th>ASSIGNMENT</th><th className="ds-actions">ACTIONS</th></tr></thead>
             <tbody>
               {priority.slice(0, 8).map((b) => (
                 <Fragment key={b.id}>
                   <tr className="ds-row-stripe" data-tone={late(b) ? "red" : "blue"}>
-                    <td><DateCell b={b} /></td><td><RouteCell b={b} /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
+                    <td><BookingIdCell b={b} /></td><td><SourceCell b={b} /></td><td><DateCell b={b} /></td><td><RouteCell b={b} split /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
                     <td><PayoutCell b={b} stage="Accepted" /></td><td><AcceptedByCell b={b} data={data} /></td>
                     <td><AssignmentCell b={b} data={data} deadlineHours={ops.warningHours} now={now} /></td>
                     <td className="ds-actions"><div>{details(b)}<Button size="sm" onClick={() => onSelectBooking(b.id)}>Open ↗</Button>{canAssign && <Button size="sm" variant="primary" onClick={() => setAssign(b)}>Assign</Button>}</div></td>
                   </tr>
-                  {expanded === b.id && <tr className="ds-expand-row"><td colSpan={8}><BookingExpand b={b} data={data} onOpen={() => onSelectBooking(b.id)} /></td></tr>}
+                  {expanded === b.id && <tr className="ds-expand-row"><td colSpan={10}><BookingExpand b={b} data={data} onOpen={() => onSelectBooking(b.id)} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>

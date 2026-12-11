@@ -13,7 +13,7 @@ interface Report {
 
 const PROBLEM: Record<string, string> = {
   duplicate: "The same number is on more than one record",
-  "cab-of-another": "A driver's own cab number is on another partner's vehicle",
+  "cab-of-another": "A driver's own cab number is on another vendor's vehicle",
   "two-numbers": "One record shows two different numbers",
   unreadable: "The number cannot be read. Check it on the record",
   "invited-twice": "Two invitations carry the same licence",

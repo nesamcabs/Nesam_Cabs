@@ -1,0 +1,58 @@
+/* Staff & Access → staff profile drawer: one white sheet, hairlines between parts, no boxed cards. */
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-head { justify-content: flex-start; padding: 14px 56px 12px 20px; border-bottom: 1px solid #eaecf0; background: #fff; text-align: left; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-head h2 { color: #101828; font-size: 16px; font-weight: 700; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-head p { margin-top: 1px; color: #667085; font-size: 12px; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-head > .ds-btn { border: 0; background: transparent; color: #98a2b3; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-head > .ds-btn:hover:not(:disabled) { background: #f2f4f7; color: #101828; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-body { padding: 0; background: #fff; text-align: left; }
+.ds-overlay .ds-dialog:has(.spp) .ds-dialog-foot { gap: 8px; padding: 11px 20px; border-top: 1px solid #eaecf0; }
+
+.spp { color: #1d2939; font-size: 12.5px; }
+
+/* Tabs: plain words with a red underline. */
+.ds-overlay .spp .ds-tabs { position: sticky; top: 0; z-index: 1; flex-wrap: nowrap; gap: 0; width: 100%; max-width: none; margin: 0; padding: 0 12px; overflow: visible; border: 0; border-bottom: 1px solid #eaecf0; border-radius: 0; background: #fff; }
+.ds-overlay .spp .ds-tabs > .ds-tab { flex: 1; justify-content: center; margin: 0 0 -1px; padding: 10px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: #475467; font-size: 12.5px; font-weight: 600; }
+.ds-overlay .spp .ds-tabs > .ds-tab[aria-selected='true'] { border-bottom-color: #d6162a; background: transparent; box-shadow: none; color: #d6162a; font-weight: 700; }
+.ds-overlay .spp .ds-tabs > .ds-tab[aria-selected='true'] .ds-tab-label { color: #d6162a; }
+
+/* Details: label over value, two to a row. */
+.spp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; margin: 0; padding: 2px 20px; }
+.spp-facts > div { min-width: 0; padding: 9px 0; border-bottom: 1px solid #f0f1f4; }
+.spp-facts > .spp-wide { grid-column: 1 / -1; }
+.spp-facts > div:last-child { border-bottom: 0; }
+.spp-facts dt { margin-bottom: 2px; color: #667085; font-size: 11.5px; }
+.spp-facts dd { margin: 0; overflow-wrap: anywhere; color: #101828; font-size: 13px; font-weight: 600; }
+
+.spp-part { padding: 12px 20px; }
+.spp > .spp-facts + .spp-part, .spp > .spp-part + .spp-part, .spp > .spp-scroll + .spp-facts { border-top: 1px solid #eaecf0; }
+.spp-head { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: #101828; font-size: 13px; font-weight: 700; }
+.spp-empty { margin: 0; padding: 10px 0; color: #98a2b3; }
+.spp > .spp-empty { padding: 12px 20px; }
+.spp-alert { padding: 8px 20px; color: #b91c1c; }
+
+/* History: one line of what happened, one of why, who and when. */
+.spp-log { margin: 0; padding: 0; list-style: none; }
+.spp-log li { position: relative; padding: 7px 0 7px 16px; }
+.spp-log li + li { border-top: 1px solid #f0f1f4; }
+.spp-log li::before { content: ''; position: absolute; top: 13px; left: 1px; width: 7px; height: 7px; border-radius: 50%; background: #d0d5dd; }
+.spp-log li:first-child::before { background: #d6162a; }
+.spp-log strong { margin-right: 8px; color: #101828; font-weight: 600; }
+.spp-log em { color: #475467; font-style: normal; }
+.spp-log span { display: block; overflow-wrap: anywhere; color: #667085; font-size: 11.5px; }
+
+.spp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.spp-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; }
+.spp-bar .spp-head { margin: 0; }
+
+.spp-scroll { overflow-x: auto; border-top: 1px solid #eaecf0; }
+.ds-overlay .spp .spp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ds-overlay .spp .spp-table :is(th, td) { padding: 7px 6px; text-align: center; vertical-align: middle; }
+.ds-overlay .spp .spp-table :is(th, td):first-child { padding-left: 20px; text-align: left; }
+.ds-overlay .spp .spp-table thead th { color: #667085; font-size: 11px; font-weight: 600; }
+.ds-overlay .spp .spp-table tbody tr { border-top: 1px solid #f0f1f4; }
+.ds-overlay .spp .spp-table tbody th { color: #101828; font-weight: 600; }
+.spp-table small { display: block; color: #98a2b3; font-size: 11px; }
+
+@media (max-width: 560px) {
+  .spp-facts { grid-template-columns: minmax(0, 1fr); }
+}

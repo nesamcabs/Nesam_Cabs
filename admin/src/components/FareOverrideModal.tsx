@@ -25,7 +25,7 @@ export default function FareOverrideModal({ booking, onClose, onDone }: { bookin
     const e: typeof errors = {};
     if (!/^\d+$/.test(fare) || !(n >= 1) || n > 1000000) e.fare = "Enter the fare in whole rupees.";
     else if (n === current && !legacy) e.fare = "This is the current fare.";
-    else if (n < payout) e.fare = `Cannot be below the ₹${payout} agreed with the partner.`;
+    else if (n < payout) e.fare = `Cannot be below the ₹${payout} agreed with the vendor.`;
     if (reason.trim().length < 10) e.reason = "Give a reason of at least 10 characters.";
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -86,7 +86,7 @@ export default function FareOverrideModal({ booking, onClose, onDone }: { bookin
           <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={!!blocker} className="w-full p-2 border border-line rounded-lg text-xs" />
           {errors.reason && <p className="text-[10px] text-red-600 mt-1">{errors.reason}</p>}
         </label>
-        <p className="text-[10px] text-faint">An open marketplace offer is updated to the partner share of the new fare; payouts already agreed with a partner do not change.</p>
+        <p className="text-[10px] text-faint">An open marketplace offer is updated to the vendor share of the new fare; payouts already agreed with a vendor do not change.</p>
       </div>
     </Modal>
   );

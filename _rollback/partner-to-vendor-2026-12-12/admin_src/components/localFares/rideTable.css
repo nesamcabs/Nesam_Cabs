@@ -1,0 +1,11 @@
+/* Local Pickup & Drop and Hourly Rental use the shared fare table (components/RateTable); here only its box. */
+.lfx .lf-ridecard { overflow: hidden; }
+
+/* Hourly Rental: the package hours above the table. A red dot marks an hour that has a rate. */
+.lfx .lf-hourpick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.lfx .lf-hourpick > span { margin-right: 4px; font-size: 12px; font-weight: 700; color: #64748b; }
+.lfx .lf-hourpick button { position: relative; min-width: 44px; height: 34px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--lfx-field, #e2e8f0); background: #fff; font-size: 12.5px; font-weight: 700; color: #111827; }
+.lfx .lf-hourpick button:hover { border-color: var(--lfx-accent, #d6162a); }
+.lfx .lf-hourpick button[data-filled="true"]::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--lfx-accent, #d6162a); }
+.lfx .lf-hourpick button[aria-pressed="true"] { border-color: var(--lfx-accent, #d6162a); background: var(--lfx-accent, #d6162a); color: #fff; }
+.lfx .lf-hourpick button[aria-pressed="true"]::after { background: #fff; }

@@ -1,0 +1,61 @@
+/* The round-trip days sheet: one clean row per day count, the chosen row in the brand colour with a filled radio. */
+.dayspick {
+  position: relative;
+  display: grid;
+  max-height: min(52vh, 380px);
+  margin: 0 -4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dayspick__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line, #eceef1);
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.dayspick__row:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.dayspick__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.dayspick__text b {
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.dayspick__text small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.dayspick__tick {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+  background: #fff;
+}
+.dayspick__row.is-on {
+  background: var(--brand-soft);
+}
+.dayspick__row.is-on .dayspick__text b {
+  color: var(--brand-ink, var(--brand));
+}
+.dayspick__row.is-on .dayspick__tick {
+  border: 6px solid var(--brand);
+}

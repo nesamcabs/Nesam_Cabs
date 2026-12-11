@@ -525,7 +525,7 @@ export default function StaffRoles() {
                     <tr key={log.id} className="hover:bg-slate-50/60">
                       <td title={log.actorId}>
                         <strong>{personOf(log.actorId, log.actorName || reveals.people[log.actorId]?.name)}</strong>
-                        <small>{reveals.people[log.actorId]?.kind || (log.role === "driver" ? "Driver" : log.role === "vendor" ? "NESAM Partner" : "Office")}</small>
+                        <small>{reveals.people[log.actorId]?.kind || (log.role === "driver" ? "Driver" : log.role === "vendor" ? "NESAM Vendor" : "Office")}</small>
                       </td>
                       <td title={log.bookingId}>{log.bookingId ? <BookingLink id={log.bookingId}>{reveals.codes[log.bookingId] || `…${log.bookingId.slice(-6)}`}</BookingLink> : "—"}</td>
                       <td><span className={`stf-status${log.action === "reveal" ? " is-online" : " is-suspended"}`}>{log.action === "reveal" ? "Revealed" : "Denied"}</span></td>

@@ -27,7 +27,7 @@ export function DriverActivityBoard({ onOpen }: { onOpen?: (driverId: string) =>
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input className={inputCls} style={{ maxWidth: 300 }} placeholder="Search name, mobile or Nesam partner" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={inputCls} style={{ maxWidth: 300 }} placeholder="Search name, mobile or Nesam vendor" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button size="sm" icon="refresh-cw" onClick={load}>Refresh</Button>
         <span className="text-[12px] text-muted">Hours: last {data.lookbackDays.hours} days · trips: last {data.lookbackDays.trips} days · score reviews: last {data.lookbackDays.rating} days · settings v{data.settingsVersion}</span>
       </div>

@@ -8,7 +8,7 @@ import InfoTip from "../ui/InfoTip";
 
 type Doc = Record<string, any>;
 const at = (v: unknown) => { const ms = millisOf(v); return ms === null ? "" : refDateTime(new Date(ms)); };
-const SOURCE: Record<string, string> = { accepted: "Accepted by the partner", bid: "Won by bid", office: "Assigned by the office (no automatic penalty)" };
+const SOURCE: Record<string, string> = { accepted: "Accepted by the vendor", bid: "Won by bid", office: "Assigned by the office (no automatic penalty)" };
 
 /**
  * Booking Details → Booking rules & outcome: the claim cutoff, any Needs Attention reason, the partner commitment with the terms
@@ -31,7 +31,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   if (c) {
     const t = c.terms;
     rows.push(
-      ["Partner commitment", `${c.partyName || c.partyId} (${c.party}) · ${SOURCE[c.source] ?? c.source} · ${at((b.partnerCommitment as Doc).at) || refDateTime(new Date(c.atMs))}`],
+      ["Vendor commitment", `${c.partyName || c.partyId} (${c.party}) · ${SOURCE[c.source] ?? c.source} · ${at((b.partnerCommitment as Doc).at) || refDateTime(new Date(c.atMs))}`],
       ["Terms when committed", [
         ...(c.party === "vendor" ? [`Assignment missed: ${t.assignmentMissedPenalty > 0 ? rupee(t.assignmentMissedPenalty) : "no penalty"}`] : []),
         `No-show: ${t.noShowPenalty > 0 ? rupee(t.noShowPenalty) : "no penalty"}`,
@@ -43,7 +43,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
     if (b.assignBy) rows.push(["Assign driver & cab by", at(b.assignBy)]);
   }
   if (failure) {
-    rows.push(["Last partner failure", `${String(failure.label || FAILURE_LABEL[failure.kind as FailureKind] || failure.kind)} · ${failure.partyName || failure.partyId} (${failure.party}) · ${at(failure.at)}`]);
+    rows.push(["Last vendor failure", `${String(failure.label || FAILURE_LABEL[failure.kind as FailureKind] || failure.kind)} · ${failure.partyName || failure.partyId} (${failure.party}) · ${at(failure.at)}`]);
     rows.push(["Failure detail", `${String(failure.detail || "")}${failure.outcome ? ` → ${failure.outcome === "republished" ? "republished" : failure.outcome === "cancelled" ? "closed after the cutoff" : "sent for reassignment"}` : ""}${failure.byName ? ` · by ${failure.byName}` : ""}`]);
   }
   if (penalty) rows.push(["Penalty applied", `${rupee(Number(penalty.amount))} · liable: ${penalty.partyName || penalty.partyId} (${penalty.party}) · ${penalty.failure === "late_arrival" ? LATE_ARRIVAL_LABEL : FAILURE_LABEL[penalty.failure as FailureKind] ?? penalty.failure} · ${at(penalty.at)}`]);

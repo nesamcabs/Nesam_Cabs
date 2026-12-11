@@ -27,7 +27,7 @@ const typeIcon: Record<string, { label: string; color: string; bg: string }> = {
   payout: { label: "Payout", color: "#16A34A", bg: "#F0FDF4" },
   trip: { label: "Trip", color: "#d6162a", bg: "#FEF2F2" },
   alert: { label: "Alert", color: "#DC2626", bg: "#FEF2F2" },
-  vendor: { label: "Nesam Partner", color: "#7C3AED", bg: "#F5F3FF" },
+  vendor: { label: "Nesam Vendor", color: "#7C3AED", bg: "#F5F3FF" },
   driver: { label: "Driver", color: "#2563EB", bg: "#EFF6FF" },
   penalty: { label: "Penalty", color: "#D97706", bg: "#FFFBEB" },
   marketplace: { label: "Marketplace", color: "#D97706", bg: "#FFFBEB" },
@@ -130,7 +130,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
         ...prev.filter((u) => u.type !== "vendor"),
         ...vends.map((v) => ({
           id: v.id,
-          name: `${v.companyName || v.name || "Nesam Partner"} (${v.phone || "Nesam Partner"})`,
+          name: `${v.companyName || v.name || "Nesam Vendor"} (${v.phone || "Nesam Vendor"})`,
           type: "vendor" as const,
         })),
       ]),
@@ -351,7 +351,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
             <div role="group" aria-label="Recipient">
               {(["all", "driver", "customer", "vendor"] as const).map((r) => (
                 <button key={r} type="button" className="ntf-chip" aria-pressed={outboundFilter === r} onClick={() => setOutboundFilter(r)}>
-                  {r === "all" ? "All" : r === "vendor" ? "Nesam Partners" : `${r}s`}
+                  {r === "all" ? "All" : r === "vendor" ? "Nesam Vendors" : `${r}s`}
                 </button>
               ))}
             </div>
@@ -372,7 +372,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
           ) : (
             <div>
               {filteredOutboundNotifs.map((n) => {
-                const role = n.recipientType === "vendor" ? "Nesam Partner" : n.recipientType ? displayName(n.recipientType) : "Everyone";
+                const role = n.recipientType === "vendor" ? "Nesam Vendor" : n.recipientType ? displayName(n.recipientType) : "Everyone";
                 return (
                   <article key={n.id} className="ntf-row ntf-row--sent">
                     <div className="ntf-text">
@@ -406,7 +406,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                     ["admin", "Super Admin"],
                     ["all_drivers", "All Drivers"],
                     ["all_customers", "All Customers"],
-                    ["all_vendors", "All Nesam Partners"],
+                    ["all_vendors", "All Nesam Vendors"],
                     ["single_user", "One person"],
                   ] as const
                 ).map(([id, label]) => (
@@ -497,7 +497,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                     ["alert", "General alert"],
                     ["driver", "Driver compliance"],
                     ["booking", "Booking & trip"],
-                    ["vendor", "Nesam Partner"],
+                    ["vendor", "Nesam Vendor"],
                     ["payment", "Payment & wallet"],
                     ["system", "Maintenance"],
                   ] as const

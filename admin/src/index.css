@@ -1733,6 +1733,21 @@ html { scroll-padding-top: 150px; }
 .ds-fuel { display: inline-block; font-size: 13px; line-height: 1.6; white-space: nowrap; }
 .ds-fuel[data-unknown='true'] { font-weight: 500; color: #8793a5; }
 /* The one compact line of secondary booking facts, and the reason a booking waits in To publish. */
+/* Bookings table: Booking ID and Source in their own plain columns. */
+.ds-bid-cell a, .ds-bid-cell button { font: 600 13px/1.4 var(--font-sans); color: #1f2a3a; }
+.ds-src-inline { font-size: 11px; color: #6b7685; }
+.ds-src-inline strong { font-weight: 600; color: #1f2a3a; }
+.ds-card-ids { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 6px 0 2px; }
+.ds-src-cell strong { display: block; font-size: 13px; font-weight: 600; color: #1f2a3a; }
+.ds-bookings-table .ds-table th, .ds-bookings-table .ds-table td { padding-left: 8px; padding-right: 8px; }
+.ds-src-cell small { display: block; margin-top: 2px; font-size: 11px; color: #6b7685; }
+/* Bookings table TYPE column: a round seal with one letter (B2C = B, Corporate = C, Agent = A); the Corporate seal is filled red. */
+.ds-seal-cell { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.ds-seal-cell .ds-src-cell { text-align: left; }
+.ds-seal { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--color-brand-line); background: var(--color-brand-soft); color: var(--color-brand); font: 700 13px/1 var(--font-sans); display: flex; align-items: center; justify-content: center; }
+.ds-seal::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1px dashed var(--color-brand-line); }
+.ds-seal-cell[data-type="corporate"] .ds-seal { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+.ds-seal-cell[data-type="corporate"] .ds-seal::after { border-color: rgba(255, 255, 255, .55); }
 .ds-route-cell .ds-route-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
 .ds-hold { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: normal; }
 .ds-hold[data-tone='red'] { color: #a71f2b; }

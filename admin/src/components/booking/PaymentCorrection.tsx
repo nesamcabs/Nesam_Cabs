@@ -18,7 +18,7 @@ const msg = (e: unknown, fallback: string) => (e instanceof ActionError ? e.mess
 const KINDS: { kind: CorrectionKind; label: string; hint: string; partnerOnly?: boolean }[] = [
   { kind: "paid_to_company", label: "Customer paid NESAM directly", hint: "The customer paid the office (UPI, bank or cash), not the driver. The driver's cash is given back in their wallet.", partnerOnly: true },
   { kind: "recorded_in_error", label: "Recorded in error (not received)", hint: "Nobody received this money. The customer owes it again; the driver's cash is given back.", partnerOnly: true },
-  { kind: "method_changed", label: "Paid another way", hint: "The driver or partner received it, but by another method (e.g. UPI, not cash).", partnerOnly: true },
+  { kind: "method_changed", label: "Paid another way", hint: "The driver or vendor received it, but by another method (e.g. UPI, not cash).", partnerOnly: true },
   { kind: "amount_corrected", label: "Wrong amount", hint: "The amount recorded was wrong. The right amount is recorded in its place." },
   { kind: "duplicate_entry", label: "Duplicate entry", hint: "The same money was recorded twice. This copy is reversed." },
   { kind: "dispute", label: "Disputed: hold and check", hint: "The customer and the driver disagree. The receipt is flagged; nothing moves until you correct it." },
@@ -100,7 +100,7 @@ export function CorrectPaymentDialog({ booking, row, rows, onClose, onDone }: { 
           </Field>
         )}
         <Field label="Reason" required><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className={inputCls} placeholder="What happened, and how it was checked" /></Field>
-        <p className="text-xs text-muted">The original receipt is kept and marked corrected. The driver or partner wallet changes only by a new correction entry. Issued GST invoices do not change.</p>
+        <p className="text-xs text-muted">The original receipt is kept and marked corrected. The driver or vendor wallet changes only by a new correction entry. Issued GST invoices do not change.</p>
         {error && <Notice tone="error">{error}</Notice>}
       </div>
     </Modal>

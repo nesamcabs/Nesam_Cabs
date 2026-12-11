@@ -12,6 +12,9 @@ import { FUEL_NOT_SPECIFIED, differingVehicleFuel, requestedFuelOf } from "../..
 import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
+import { BRAND_LOOK } from "../../domain/brandLook";
+import { getBookingSource } from "../../domain/bookingSource";
+import { CUSTOMER_TYPE_LABEL, customerTypeNote, customerTypeOf, paymentModeOf } from "../../domain/bookingType";
 import ReportingTime from "./ReportingTime";
 import ContactReveal from "./ContactReveal";
 import { useBookingDistricts } from "../../hooks/useBookingDistricts";
@@ -32,7 +35,52 @@ export function DateCell({ b }: { b: Booking }) {
   );
 }
 
-export function RouteCell({ b }: { b: Booking }) {
+/** Booking ID alone in its own column (Bookings table). */
+export function BookingIdCell({ b }: { b: Booking }) {
+  return (
+    <div className="ds-bid-cell" title={bookingRef(b)}>
+      <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink>
+    </div>
+  );
+}
+
+/** Where the booking came from, as plain text: site / agent name, then the channel in small grey. */
+export function SourceCell({ b }: { b: Booking }) {
+  const agent = (b as Booking & { agentCode?: string }).agentCode;
+  const name = agent ? `Agent ${agent}` : BRAND_LOOK[getBookingSource(b)].name;
+  return (
+    <div className="ds-src-cell">
+      <strong>{name}</strong>
+      <small>{bookingSourceLabel(b)}</small>
+    </div>
+  );
+}
+
+/** Who is buying: B2C / Corporate / Agent in bold, then how it is paid in small grey (same look as the Source column). */
+export function CustomerTypeCell({ b }: { b: Booking }) {
+  const type = customerTypeOf(b);
+  const note = customerTypeNote(b);
+  return (
+    <div className="ds-seal-cell" data-type={type}>
+      <span className="ds-seal" aria-hidden="true">{CUSTOMER_TYPE_LABEL[type].charAt(0)}</span>
+      <div className="ds-src-cell">
+        <strong>{CUSTOMER_TYPE_LABEL[type]}</strong>
+        <small>{paymentModeOf(b)}</small>
+        {note && <small>{note}</small>}
+      </div>
+    </div>
+  );
+}
+
+/** The same facts on one line, for cards and lists: "People Taxi · Website" (no pill, no logo). */
+export function SourceInline({ b }: { b: Booking }) {
+  const agent = (b as Booking & { agentCode?: string }).agentCode;
+  const name = agent ? `Agent ${agent}` : BRAND_LOOK[getBookingSource(b)].name;
+  return <span className="ds-src-inline"><strong>{name}</strong> · {bookingSourceLabel(b)}</span>;
+}
+
+/** split: the Booking ID and source sit in their own columns, so the route cell leaves them out. */
+export function RouteCell({ b, split = false }: { b: Booking; split?: boolean }) {
   const from = placeParts(b.pickup);
   const to = placeParts(b.drop);
   const areas = [from.area, to.area].filter(Boolean).join(" → ");
@@ -49,14 +97,19 @@ export function RouteCell({ b }: { b: Booking }) {
       {!tour && districts && districts !== places ? <small>{places}</small> : null}
       {tour && <small>{(b.itinerary?.length ?? 0) - 2} stop{(b.itinerary?.length ?? 0) - 2 === 1 ? "" : "s"} between pickup and drop</small>}
       {/* Secondary facts on one compact line; the rest is in Details and in search. */}
-      <div className="ds-route-meta">
-        <small title={bookingRef(b)} style={{ marginTop: 0 }}>
-          <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> <i>{bookingSourceLabel(b)}</i>{areas ? ` · ${areas}` : ""}
-        </small>
-        {/* Which customer website the booking came from (One Way Car Rentals / People Taxi). */}
-        <BookingSourceBadge booking={b} size="sm" />
-        <PriorityTag b={b} />
-      </div>
+      {split ? (
+        areas ? <small>{areas}</small> : null
+      ) : (
+        <div className="ds-route-meta">
+          <small title={bookingRef(b)} style={{ marginTop: 0 }}>
+            <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> <i>{bookingSourceLabel(b)}</i>{areas ? ` · ${areas}` : ""}
+          </small>
+          {/* Which customer website the booking came from (One Way Car Rentals / People Taxi). */}
+          <BookingSourceBadge booking={b} size="sm" />
+          <PriorityTag b={b} />
+        </div>
+      )}
+      {split && <PriorityTag b={b} />}
       <AutoPublishHold b={b} />
     </div>
   );
@@ -166,7 +219,7 @@ export function PayoutCell({ b, market, stage }: { b: Booking; market?: Marketpl
 function partnerOf(b: Booking, data: OfficeData) {
   if (b.assignedVendorId) {
     const v = data.vendorById.get(b.assignedVendorId);
-    return { name: b.assignedVendorName || v?.companyName || v?.name || "Nesam Partner", role: "Nesam Partner", id: b.assignedVendorId, phone: v?.phone || "" };
+    return { name: b.assignedVendorName || v?.companyName || v?.name || "Nesam Vendor", role: "Nesam Vendor", id: b.assignedVendorId, phone: v?.phone || "" };
   }
   if (b.assignedDriverId) {
     const d = data.driverById.get(b.assignedDriverId);
@@ -177,7 +230,7 @@ function partnerOf(b: Booking, data: OfficeData) {
 
 export function AcceptedByCell({ b, data }: { b: Booking; data: OfficeData }) {
   const p = partnerOf(b, data);
-  if (!p) return <><strong>Not accepted</strong><small>Partner allocation pending</small></>;
+  if (!p) return <><strong>Not accepted</strong><small>Vendor allocation pending</small></>;
   const at = toDate((b as { acceptedAt?: never }).acceptedAt) ?? toDate((b as { assignedVendorAt?: never }).assignedVendorAt);
   return (
     <>
@@ -232,17 +285,17 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
     <>
       <div className="ds-expand">
         <section>
-          <h3>Partner &amp; acceptance</h3>
+          <h3>Vendor &amp; acceptance</h3>
           <dl>
-            {row("Partner", p?.name ?? "Not accepted")}
+            {row("Vendor", p?.name ?? "Not accepted")}
             {row("Role / ID", p ? `${p.role} · ${bookingPartnerCode(b, data.vendorById, data.driverById)}` : "Not allocated")}
             {row("Mobile", p?.phone || "Contact not available")}
             {row("Accepted", p ? (at ? refDateTime(at) : "Acceptance time not recorded") : "Not accepted")}
           </dl>
           {p?.phone ? (
-            <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(p.phone)}>Call partner</a>
+            <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(p.phone)}>Call vendor</a>
           ) : (
-            <Button size="sm" disabled>Call partner</Button>
+            <Button size="sm" disabled>Call vendor</Button>
           )}
         </section>
         <section>

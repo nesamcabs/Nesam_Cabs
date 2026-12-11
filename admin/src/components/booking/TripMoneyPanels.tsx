@@ -59,7 +59,7 @@ export function PricingPanel({ booking }: { booking: Booking }) {
               {booking.timePackage.upgraded && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Upgraded</dt><dd className="font-semibold text-ink">To {booking.timePackage.finalLabel ?? booking.timePackage.upgradeLabel}{booking.timePackage.revisedFare ? ` · revised estimate ${rupees(booking.timePackage.revisedFare)}` : ""}</dd></div>}
             </>
           )}
-          {p.partner && <div><dt className="text-xs font-semibold text-muted uppercase">Normal partner payout (quote)</dt><dd className="font-semibold text-ink">{rupees(p.partner.basePaise / 100)}</dd></div>}
+          {p.partner && <div><dt className="text-xs font-semibold text-muted uppercase">Normal vendor payout (quote)</dt><dd className="font-semibold text-ink">{rupees(p.partner.basePaise / 100)}</dd></div>}
         </dl>
       )}
       {p && p.gates?.length > 0 && (
@@ -169,8 +169,8 @@ export function SettlementPanel({ booking, canFinance }: { booking: Booking; can
   if (s === null) {
     return (
       <section className="bg-white rounded-xl border border-line p-4 text-sm text-muted">
-        <h3 className="text-[15px] font-bold text-ink mb-1">Partner settlement</h3>
-        No payout is due yet. It is created once the customer’s invoice is fully paid and the partner’s entitlement exceeds what they collected themselves.
+        <h3 className="text-[15px] font-bold text-ink mb-1">Vendor settlement</h3>
+        No payout is due yet. It is created once the customer’s invoice is fully paid and the vendor’s entitlement exceeds what they collected themselves.
       </section>
     );
   }
@@ -192,7 +192,7 @@ export function SettlementPanel({ booking, canFinance }: { booking: Booking; can
   return (
     <section className="bg-white rounded-xl border border-line p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-[15px] font-bold text-ink">Partner settlement</h3>
+        <h3 className="text-[15px] font-bold text-ink">Vendor settlement</h3>
         <span className={`text-xs font-bold px-2 py-0.5 rounded border ${s.status === "Paid" ? "bg-emerald-50 border-emerald-300 text-emerald-800" : overdue ? "bg-red-50 border-red-300 text-red-700" : "bg-amber-50 border-amber-300 text-amber-800"}`}>
           {s.status}{overdue ? " · overdue" : ""}
         </span>
@@ -208,7 +208,7 @@ export function SettlementPanel({ booking, canFinance }: { booking: Booking; can
         </div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Due</dt><dd className="font-semibold text-ink">{when(s.dueAt)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Entitlement</dt><dd>{rupees(s.entitlement)}</dd></div>
-        <div><dt className="text-xs font-semibold text-muted uppercase">Collected by partner</dt><dd>− {rupees(s.collectedByPartner)}</dd></div>
+        <div><dt className="text-xs font-semibold text-muted uppercase">Collected by vendor</dt><dd>− {rupees(s.collectedByPartner)}</dd></div>
         {s.reference && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Transfer reference</dt><dd className="font-semibold">{s.reference}</dd></div>}
       </dl>
       {s.hold && <Notice tone="warn"><div className="text-xs"><strong>On hold:</strong> {s.hold.reason} · owner {displayName(s.hold.owner)} · resolve by {when(s.hold.deadline)}. The original due time is kept.</div></Notice>}

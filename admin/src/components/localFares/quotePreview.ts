@@ -67,7 +67,7 @@ export function testQuote(i: TestInput): TestResult {
     const partner = resolveRule(i.fares, i.brand, "partner", i.cls, target);
     const noRate = i.cls === "auto" || i.cls === "bike" ? "it is not offered to customers here" : "bookings use the city fares";
     if (!customer) return { ok: false, message: `No ${i.vehicle} customer fare is set for this area, so ${noRate}.` };
-    if (!partner) return { ok: false, message: `Set the ${i.vehicle} partner payout too. Until then ${noRate}.` };
+    if (!partner) return { ok: false, message: `Set the ${i.vehicle} vendor payout too. Until then ${noRate}.` };
     const a = s.additional;
     // "Route has toll": the mapped amount of a route from this area, else the fallback amount.
     const mapped = a.corridors.find((c) => c.fromPin === i.pin || c.toPin === i.pin);

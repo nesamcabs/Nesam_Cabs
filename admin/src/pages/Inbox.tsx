@@ -46,7 +46,7 @@ const CHANNELS: ReadonlyArray<{ id: Chan | "all"; label: string }> = [
   { id: "all", label: "All" }, { id: "app", label: "App" }, { id: "website", label: "Website" }, { id: "ai", label: "AI chat" },
 ];
 const CHAN_LABEL: Record<Chan, string> = { app: "APP", website: "WEBSITE", ai: "AI CHAT" };
-const FROM_LABEL: Record<From, string> = { customer: "Customer", driver: "Driver", partner: "Partner" };
+const FROM_LABEL: Record<From, string> = { customer: "Customer", driver: "Driver", partner: "Vendor" };
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [{ id: "todo", label: "To do" }, { id: "mine", label: "Mine" }, { id: "done", label: "Done" }, { id: "all", label: "All" }];
 const VIEWS: ReadonlyArray<{ id: View; label: string; icon: "message-square" | "layout-grid" | "sparkles" }> = [
   { id: "chat", label: "Chat", icon: "message-square" }, { id: "board", label: "Board", icon: "layout-grid" }, { id: "focus", label: "Focus", icon: "sparkles" },
@@ -461,7 +461,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
             {Soon()}
           </div>
           <select className="ib-from" value={from} onChange={(e) => setFrom(e.target.value as From | "all")} aria-label="Who wrote">
-            <option value="all">Everyone</option><option value="customer">Customers</option><option value="driver">Drivers</option><option value="partner">Partners</option>
+            <option value="all">Everyone</option><option value="customer">Customers</option><option value="driver">Drivers</option><option value="partner">Vendors</option>
           </select>
           <input className="ib-search" placeholder="Search name, phone, booking ID…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
         </div>

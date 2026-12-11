@@ -15,7 +15,7 @@ export interface LocalVehicle { cls: LocalClass; name: string; subtitle: string 
 function nightRow(party: Party, night: CommonNight, service: "Local" | "Local Rental", ownPercent: number, ownPartnerPercent = 0): RateRow {
   return {
     key: `${party}:night`,
-    label: party === "customer" ? "Night allowance" : "Partner night allowance",
+    label: party === "customer" ? "Night allowance" : "Vendor night allowance",
     unit: "₹",
     info: { title: "Night allowance", how: "For a pickup between 11 PM and 6 AM. Change it in Extra charges → Night allowance." },
     cell: (cls) => {
@@ -48,11 +48,11 @@ export const tidyName = (s: string) => s.replace(/\b(suv|muv)\b/gi, (w) => w.toU
 
 /** The rate rows of one side of a Local ride fare, in the order they are shown. */
 const RIDE_ROWS: { field: LocalRuleField; customer: string; partner: string; unit: string; integer?: boolean }[] = [
-  { field: "minimumFare", customer: "Min fare", partner: "Partner min payout", unit: "₹" },
-  { field: "includedKm", customer: "Included km", partner: "Partner included km", unit: "km" },
-  { field: "extraPerKm", customer: "Price per extra km", partner: "Partner pay per extra km", unit: "₹/km" },
-  { field: "freeWaitMins", customer: "Free waiting", partner: "Partner free waiting", unit: "min", integer: true },
-  { field: "waitPerMin", customer: "Waiting charge", partner: "Partner waiting pay", unit: "₹/min" },
+  { field: "minimumFare", customer: "Min fare", partner: "Vendor min payout", unit: "₹" },
+  { field: "includedKm", customer: "Included km", partner: "Vendor included km", unit: "km" },
+  { field: "extraPerKm", customer: "Price per extra km", partner: "Vendor pay per extra km", unit: "₹/km" },
+  { field: "freeWaitMins", customer: "Free waiting", partner: "Vendor free waiting", unit: "min", integer: true },
+  { field: "waitPerMin", customer: "Waiting charge", partner: "Vendor waiting pay", unit: "₹/min" },
 ];
 
 /** Local Pickup & Drop: the same table as One Way — vehicles across the top, "Customer pays" and "Partner gets" together. */
@@ -113,7 +113,7 @@ export function RideTable({ context, vehicles, levels, tab, canEdit, night, ownN
   return (
     // A scroll over the box being typed in must not change its price.
     <div className="fm-card fm-card--plain fm-card--nohead lf-ridecard" onWheel={(e) => { if (e.target instanceof HTMLInputElement) e.target.blur(); }}>
-      <RateTable label="Local rates" columns={columns} groups={[side("customer", "Customer pays"), side("partner", "Partner gets"), source]}
+      <RateTable label="Local rates" columns={columns} groups={[side("customer", "Customer pays"), side("partner", "Vendor gets"), source]}
         disabled={!canEdit} minWidth={340 + vehicles.length * 92} />
     </div>
   );
@@ -128,10 +128,10 @@ const RENTAL_ROWS: Record<Party, { field: RentalRowField; label: string; unit: s
     { field: "extraHourRate", label: "Price per extra hour", unit: "₹/hr" },
   ],
   partner: [
-    { field: "partnerPayout", label: "Partner payout", unit: "₹" },
-    { field: "partnerIncludedKm", label: "Partner included km", unit: "km" },
-    { field: "partnerExtraKmRate", label: "Partner pay per extra km", unit: "₹/km" },
-    { field: "partnerExtraHourRate", label: "Partner pay per extra hour", unit: "₹/hr" },
+    { field: "partnerPayout", label: "Vendor payout", unit: "₹" },
+    { field: "partnerIncludedKm", label: "Vendor included km", unit: "km" },
+    { field: "partnerExtraKmRate", label: "Vendor pay per extra km", unit: "₹/km" },
+    { field: "partnerExtraHourRate", label: "Vendor pay per extra hour", unit: "₹/hr" },
   ],
 };
 
@@ -200,7 +200,7 @@ export function RentalTable({ context, vehicles, levels, tab, canEdit, night, se
         ))}
       </div>
       <div className="fm-card fm-card--plain fm-card--nohead lf-ridecard" onWheel={(e) => { if (e.target instanceof HTMLInputElement) e.target.blur(); }}>
-        <RateTable label={`${selectedHours} hour rental rates`} columns={columns} groups={[side("customer", "Customer pays"), side("partner", "Partner gets"), source]}
+        <RateTable label={`${selectedHours} hour rental rates`} columns={columns} groups={[side("customer", "Customer pays"), side("partner", "Vendor gets"), source]}
           disabled={!canEdit} minWidth={340 + vehicles.length * 92} />
       </div>
     </div>

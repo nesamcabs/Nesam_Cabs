@@ -308,7 +308,7 @@ export function markPayoutPaid(p: PayoutRequest, utr: string, actorId: string) {
 
 /** Rejecting releases the reserved amount back to the partner's balance (server-side). */
 export function rejectPayout(p: PayoutRequest, reason: string, actorId: string) {
-  if (!reason.trim()) return Promise.reject(new PayoutActionError("Enter the reason so the partner knows why."));
+  if (!reason.trim()) return Promise.reject(new PayoutActionError("Enter the reason so the vendor knows why."));
   return updatePayout(p, OPEN_PAYOUT_STATES, {
     status: "Rejected",
     adminNote: reason.trim().slice(0, 300),

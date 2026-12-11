@@ -13,7 +13,7 @@ interface Data {
   limit: number; ownLimit: number | null; off: boolean; rulesOn: boolean;
 }
 
-const WHY = { "new-login": "signed in on another phone", office: "logged out by office", vendor: "logged out by the Nesam Partner" } as const;
+const WHY = { "new-login": "signed in on another phone", office: "logged out by office", vendor: "logged out by the Nesam Vendor" } as const;
 const message = (e: unknown) => (e instanceof ActionError ? e.message : "Not done. Check your connection and try again.");
 
 /** Profile → Login devices: the phones an ID is signed in on, and the office's controls over them. */

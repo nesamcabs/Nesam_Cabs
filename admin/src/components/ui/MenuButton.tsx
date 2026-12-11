@@ -17,6 +17,9 @@ interface MenuButtonProps {
   buttonLabel?: string;
   /** Compact "⋮" trigger for tight action cells. */
   iconOnly?: boolean;
+  /** A red main-action button (with its icon) instead of the quiet "More" one, e.g. a header "+ Add". */
+  primary?: boolean;
+  icon?: IconName;
 }
 
 /**
@@ -24,7 +27,7 @@ interface MenuButtonProps {
  * clipped by the table's scroll viewport nor hidden behind the sticky Actions cells of the rows below (each of those is its own
  * layer inside the table); it closes on outside press, Escape, scroll and resize.
  */
-export default function MenuButton({ label, items, buttonLabel = "More", iconOnly }: MenuButtonProps) {
+export default function MenuButton({ label, items, buttonLabel = "More", iconOnly, primary, icon }: MenuButtonProps) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -75,8 +78,8 @@ export default function MenuButton({ label, items, buttonLabel = "More", iconOnl
 
   return (
     <>
-      <button ref={trigger} type="button" className={`ds-btn ds-btn-sm ${iconOnly ? "ds-btn-ghost ds-btn-icon" : "ds-btn-secondary"}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={iconOnly ? buttonLabel : undefined} onClick={toggle}>
-        {iconOnly ? <Icon name="ellipsis-vertical" size={15} /> : <>{buttonLabel}<Icon name="chevron-down" size={13} /></>}
+      <button ref={trigger} type="button" className={primary ? "ds-btn ds-btn-primary" : `ds-btn ds-btn-sm ${iconOnly ? "ds-btn-ghost ds-btn-icon" : "ds-btn-secondary"}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={iconOnly ? buttonLabel : undefined} onClick={toggle}>
+        {iconOnly ? <Icon name="ellipsis-vertical" size={15} /> : <>{icon && <Icon name={icon} size={15} />}{buttonLabel}<Icon name="chevron-down" size={13} /></>}
       </button>
       {open && createPortal(
         <div ref={panel} role="menu" aria-label={label} className="ds-menu" style={{ top: pos.top, right: pos.right }} onKeyDown={onPanelKey}>

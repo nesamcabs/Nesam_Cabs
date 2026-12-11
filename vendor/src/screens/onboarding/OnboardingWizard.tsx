@@ -156,7 +156,7 @@ Please update: ${flagged.map((s) => SECTION_LABELS[s]).join(', ')}. Then resubmi
   ) : null;
   const links = (
     <View style={[styles.links, step === 3 && styles.linksFoot]}>
-      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
+      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call vendor support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
         <Ionicons name="call-outline" size={15} color={colors.primary} />
         <Text style={[styles.linkText, { color: colors.primary }]}>{SUPPORT.display}</Text>
       </Pressable>
@@ -829,7 +829,7 @@ function ReviewStep({ record, onBack, intro }: { record: VendorRecord; onBack: (
         callFunction('acceptLegalDocuments', {
           role: 'vendor', confirmed: true, source: 'vendor_signup', device: { platform: Platform.OS },
           accept: [{ key: 'terms_vendor', version: termsVersion }],
-          checkboxText: 'Read the Partner Agreement to the end and tapped Accept.',
+          checkboxText: 'Read the Vendor Agreement to the end and tapped Accept.',
         }).catch(noop);
       }
       // The vendors/{uid} listener re-routes to AccountStatusScreen (PENDING_APPROVAL).

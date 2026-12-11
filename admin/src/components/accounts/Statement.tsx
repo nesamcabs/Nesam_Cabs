@@ -63,7 +63,7 @@ export function statementLines(account: AccountRef, ledger: LedgerEntry[], regis
   return { lines, deposit };
 }
 
-const word = (n: number, partner: boolean) => (n > 0 ? (partner ? "Receivable from partner" : "Receivable") : n < 0 ? (partner ? "Payable to partner" : "Payable") : "Settled");
+const word = (n: number, partner: boolean) => (n > 0 ? (partner ? "Receivable from vendor" : "Receivable") : n < 0 ? (partner ? "Payable to vendor" : "Payable") : "Settled");
 
 const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 
@@ -143,7 +143,7 @@ export default function Statement({ account, code, picker, summary = false }: { 
 
   if (picker) {
     // Positive balance (owed to NESAM) is the normal case, so only the other direction is spelt out in the table.
-    const balance = (n: number) => <>{rupee(Math.abs(n))}{n < 0 && <small>{partner ? "Payable to partner" : "Payable"}</small>}</>;
+    const balance = (n: number) => <>{rupee(Math.abs(n))}{n < 0 && <small>{partner ? "Payable to vendor" : "Payable"}</small>}</>;
     const figure = (label: string, value: number, side?: boolean) => (
       <div><dt>{label}</dt><dd>{rupee(Math.abs(value))}</dd>{side && <small>{word(value, partner)}</small>}</div>
     );
@@ -197,14 +197,14 @@ export default function Statement({ account, code, picker, summary = false }: { 
   if (!ready) return waiting;
   return (
     <>
-      {partner && <span className="ds-eyebrow">PARTNER ACCOUNT</span>}
+      {partner && <span className="ds-eyebrow">VENDOR ACCOUNT</span>}
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div><strong className="text-[15px] text-ink">{partner ? "Monthly statement" : "Full account statement"}</strong><p className="text-[12px] text-muted">{displayName(account.name)} · {code} · {month}</p></div>
         <div className="flex gap-2">{exportButtons}</div>
       </div>
       <div className="flex flex-wrap items-end gap-4 mb-3">
         <label className="ds-field"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>
-        <span className="text-[11px] text-muted">{partner ? "Debit: partner owes NESAM · Credit: NESAM owes partner" : "Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate."}</span>
+        <span className="text-[11px] text-muted">{partner ? "Debit: vendor owes NESAM · Credit: NESAM owes vendor" : "Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate."}</span>
       </div>
       <dl className="ds-facts mb-3" data-cols={4}>
         <div><dt>OPENING BALANCE</dt><dd>{rupee(Math.abs(opening))} · {word(opening, partner)}</dd></div>
@@ -237,7 +237,7 @@ export default function Statement({ account, code, picker, summary = false }: { 
           <tr><td>{month}-{last}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{rupee(Math.abs(closing))} · {word(closing, partner)}</td></tr>
         </tbody>
       </DataTable>
-      <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="About this statement" how={<>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</>} /></div>
+      <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="About this statement" how={<>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original vendor / trip reference. PDF opens the desktop print dialog; select Save as PDF.</>} /></div>
       {forms}
     </>
   );

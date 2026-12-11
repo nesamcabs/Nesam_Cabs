@@ -113,7 +113,7 @@ export function PayOnline({ trip, prefill, autoStart = false, advance = false, o
       <Button title={`Pay ${formatINR(due)} online`} icon="credit-card" loading={busy} onPress={() => void start()} />
       <Text style={styles.fine}>UPI, cards, net banking and wallets · Secured by Razorpay</Text>
       {msg ? <Notice tone={msg.tone} message={msg.text} style={{ marginTop: space.sm }} /> : null}
-      <Modal visible={!!order} animationType="slide" onRequestClose={() => setOrder(null)} statusBarTranslucent>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={!!order} animationType="slide" onRequestClose={() => setOrder(null)} statusBarTranslucent>
         <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
           <View style={styles.bar}>
             <Text style={styles.barTitle}>Secure payment</Text>

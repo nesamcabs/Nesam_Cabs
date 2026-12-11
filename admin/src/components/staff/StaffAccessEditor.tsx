@@ -828,7 +828,7 @@ export default function StaffAccessEditor({
                       <span className="sfe-tag">Master only</span>
                     </div>
                     <div>
-                      <span><label htmlFor="sfe-margin">View Nesam Partner margin</label></span>
+                      <span><label htmlFor="sfe-margin">View Nesam Vendor margin</label></span>
                       <input id="sfe-margin" type="checkbox" checked={d.matrix.sensitive.vendorPayout === true} onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
                     </div>
                     <div>
@@ -860,7 +860,7 @@ export default function StaffAccessEditor({
 
                 {/* Account Controls Matrix */}
                 <section>
-                  <h3 className="sfe-band">Account Controls (Driver / Nesam Partner / Vehicle)</h3>
+                  <h3 className="sfe-band">Account Controls (Driver / Nesam Vendor / Vehicle)</h3>
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead>

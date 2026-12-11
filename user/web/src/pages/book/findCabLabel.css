@@ -1,29 +1,82 @@
-/* "Find Cab" on the home booking form: People Taxi blue, white cab inside a soft radar pulse. Scoped to the form's submit button. */
-html body .bf .bf-submit.bf-submit--findcab { background: var(--brand); background-image: none; color: #fff; }
-html body .bf .bf-submit.bf-submit--findcab:hover:not(:disabled) { background: var(--brand-press); }
-html body .bf .bf-submit.bf-submit--findcab:focus-visible { outline: 3px solid rgb(21 94 239 / .45); outline-offset: 2px; }
+/* "Find Cab" on the home booking form: a narrow white pin label with brand-coloured text and icon. A short ring of light runs round
+   its edge. Scoped to the form's Find Cab button only (Local's "See fares" is untouched). The button keeps its own submit handler,
+   validation and states; the ring and the pointer are decoration. Delete these rules to go back to a plain button. */
+@property --fc-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 
-.bf-findcab { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+html body .bf.bf .bf-submit.bf-submit--findcab {
+  --fc-edge: color-mix(in srgb, var(--brand, #d71920) 30%, transparent);
+  position: relative !important;
+  overflow: visible !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: min(214px, 100%) !important;
+  margin: 0 auto 8px !important;
+  justify-self: center !important;
+  border: 1.5px solid var(--fc-edge) !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  background-image: none !important;
+  color: var(--brand, #d71920) !important;
+  box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--brand, #d71920) 45%, transparent) !important;
+  filter: none !important;
+  transform: none !important;
+  animation: none !important;
+  letter-spacing: 0 !important;
+}
+html body .bf.bf .bf-submit.bf-submit--findcab:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--brand, #d71920) 45%, transparent) !important;
+  background: #fff !important;
+  color: var(--brand-press, var(--brand, #d71920)) !important;
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--brand, #d71920) 55%, transparent) !important;
+}
+html body .bf.bf .bf-submit.bf-submit--findcab:active:not(:disabled) { transform: scale(.97) !important; }
+html body .bf.bf .bf-submit.bf-submit--findcab:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand, #d71920) 35%, transparent); outline-offset: 3px; }
+html body .bf.bf .bf-submit.bf-submit--findcab:disabled { opacity: .6 !important; }
 
-/* The icon area: the rings grow to 1.3 × 30px = 39px, so they always stay inside this 40px box (no layout change, no overlap). */
-.bf-findcab__radar { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-block: -10px; pointer-events: none; }
-/* (The negative margin lets the 40px ring area sit inside the button padding, so the button keeps its existing height.) */
-.bf-findcab__cab { position: relative; z-index: 1; display: block; color: #fff; }
-.bf-findcab__ring {
-  position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-sizing: border-box;
-  border: 1.5px solid rgb(224 236 255 / .95); border-radius: 50%; pointer-events: none;
-  opacity: 0; transform: scale(.65); will-change: transform, opacity;
-  animation: bf-findcab-radar 2.4s cubic-bezier(.25, .6, .35, 1) infinite;
+/* The light that runs round the edge */
+html body .bf.bf .bf-submit.bf-submit--findcab::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  padding: 2.5px;
+  border-radius: 14px;
+  pointer-events: none;
+  background: conic-gradient(from var(--fc-a), transparent 0 55%, color-mix(in srgb, var(--brand, #d71920) 25%, transparent) 70%, var(--brand, #d71920) 92%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: bf-findcab-trace 2.4s linear infinite;
 }
-.bf-findcab__ring:nth-child(2) { animation-delay: .8s; }
-.bf-findcab__ring:nth-child(3) { animation-delay: 1.6s; }
-@keyframes bf-findcab-radar {
-  0% { opacity: 0; transform: scale(.65); }
-  15% { opacity: .7; }
-  100% { opacity: 0; transform: scale(1.3); }
+html body .bf.bf .bf-submit.bf-submit--findcab:disabled::before { animation: none; opacity: 0; }
+@keyframes bf-findcab-trace { to { --fc-a: 360deg; } }
+
+/* The pointer under the label (a turned square with two edges), like a map pin's label */
+html body .bf.bf .bf-submit.bf-submit--findcab::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute;
+  inset: auto;
+  left: 50%;
+  bottom: -8.5px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-right: 1.5px solid var(--fc-edge);
+  border-bottom: 1.5px solid var(--fc-edge);
+  border-radius: 0 0 3px 0;
+  background: #fff !important;
+  background-image: none !important;
+  transform: rotate(45deg) !important;
+  animation: none !important;
+  pointer-events: none;
 }
-/* Reduced motion: a still icon with one quiet ring. */
+
+.bf-findcab { position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.bf-findcab__radar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; pointer-events: none; }
+.bf-findcab__cab { display: block; color: var(--brand, #d71920); }
+
+/* Reduced motion: the ring stays still */
 @media (prefers-reduced-motion: reduce) {
-  .bf-findcab__ring { animation: none; opacity: 0; transform: none; }
-  .bf-findcab__ring:first-child { opacity: .55; }
+  html body .bf.bf .bf-submit.bf-submit--findcab::before { animation: none; }
 }

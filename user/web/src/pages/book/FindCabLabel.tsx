@@ -1,5 +1,5 @@
-// The home booking form's main action: "Find Cab", with a cab inside a gentle radar pulse before it.
-// Presentation only: the button around it keeps its own submit handler, validation and states. The pulse is decorative.
+// The home booking form's main action: "Find Cab", with a small cab icon before it.
+// Presentation only: the button around it keeps its own submit handler, validation and states. The look (white pin label) is in findCabLabel.css.
 import { useT } from '@/i18n';
 import './findCabLabel.css';
 
@@ -8,11 +8,8 @@ export function FindCabLabel() {
   return (
     <span className="bf-findcab">
       <span className="bf-findcab__radar" aria-hidden="true">
-        <span className="bf-findcab__ring" />
-        <span className="bf-findcab__ring" />
-        <span className="bf-findcab__ring" />
         {/* Front view of a taxi: roof sign, body with windscreen, headlights, wheels. */}
-        <svg className="bf-findcab__cab" viewBox="0 0 24 24" width="20" height="20" focusable="false">
+        <svg className="bf-findcab__cab" viewBox="0 0 24 24" width="22" height="22" focusable="false">
           <path fill="currentColor" d="M9.6 2.8h4.8a.9.9 0 0 1 .9.9v1.5H8.7V3.7a.9.9 0 0 1 .9-.9Z" />
           <path
             fill="currentColor"

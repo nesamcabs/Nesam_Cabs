@@ -290,7 +290,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const navGroups: { title: string; items: NavItem[] }[] = [
     // These four follow the Brand / Service choice above them, so they sit right under it.
     { title: "For this brand & service", items: [
-      { key: "base", label: "Fares", hint: "Customer price, partner pay and CNG", icon: "calculator", on: !inlineKind && tab === "Brand & service fares" && !extrasOpen, go: () => { if (extrasOpen) toggleExtras(false); changeTab("Brand & service fares"); } },
+      { key: "base", label: "Fares", hint: "Customer price, vendor pay and CNG", icon: "calculator", on: !inlineKind && tab === "Brand & service fares" && !extrasOpen, go: () => { if (extrasOpen) toggleExtras(false); changeTab("Brand & service fares"); } },
       { key: "extras", label: "Extra charges", hint: "Night allowance, base fare, strike out price and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
       { key: "tax", label: "GST & tax", hint: "How GST is worked out and shown", icon: "files", on: !inlineKind && tab === "GST calculation", go: () => changeTab("GST calculation") },
       // The fares behind the district rates: city-wise for Pickup & Drop, one default card for rentals. A district rate wins; these price the rest.
@@ -309,8 +309,8 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
     { title: "All brands & services", items: [
       { key: "platformFee", label: "Platform fee", hint: "A common fee on bookings, by service", icon: "wallet", on: !inlineKind && tab === "Platform fee", go: () => changeTab("Platform fee") },
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
-      { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
-      ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Driver and Nesam partner limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
+      { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and vendor penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
+      ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Driver and Nesam vendor limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
     ] },
     { title: "Vehicles", items: [
       { key: "categories", label: "Vehicle categories", hint: "Names, seats, photos and CNG", icon: "car", on: !inlineKind && tab === "Cab types" && cabSection === "Vehicle categories", go: () => { setCabSection("Vehicle categories"); changeTab("Cab types"); } },

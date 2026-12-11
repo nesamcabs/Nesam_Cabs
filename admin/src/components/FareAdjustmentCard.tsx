@@ -157,7 +157,7 @@ export default function FareAdjustmentCard({ names = {}, onStatus }: { names?: V
     // Not clipped: the date pickers open over the card's edge.
     <section className="xc-card" aria-label="Global fare adjustment">
       <div className="xc-card__head">
-        <h3 className="xc-card__title">Global fare adjustment<InfoTip title="Global fare adjustment" what="Raises or lowers the package fare, on every brand, by a percentage or by an amount for each km." how="Per km: the amount × the km the fare covers (for example the One Way minimum km, or a rental package's included km). Extra km driven are adjusted the same way on the final bill." caution="Applied once, never on top of an earlier adjustment. A discount is taken off after it. The partner payout does not change." /></h3>
+        <h3 className="xc-card__title">Global fare adjustment<InfoTip title="Global fare adjustment" what="Raises or lowers the package fare, on every brand, by a percentage or by an amount for each km." how="Per km: the amount × the km the fare covers (for example the One Way minimum km, or a rental package's included km). Extra km driven are adjusted the same way on the final bill." caution="Applied once, never on top of an earlier adjustment. A discount is taken off after it. The vendor payout does not change." /></h3>
         <div className="xc-card__aside">
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${st.tone === "ok" ? "bg-green-50 text-green-800 border-green-300" : st.tone === "warn" ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
           {stored === undefined ? "Loading…" : st.label}

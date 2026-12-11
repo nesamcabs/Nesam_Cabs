@@ -65,7 +65,7 @@ async function register(vendorId: string, vendorName: string, v: SignupVehicle):
   const number = spaced(v.registrationNumber);
   await callFunction("registerVehicle", {
     vehicleId: doc(collection(db, "vehicles")).id,
-    entry: { reason: "Partner sign-up", remarks: "Added from the partner's application" },
+    entry: { reason: "Vendor sign-up", remarks: "Added from the vendor's application" },
     vehicle: {
       source: "vendor-signup", vehicleNumber: number, number, rcNumber: number.replace(/\s/g, ""),
       vendorId, vendorName, category: v.category || "", make: v.make || "", model: v.model || "", year: v.year || "", fuelType: v.fuelType || "",

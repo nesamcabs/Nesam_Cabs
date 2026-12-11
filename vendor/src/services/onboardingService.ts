@@ -123,7 +123,7 @@ export function mapVendorProfile(uid: string, data: DocumentData): VendorProfile
   const status = normalizeVendorStatus(data);
   return {
     id: uid,
-    companyName: b.businessName || data.companyName || 'Vendor Partner',
+    companyName: b.businessName || data.companyName || 'Nesam Vendor',
     contactPerson: b.vendorName || data.contactPerson || '',
     phone: data.phone || '',
     email: b.email || data.email || '',
@@ -449,8 +449,8 @@ async function existingRole(uid: string): Promise<'customer' | 'driver' | null> 
 
 const roleConflictMessage = (role: 'customer' | 'driver', phone: string) =>
   role === 'driver'
-    ? `${phone} is already registered as a NESAM driver. A fleet partner account needs a different mobile number — log out and use your business number, or call the NESAM office to convert this account.`
-    : `${phone} is already used for a NESAM customer account (booking app). A fleet partner account needs a different mobile number — log out and use your business number, or call the NESAM office.`;
+    ? `${phone} is already registered as a NESAM driver. A fleet vendor account needs a different mobile number — log out and use your business number, or call the NESAM office to convert this account.`
+    : `${phone} is already used for a NESAM customer account (booking app). A fleet vendor account needs a different mobile number — log out and use your business number, or call the NESAM office.`;
 
 /** The other kind of NESAM account this number already has, if any: sign-up cannot go on then. */
 export async function signupRoleConflict(): Promise<'customer' | 'driver' | null> {
@@ -462,7 +462,7 @@ export async function registerVendor(phone: string, business: SignupBusiness): P
   const user = auth.currentUser!;
   await user.getIdToken(true);
   const verifiedPhone = user.phoneNumber;
-  if (!verifiedPhone) throw Object.assign(new Error('Verify your mobile number again before creating your partner account.'), { code: 'failed-precondition' });
+  if (!verifiedPhone) throw Object.assign(new Error('Verify your mobile number again before creating your vendor account.'), { code: 'failed-precondition' });
   // firestore.rules (vendorSelfCreateOk) refuses a vendor sign-up for a number that already has a customer or driver
   // account; say so up front instead of letting the write fail.
   const before = await existingRole(uid);

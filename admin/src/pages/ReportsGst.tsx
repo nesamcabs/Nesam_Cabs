@@ -25,7 +25,7 @@ import "../styles/reports.css";
 
 type Top = "GST Reports" | "GST Payment History" | "Income Tax Reports" | "Business analytics";
 type Inner = "Sales register" | "State-wise" | "Commission invoices" | "Purchases & ITC" | "GSTR working" | "Filing record";
-type ItTab = "Overview" | "Revenue" | "Expenses" | "Partner payouts" | "Tax payments" | "Documents & reconciliation";
+type ItTab = "Overview" | "Revenue" | "Expenses" | "Vendor payouts" | "Tax payments" | "Documents & reconciliation";
 
 /** "2026-27" for a date in Apr 2026 – Mar 2027. */
 const fyOf = (iso: string) => { const y = Number(iso.slice(0, 4)); const m = Number(iso.slice(5, 7)); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, "0")}`; };
@@ -110,14 +110,14 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   const purchaseRows: Cell[][] = purchases.map((r) => [r.reference ?? "", r.date, r.payee ?? "", r.gstin ?? "", r.taxable ?? r.amount, r.tax ?? 0, r.amount, r.itcStatus ?? "Unreviewed"]);
   const placeHeaders = ["Supply", "Place of supply", "Documents", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total GST"];
   const placeRows: Cell[][] = placeSummary(sales).map((r) => [r.supply, r.place, String(r.documents), r.taxable, r.cgst, r.sgst, r.utgst, r.igst, r.totalTax]);
-  const commissionHeaders = ["Invoice", "Date", "Partner", "GSTIN", "Place of supply", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total"];
+  const commissionHeaders = ["Invoice", "Date", "Vendor", "GSTIN", "Place of supply", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total"];
   const commissionRows: Cell[][] = commission.map((i) => [i.invoiceNumber, i.invoiceDate, i.partnerSnapshot.name, i.partnerSnapshot.gstin, i.placeOfSupply, i.taxableAmount, i.cgst, i.sgst, i.utgst, i.igst, i.grandTotal]);
   const workingRows: Cell[][] = [
     ["Outward taxable supplies (net of credit notes)", totals.taxable], ["Output CGST", totals.cgst], ["Output SGST", totals.sgst], ["Output UTGST", totals.utgst], ["Output IGST", totals.igst], ["Total output GST", totals.totalTax], ["Gross billed", totals.gross], ["Net of GST", totals.net],
     ...(totals.unsplitTax ? [["Tax with no recorded split (check these documents)", totals.unsplitTax] as Cell[]] : []),
     ["B2B taxable value", b2b.taxable], ["B2B GST", b2b.totalTax], ["B2C taxable value", b2c.taxable], ["B2C GST", b2c.totalTax],
     ["Of which s.9(5) rides: taxable value", eco.taxable], ["Of which s.9(5) rides: GST (paid in cash)", eco.totalTax],
-    ["Commission to partners: taxable value", commissionSum("taxableAmount")], ["Commission to partners: GST", commissionTax],
+    ["Commission to vendors: taxable value", commissionSum("taxableAmount")], ["Commission to vendors: GST", commissionTax],
     ["Eligible ITC (reviewed)", itc], ["Net tax payable", netPayable], ["Liability discharged (recorded)", discharged],
   ];
   const exportGst = (fmt: "xlsx" | "csv" | "print") => {
@@ -138,7 +138,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   const itSpec: Record<Exclude<ItTab, "Overview" | "Documents & reconciliation">, { headers: string[]; rows: Cell[][] }> = {
     Revenue: { headers: ["Invoice", "Date", "Customer", "Taxable", "Tax", "Total"], rows: fyInvoices.map((i) => [i.invoiceNumber, i.invoiceDate, i.customerSnapshot?.name ?? "", signed(i, i.taxableAmount), signed(i, i.totalTax), signed(i, i.grandTotal)]) },
     Expenses: { headers: ["Date", "Payee", "Category", "Bill reference", "Taxable", "Tax recorded", "Total", "ITC review"], rows: fyExpenses.map((r) => [r.date, r.payee ?? "", r.category ?? "", r.reference ?? "", r.taxable ?? r.amount, r.tax ?? 0, r.amount, r.itcStatus ?? ""]) },
-    "Partner payouts": { headers: ["Booking", "Bill date", "Partner ID", "Partner", "Agreed payout", "Agent share", "Driver collected", "NESAM advance"], rows: fyPayouts.map((b) => [b.bookingId || b.id, isoDateIST(bookingPickupDate(b) ?? new Date()), bookingPartnerCode(b, vendorById, driverById), b.assignedVendorName || b.assignedDriverName || "", payoutOf(b), agentShareOf.get(b.id) ?? 0, paymentOf(b).partnerCashHeld, paymentOf(b).advancePaid]) },
+    "Vendor payouts": { headers: ["Booking", "Bill date", "Vendor ID", "Vendor", "Agreed payout", "Agent share", "Driver collected", "NESAM advance"], rows: fyPayouts.map((b) => [b.bookingId || b.id, isoDateIST(bookingPickupDate(b) ?? new Date()), bookingPartnerCode(b, vendorById, driverById), b.assignedVendorName || b.assignedDriverName || "", payoutOf(b), agentShareOf.get(b.id) ?? 0, paymentOf(b).partnerCashHeld, paymentOf(b).advancePaid]) },
     "Tax payments": { headers: ["Tax / period", "Payment date", "Amount", "Liability settled", "Reference"], rows: fyTax.map((r) => [`${r.taxType} ${r.period}`, r.date, r.amount, r.liabilitySettled ?? 0, r.reference ?? ""]) },
   };
   const exportIt = (fmt: "xlsx" | "csv" | "print") => {
@@ -147,7 +147,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   };
   const caPack = () => {
     for (const k of Object.keys(itSpec) as (keyof typeof itSpec)[]) exportRows(`CA pack ${k} FY ${period.fy}`, itSpec[k].headers, itSpec[k].rows, "xlsx");
-    show("CA pack downloaded: revenue, expenses, partner payouts and tax payments workbooks.");
+    show("CA pack downloaded: revenue, expenses, vendor payouts and tax payments workbooks.");
   };
 
   const exportBtns = (fn: (f: "xlsx" | "csv" | "print") => void) => <><Button size="sm" icon="sheet" onClick={() => fn("xlsx")}>Excel</Button><Button size="sm" icon="download" onClick={() => fn("csv")}>CSV</Button><Button size="sm" variant="ghost" icon="printer" onClick={() => fn("print")}>Print / save PDF</Button></>;
@@ -256,7 +256,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
             {generate}
             <Button variant="primary" icon="package" onClick={caPack}>Download CA pack</Button>
           </div>
-          <div className="rpt-tabs"><StageBar label="Income tax" tabs={(["Overview", "Revenue", "Expenses", "Partner payouts", "Tax payments", "Documents & reconciliation"] as const).map((t) => ({ id: t, label: t }))} value={it} onChange={setIt} /></div>
+          <div className="rpt-tabs"><StageBar label="Income tax" tabs={(["Overview", "Revenue", "Expenses", "Vendor payouts", "Tax payments", "Documents & reconciliation"] as const).map((t) => ({ id: t, label: t }))} value={it} onChange={setIt} /></div>
           <div className="rpt-tools">
             <div className="rpt-facts"><b>FY {period.fy}</b></div>
             <div className="rpt-actions">{exportBtns(exportIt)}</div>
@@ -266,14 +266,14 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
               <div className="rpt-figures" style={{ "--rpt-cols": 4 } as CSSProperties}>
                 <div><span>Issued invoice value · ex GST</span><b>{rupee(fyInvoices.reduce((s, i) => s + (i.taxableAmount || 0), 0))}</b><small>Before accountant revenue classification</small></div>
                 <div><span>Recorded expenses · ex GST</span><b>{rupee(fyExpenses.reduce((s, r) => s + (r.taxable ?? r.amount), 0))}</b><small>Recorded bills only</small></div>
-                <div><span>Partner payout working</span><b>{rupee(fyPayouts.reduce((s, b) => s + payoutOf(b), 0))}</b><small>Classification by accountant</small></div>
+                <div><span>Vendor payout working</span><b>{rupee(fyPayouts.reduce((s, b) => s + payoutOf(b), 0))}</b><small>Classification by accountant</small></div>
                 <div><span>Supporting documents</span><b>{docs.length}</b><small>Financial year specific</small></div>
               </div>
               <h3 className="rpt-title">CA preparation checklist<InfoTip title="What is not calculated" how={<>Profit, taxable income, Trial Balance and Balance Sheet are not calculated from bookings alone. Full accounting entries / reconciled statements are required.</>} /></h3>
               <CaChecklist register={register} fy={period.fy} />
             </>
           )}
-          {it !== "Overview" && it !== "Documents & reconciliation" && table(itSpec[it].headers, itSpec[it].rows, it === "Revenue" ? 3 : it === "Expenses" ? 4 : it === "Partner payouts" ? 4 : 2)}
+          {it !== "Overview" && it !== "Documents & reconciliation" && table(itSpec[it].headers, itSpec[it].rows, it === "Revenue" ? 3 : it === "Expenses" ? 4 : it === "Vendor payouts" ? 4 : 2)}
           {it === "Documents & reconciliation" && (
             <>
               <h3 className="rpt-title">CA preparation checklist</h3>

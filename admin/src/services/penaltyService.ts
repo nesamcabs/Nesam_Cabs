@@ -164,10 +164,10 @@ export async function createPenalty(input: PenaltyInput, bookings: Booking[]): P
 export type PenaltyAction = "Paid" | "Deducted" | "Waived" | "Pending";
 
 export const ACTIONS: Record<PenaltyAction, { label: string; noteLabel: string; needsNote: boolean; needsReference: boolean; help: string }> = {
-  Paid: { label: "Mark paid", noteLabel: "Note (optional)", needsNote: false, needsReference: true, help: "The partner paid this penalty. Enter the payment reference." },
-  Deducted: { label: "Deduct from payout", noteLabel: "Note (optional)", needsNote: false, needsReference: false, help: "Debits the amount from the partner’s wallet balance." },
+  Paid: { label: "Mark paid", noteLabel: "Note (optional)", needsNote: false, needsReference: true, help: "The vendor paid this penalty. Enter the payment reference." },
+  Deducted: { label: "Deduct from payout", noteLabel: "Note (optional)", needsNote: false, needsReference: false, help: "Debits the amount from the vendor’s wallet balance." },
   Waived: { label: "Waive", noteLabel: "Reason for waiver", needsNote: true, needsReference: false, help: "No amount is collected." },
-  Pending: { label: "Uphold penalty", noteLabel: "Decision note", needsNote: true, needsReference: false, help: "Rejects the dispute; the penalty stands and the partner is told." },
+  Pending: { label: "Uphold penalty", noteLabel: "Decision note", needsNote: true, needsReference: false, help: "Rejects the dispute; the penalty stands and the vendor is told." },
 };
 
 export const availableActions = (p: Penalty): PenaltyAction[] => penaltyNext(p.status).filter((s): s is PenaltyAction => s in ACTIONS);

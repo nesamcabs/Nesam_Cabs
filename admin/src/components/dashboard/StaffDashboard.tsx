@@ -21,7 +21,7 @@ const DESK_TITLE: Record<Desk, string> = {
   booking: "Booking workload",
   dispatch: "Dispatch & assignment",
   finance: "Finance workload",
-  partners: "Partners & fleet",
+  partners: "Vendors & fleet",
   support: "Support & communication",
 };
 
@@ -79,11 +79,11 @@ export default function StaffDashboard({ access, badges, onNavigate, workspace }
     { desk: "booking", page: "bookings", tab: "New bookings", label: "New bookings", value: count(b?.newBookings), note: "Waiting for office approval", icon: "calendar-check-2" },
     { desk: "dispatch", page: "trips", tab: "Unassigned", label: "Assignment pending", value: count(b?.awaitingAssignment), note: "Accepted, driver and cab not confirmed", icon: "user-round" },
     { desk: "dispatch", page: "trips", label: "Live trips", value: count(b?.trips), note: "Assigned and on trip", icon: "route" },
-    { desk: "dispatch", page: "marketplace", label: "Open marketplace", value: count(b?.marketplace), note: "Published duties without a partner", icon: "radio-tower" },
+    { desk: "dispatch", page: "marketplace", label: "Open marketplace", value: count(b?.marketplace), note: "Published duties without a vendor", icon: "radio-tower" },
     { desk: "partners", page: "drivers", label: "Driver reviews", value: count(b?.drivers), note: "Applications and re-uploaded documents", icon: "user-round-check" },
-    { desk: "partners", page: "vendors", label: "Nesam Partner applications", value: count(b?.vendors), note: "Waiting for review", icon: "building-2" },
-    { desk: "finance", page: "accounts", label: "Settlements open", value: finance.dues?.open ?? null, note: finance.dues ? `${finance.dues.overdue} overdue` : "Partner settlements", icon: "wallet-cards" },
-    { desk: "finance", page: "accounts", label: "Payout requests", value: finance.payouts, note: "Requested by partners", icon: "receipt-indian-rupee" },
+    { desk: "partners", page: "vendors", label: "Nesam Vendor applications", value: count(b?.vendors), note: "Waiting for review", icon: "building-2" },
+    { desk: "finance", page: "accounts", label: "Settlements open", value: finance.dues?.open ?? null, note: finance.dues ? `${finance.dues.overdue} overdue` : "Vendor settlements", icon: "wallet-cards" },
+    { desk: "finance", page: "accounts", label: "Payout requests", value: finance.payouts, note: "Requested by vendors", icon: "receipt-indian-rupee" },
     { desk: "support", page: "support", label: "Open support tickets", value: count(b?.support), note: "Waiting for a reply", icon: "headset" },
     { desk: "support", page: "notifications", label: "Unread notifications", value: count(b?.notifications), note: "Office alerts", icon: "bell-ring" },
   ].filter((t) => can(t.page))
@@ -94,7 +94,7 @@ export default function StaffDashboard({ access, badges, onNavigate, workspace }
     { page: "bookings", label: "Bookings", icon: "calendar-check-2" },
     { page: "customers", label: "Customers", icon: "contact-round" },
     { page: "trips", label: "Trips", icon: "route" },
-    { page: "partner-requests", label: "Partner requests", icon: "inbox" },
+    { page: "partner-requests", label: "Vendor requests", icon: "inbox" },
     { page: "vehicles", label: "Vehicles", icon: "car-front" },
     { page: "accounts", label: "Accounts", icon: "wallet-cards" },
     { page: "invoices", label: "Invoices", icon: "files" },

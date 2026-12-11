@@ -1,7 +1,7 @@
 // The NESAM AI travel assistant, as a full-height sheet. Same booking-server function (`chatWithBot`) and the same
 // greeting, language switch and quick questions as the website's chat, so an answer never differs between app and site.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { callFunction } from '../services/callables';
@@ -30,6 +30,8 @@ export function AiChatSheet({ visible, onClose }: { visible: boolean; onClose: (
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const list = useRef<FlatList<Msg>>(null);
+  // On wide windows the chat keeps a readable column in the middle instead of running edge to edge.
+  const edge = Math.max(0, Math.round((useWindowDimensions().width - 760) / 2));
   const t = TEXT[lang];
 
   useEffect(() => {
@@ -75,10 +77,10 @@ export function AiChatSheet({ visible, onClose }: { visible: boolean; onClose: (
   );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.head}>
+          <View style={[styles.head, edge > 0 && { paddingHorizontal: space.lg + edge }]}>
             <View style={styles.avatar}>
               <Icon name="message-circle" size={18} color={colors.white} strokeWidth={2.2} />
             </View>
@@ -102,7 +104,7 @@ export function AiChatSheet({ visible, onClose }: { visible: boolean; onClose: (
             ref={list}
             data={messages}
             keyExtractor={(m) => m.id}
-            contentContainerStyle={styles.body}
+            contentContainerStyle={[styles.body, edge > 0 && { paddingHorizontal: space.lg + edge }]}
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => (
               <View style={[styles.bubble, item.role === 'user' ? styles.user : styles.bot]}>
@@ -130,7 +132,7 @@ export function AiChatSheet({ visible, onClose }: { visible: boolean; onClose: (
             }
           />
 
-          <View style={styles.inputRow}>
+          <View style={[styles.inputRow, edge > 0 && { paddingHorizontal: space.md + edge }]}>
             <TextInput
               value={input}
               onChangeText={setInput}

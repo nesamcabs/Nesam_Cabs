@@ -86,7 +86,7 @@ function AdjustDialog({ role, partnerId, name, reverse, onClose, onDone }: { rol
   const next = async () => {
     if (!reverse && !direction) return setError("Choose credit or debit.");
     if (!reverse && !(value >= 1 && value <= MAX && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6)) return setError(`Enter an amount from ₹1 to ${rupee(MAX)}.`);
-    if (reason.trim().length < 10) return setError("Give the reason (at least 10 characters). The partner sees it.");
+    if (reason.trim().length < 10) return setError("Give the reason (at least 10 characters). The vendor sees it.");
     if (!confirming) { setError(null); return setConfirming(true); }
     setBusy(true);
     try {
@@ -107,12 +107,12 @@ function AdjustDialog({ role, partnerId, name, reverse, onClose, onDone }: { rol
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         {!reverse && (
           <>
-            <label className="ds-field"><span>Type</span><select className="ds-select" value={direction} onChange={(e) => edit(() => setDirection(e.target.value as "" | "credit" | "debit"))}><option value="">Choose</option><option value="credit">Credit · NESAM adds money to the partner</option><option value="debit">Debit · NESAM deducts money from the partner</option></select></label>
+            <label className="ds-field"><span>Type</span><select className="ds-select" value={direction} onChange={(e) => edit(() => setDirection(e.target.value as "" | "credit" | "debit"))}><option value="">Choose</option><option value="credit">Credit · NESAM adds money to the vendor</option><option value="debit">Debit · NESAM deducts money from the vendor</option></select></label>
             <label className="ds-field"><span>Amount ₹ · up to {rupee(MAX)}</span><input className="ds-input" type="number" inputMode="decimal" min="1" max={MAX} value={amount} onChange={(e) => edit(() => setAmount(e.target.value))} /></label>
           </>
         )}
         {reverse && <div className="ds-note">This adds a {shownDirection} of <strong>{rupee(shownAmount)}</strong> to cancel the {reverse.direction} entered earlier. Both stay in the history.</div>}
-        <label className="ds-field"><span>Reason · the partner sees it</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => edit(() => setReason(e.target.value))} /></label>
+        <label className="ds-field"><span>Reason · the vendor sees it</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => edit(() => setReason(e.target.value))} /></label>
         {confirming && <div className="ds-note"><strong>Check before confirming:</strong> {rupee(shownAmount)} {shownDirection} on {name}'s wallet. It cannot be edited or deleted.</div>}
       </div>
     </Modal>

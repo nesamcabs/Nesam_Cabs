@@ -79,7 +79,7 @@ export default function MarketplaceScreen() {
   } else if (filtered && feed.pool.length) {
     body = <NoDuties title="No duties match your filters" message="Choose another trip type or pickup date." live={false} action={<NxButton title="Clear filters" variant="secondary" compact onPress={clear} />} />;
   } else if (vendorDriver && vehicleMissing) {
-    body = <NxEmpty icon="car" title="No vehicle paired" message="Ask your fleet partner to pair a vehicle with you. Duties for that vehicle’s category then appear here." />;
+    body = <NxEmpty icon="car" title="No vehicle paired" message="Ask your fleet vendor to pair a vehicle with you. Duties for that vehicle’s category then appear here." />;
   } else if (vendorDriver) {
     body = <NxEmpty icon="trip" title="No duties open right now" message="Duties you can accept for your fleet appear here." />;
   } else if (!presence.online) {

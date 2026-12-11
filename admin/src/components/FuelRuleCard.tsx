@@ -91,7 +91,7 @@ export default function FuelRuleCard() {
     <section className="brx-stop fr" aria-label="Vehicle fuel rule">
       <div className="brx-stop__head">
         <h3>Vehicle fuel rule<InfoTip title="Vehicle fuel rule" how={<ul className="list-disc space-y-1 pl-4">
-          <li><b>On</b>: a CNG vehicle cannot be given a Diesel / Petrol duty, for the brands and services ticked below. This covers NESAM Drivers, Fleet Drivers and NESAM Partners, and the office’s own assignment.</li>
+          <li><b>On</b>: a CNG vehicle cannot be given a Diesel / Petrol duty, for the brands and services ticked below. This covers NESAM Drivers, Fleet Drivers and NESAM Vendors, and the office’s own assignment.</li>
           <li><b>Off</b>: the fuel is not checked anywhere.</li>
           <li>A CNG duty always takes CNG, Diesel or Petrol. Auto and Bike duties are not checked. A vehicle with no fuel on record, or an Electric one, is not held back.</li>
           <li>The check is made when a vehicle is given the duty. A trip already assigned is not stopped at its start.</li>

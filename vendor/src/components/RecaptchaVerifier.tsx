@@ -123,7 +123,7 @@ export function RecaptchaProvider({ children }: { children: React.ReactNode }) {
   return (
     <RecaptchaContext.Provider value={verifier}>
       {children}
-      <Modal visible={visible} animationType="fade" transparent onRequestClose={cancel}>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} animationType="fade" transparent onRequestClose={cancel}>
         <View style={styles.backdrop}>
           <SafeAreaView style={styles.panel} edges={['bottom']}>
             <View style={styles.header}>

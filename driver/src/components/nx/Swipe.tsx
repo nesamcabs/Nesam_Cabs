@@ -42,14 +42,19 @@ interface Props {
   solid?: boolean;
   /** With `finish`: what the greyed slider says (under a lock) while it is disabled. Screen readers keep `label`. */
   lockedText?: string;
+  /** The Drive page's start slider ("Ignition"): a white capsule with a green edge and a power-button knob in a glow ring. Use with `pill` and tone="green". */
+  ignition?: boolean;
+  /** With `ignition`: the bold words on the track (the screen reader still hears `label`), and the small line under them. */
+  shortLabel?: string;
+  subLabel?: string;
 }
 
 /**
  * The reference's slide-to-confirm control, built from PanResponder + Animated. TalkBack / VoiceOver users get an
  * "activate" action on the same element, so the gesture is never the only way in.
  */
-export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone = 'red', pill: asPill = false, flush = false, hint = false, finish = false, solid: asSolid = false, lockedText }: Props) {
-  const pill = asPill || finish;
+export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone = 'red', pill: asPill = false, flush = false, hint = false, finish = false, solid: asSolid = false, lockedText, ignition = false, shortLabel, subLabel }: Props) {
+  const pill = asPill || finish || ignition;
   const green = tone === 'green';
   const orange = tone === 'orange';
   const [x] = useState(() => new Animated.Value(0));
@@ -166,7 +171,7 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
   return (
     <View
       onLayout={onLayout}
-      style={[styles.track, green && styles.trackDone, complete && styles.trackDone, pill && styles.trackPill, pill && !green && styles.trackPillRed, finish && styles.trackFinish, finish && green && styles.trackFinishGreen, inactive && !complete && styles.trackOff, locked && styles.trackLocked, solid && [styles.trackSolid, { backgroundColor: solidColor, borderColor: solidColor, shadowColor: solidColor }], solid && inactive && !complete && styles.trackSolidOff, flush && { marginTop: 0 }]}
+      style={[styles.track, green && styles.trackDone, complete && styles.trackDone, pill && styles.trackPill, pill && !green && styles.trackPillRed, finish && styles.trackFinish, (finish || ignition) && green && styles.trackFinishGreen, inactive && !complete && styles.trackOff, locked && styles.trackLocked, solid && [styles.trackSolid, { backgroundColor: solidColor, borderColor: solidColor, shadowColor: solidColor }], solid && inactive && !complete && styles.trackSolidOff, flush && { marginTop: 0 }]}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
@@ -191,6 +196,11 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
             </View>
           )}
         </View>
+      ) : ignition && !complete ? (
+        <View style={styles.ignitionLabel} pointerEvents="none">
+          <Text style={[styles.ignitionTitle, inactive && { color: '#8FC3A9' }]}>{shortLabel ?? label}</Text>
+          {subLabel ? <Text style={styles.ignitionSub}>{subLabel}</Text> : null}
+        </View>
       ) : (
         <Text style={[styles.label, pill && styles.labelPill, finish && styles.labelFinish, green && { color: nx.green }, complete && { color: nx.green }, inactive && !complete && { color: green ? '#8FC3A9' : '#E6A1A9' }, locked && styles.labelLocked]} pointerEvents="none">
           {complete ? 'Working…' : locked ? lockedText : label}
@@ -207,8 +217,8 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
           <Animated.View style={[styles.pulse, !green && styles.pulseRed, { left: inset, top: inset, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }] }]} pointerEvents="none" />
         </>
       ) : null}
-      <Animated.View style={[styles.knob, green && styles.knobGreen, complete && styles.knobDone, inactive && !complete && (green ? styles.knobGreenOff : styles.knobOff), pill && styles.knobPill, locked && styles.knobLocked, solid && styles.knobSolid, { transform: [{ translateX: x }] }]} pointerEvents="none">
-        {locked ? <Ionicons name="lock-closed-outline" size={21} color={nx.white} /> : <NxIcon name={complete ? 'check' : pill ? 'arrow' : 'chevron'} size={22} color={solid ? solidColor : nx.white} />}
+      <Animated.View style={[styles.knob, green && styles.knobGreen, complete && styles.knobDone, inactive && !complete && (green ? styles.knobGreenOff : styles.knobOff), pill && styles.knobPill, ignition && styles.knobIgnition, locked && styles.knobLocked, solid && styles.knobSolid, { transform: [{ translateX: x }] }]} pointerEvents="none">
+        {locked ? <Ionicons name="lock-closed-outline" size={21} color={nx.white} /> : ignition && !complete ? <Ionicons name="power" size={20} color={nx.white} /> : <NxIcon name={complete ? 'check' : pill ? 'arrow' : 'chevron'} size={22} color={solid ? solidColor : nx.white} />}
       </Animated.View>
     </View>
   );
@@ -248,9 +258,14 @@ const styles = StyleSheet.create({
   pulseRed: { backgroundColor: nx.tripRed },
   trackSolid: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
   trackSolidOff: { opacity: 0.55, shadowOpacity: 0, elevation: 0 },
-  solidRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: KNOB },
+  solidRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingLeft: KNOB + 6, paddingRight: 8 },
   solidText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '600', color: nx.white },
   chevrons: { flexDirection: 'row', marginLeft: 6 },
   chevron: { marginRight: -5 },
   knobSolid: { backgroundColor: nx.white, shadowColor: '#1F2937' },
+  // The glow ring of the Ignition slider; the knob's own colour (green, or the paler off shade) stays inside it.
+  knobIgnition: { borderWidth: 4, borderColor: '#D5EEDF', shadowOpacity: 0, elevation: 0 },
+  ignitionLabel: { alignItems: 'center', justifyContent: 'center', paddingLeft: KNOB, paddingRight: 8 },
+  ignitionTitle: { fontSize: 14, lineHeight: 17, fontWeight: '700', color: nx.green, textAlign: 'center' },
+  ignitionSub: { fontSize: 10.5, lineHeight: 13, fontWeight: '600', color: nx.muted, textAlign: 'center' },
 });

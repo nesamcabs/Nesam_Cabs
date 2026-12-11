@@ -38,7 +38,7 @@ export async function notifyPartner(audience: PartnerAudience, recipientId: stri
     void callFunction("sendPartnerNotice", { requestId: filed.id }, 20000).catch(() => undefined);
     return true;
   } catch (err) {
-    console.warn(`Partner notice to ${audience} ${recipientId} was not filed:`, err);
+    console.warn(`Vendor notice to ${audience} ${recipientId} was not filed:`, err);
     return false;
   }
 }

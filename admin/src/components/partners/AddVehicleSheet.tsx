@@ -230,7 +230,7 @@ export default function AddVehicleSheet({ onClose, onDone }: { onClose: () => vo
 
   // Drivers a new vehicle can be paired with: approved, of the chosen owner, and without a vehicle record already.
   const pairable = f.role === "Nesam Driver" || f.vendorId
-    ? eligibleDrivers(f.role === "Nesam Partner" ? f.vendorId : "", data.drivers).filter((d) => !d.assignedVehicleId || !data.vehicleById.has(d.assignedVehicleId))
+    ? eligibleDrivers(f.role === "Nesam Vendor" ? f.vendorId : "", data.drivers).filter((d) => !d.assignedVehicleId || !data.vehicleById.has(d.assignedVehicleId))
     : [];
 
   const problem = () => {
@@ -241,7 +241,7 @@ export default function AddVehicleSheet({ onClose, onDone }: { onClose: () => vo
     if (!(ALL_CATEGORIES as readonly string[]).includes(f.category)) return "Choose the category.";
     if (!isVehicleYear(f.year)) return vehicleYearMessage();
     if (f.seats < (isBike ? 1 : 2)) return "Choose the passenger seats.";
-    if (f.role === "Nesam Partner" && !f.vendorId) return "Choose the Nesam partner this vehicle belongs to.";
+    if (f.role === "Nesam Vendor" && !f.vendorId) return "Choose the Nesam vendor this vehicle belongs to.";
     if (f.shownNumber && regKey(f.shownNumber) !== plate) return "The number shown on the RC does not match. Keep the record on Hold.";
     if (approve && expired) return expiredText;
     if (approve && !pending && blockers.length) return `Cannot approve yet — ${blockers.join("; ")}.`;
@@ -256,7 +256,7 @@ export default function AddVehicleSheet({ onClose, onDone }: { onClose: () => vo
     setError(null);
     setBusy(true);
     const number = formatRegNumber(f.code);
-    const vendorId = f.role === "Nesam Partner" ? f.vendorId : "";
+    const vendorId = f.role === "Nesam Vendor" ? f.vendorId : "";
     try {
       // The files are saved first, so the record is never created without the papers that were attached to it.
       const urls: Record<string, string> = {};
@@ -382,9 +382,9 @@ export default function AddVehicleSheet({ onClose, onDone }: { onClose: () => vo
             </section>
 
             <section className="avx-card">
-              <div className="ds-field"><span>Vehicle for</span><div className="ds-seg">{(["Nesam Driver", "Nesam Partner"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r, vendorId: "", driverId: "" })}>{r}</button>)}</div></div>
-              {f.role === "Nesam Partner" && <label className="ds-field"><span>Nesam Partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value, driverId: "" })}><option value="">Choose Nesam partner</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>}
-              <label className="ds-field"><span>{f.role === "Nesam Driver" ? "Nesam Driver" : "Fleet Driver"} · optional<InfoTip title="Which drivers show" what="Approved drivers without a vehicle." /></span><select className="ds-select" value={f.driverId} onChange={(e) => set({ driverId: e.target.value })} disabled={f.role === "Nesam Partner" && !f.vendorId}><option value="">{f.role === "Nesam Driver" ? "No driver yet / NESAM own vehicle" : "No driver yet"}</option>{pairable.map((d) => <option key={d.id} value={d.id}>{[d.name, d.phone].filter(Boolean).join(" · ")}</option>)}</select></label>
+              <div className="ds-field"><span>Vehicle for</span><div className="ds-seg">{(["Nesam Driver", "Nesam Vendor"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r, vendorId: "", driverId: "" })}>{r}</button>)}</div></div>
+              {f.role === "Nesam Vendor" && <label className="ds-field"><span>Nesam Vendor</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value, driverId: "" })}><option value="">Choose Nesam vendor</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>}
+              <label className="ds-field"><span>{f.role === "Nesam Driver" ? "Nesam Driver" : "Fleet Driver"} · optional<InfoTip title="Which drivers show" what="Approved drivers without a vehicle." /></span><select className="ds-select" value={f.driverId} onChange={(e) => set({ driverId: e.target.value })} disabled={f.role === "Nesam Vendor" && !f.vendorId}><option value="">{f.role === "Nesam Driver" ? "No driver yet / NESAM own vehicle" : "No driver yet"}</option>{pairable.map((d) => <option key={d.id} value={d.id}>{[d.name, d.phone].filter(Boolean).join(" · ")}</option>)}</select></label>
             </section>
 
             <section className="avx-card">

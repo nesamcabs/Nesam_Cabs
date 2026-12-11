@@ -94,6 +94,7 @@ export { periodicJobs } from './jobs';
 export { createDutyPayment, retryDutyRefund, onBookingDutyPayment } from './dutyPayments';
 export { partnerLedgerReport } from './ledgerReport';
 export { getCustomerContact, updateBookingContact, migrateBookingContacts } from './contacts';
+export { sendTripMessage, markTripChatRead } from './tripChat';
 export { getCustomerDirectory, getCustomerSavedPlaces, findCustomerByMobile, revealCustomerNumber, revealEnquiryNumber, revealRequestContact, getCustomerNumberViews,exportCustomerNumbers, saveCustomerProfile } from './customerDirectory';
 export { onCustomerCreated, backfillCustomerCodes } from './customerCodes';
 export { saveServiceAvailability } from './serviceAvailability';

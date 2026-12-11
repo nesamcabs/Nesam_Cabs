@@ -184,7 +184,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
           </div>
           {(a.contractRates ?? []).length === 0 ? <EmptyState /> : (
             <DataTable label="Contract rates" minWidth={820} fixed hasActions>
-              <thead><tr><th>ROUTE</th><th>SERVICE / CAR</th><th>CUSTOMER RATE</th><th>PARTNER PAYOUT</th><th>STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
+              <thead><tr><th>ROUTE</th><th>SERVICE / CAR</th><th>CUSTOMER RATE</th><th>VENDOR PAYOUT</th><th>STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
               <tbody>{(a.contractRates ?? []).map((r) => (
                 <tr key={r.id}>
                   <td><strong>{r.pickupZone} → {r.dropZone}</strong></td>
@@ -222,7 +222,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
       )}
       {tab === "API access" && (
         <>
-          <div className="ds-note mb-4"><strong>API integration · Not connected</strong><br />Credentials are issued and logged here. External booking calls need the Nesam partner API to be connected for this business.</div>
+          <div className="ds-note mb-4"><strong>API integration · Not connected</strong><br />Credentials are issued and logged here. External booking calls need the Nesam vendor API to be connected for this business.</div>
           <div className="flex items-start justify-between gap-3 mb-3">
             <div><strong className="text-[15px] text-ink">Business API access</strong><p className="text-[12px] text-muted">Separate credentials and scopes for this business.</p></div>
             <Button icon="key-round" disabledReason="The external B2B booking API is not connected yet." onClick={() => setSheet("cred")}>Create credential</Button>
@@ -241,7 +241,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
             </DataTable>
           )}
           <h3 className="text-[13px] font-bold text-ink mt-5 mb-2">Request log</h3>
-          <EmptyState title="No API requests recorded" hint="Requests appear here once the partner API is connected." />
+          <EmptyState title="No API requests recorded" hint="Requests appear here once the vendor API is connected." />
           <div className="flex gap-2 mt-4">
             <Button icon="file-json" onClick={() => exportRows("NESAM business API contract", ["Endpoint", "Method", "Scope", "Purpose"], [["/v1/quotes", "POST", "quotes:write", "Get a fare estimate"], ["/v1/bookings", "POST", "bookings:write", "Create a business booking"], ["/v1/bookings/{id}", "GET", "bookings:read", "Booking status and driver details"], ["/v1/statement", "GET", "accounts:read", "Monthly business statement"]], "print")}>Download API contract</Button>
             <Button icon="eye" onClick={() => setSheet("inspect")}>Inspect business access</Button>
@@ -381,8 +381,8 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!r.pickupZone || !r.dropZone || !r.category) return setError("Choose the pickup zone, drop zone and car category.");
-    if (!(r.customerRate > 0) || !(r.partnerPayout > 0)) return setError("Enter valid customer fare and partner payout.");
-    if (r.contractType === "Fixed fare" && r.partnerPayout > r.customerRate) return setError("The partner payout cannot exceed the customer fare.");
+    if (!(r.customerRate > 0) || !(r.partnerPayout > 0)) return setError("Enter valid customer fare and vendor payout.");
+    if (r.contractType === "Fixed fare" && r.partnerPayout > r.customerRate) return setError("The vendor payout cannot exceed the customer fare.");
     if (r.reason.trim().length < 3) return setError("Record the reason for this contract change.");
     setBusy(true);
     try {
@@ -401,7 +401,7 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
         <label className="ds-field"><span>Contract type</span><select className="ds-select" value={r.contractType} onChange={(e) => set({ contractType: e.target.value as ContractRate["contractType"] })}><option>Fixed fare</option><option>Per km</option></select></label>
         <label className="ds-field"><span>Price entered</span><select className="ds-select" value={r.priceEntered} onChange={(e) => set({ priceEntered: e.target.value as ContractRate["priceEntered"] })}><option>Including GST</option><option>Excluding GST</option></select></label>
         <label className="ds-field"><span>{r.contractType === "Fixed fare" ? "Customer fixed fare · ₹" : "Customer rate · ₹ / km"}</span><input className="ds-input" type="number" min={1} value={r.customerRate || ""} onChange={(e) => set({ customerRate: Number(e.target.value) })} /></label>
-        <label className="ds-field"><span>{r.contractType === "Fixed fare" ? "Partner payout · ₹" : "Partner rate · ₹ / km"}</span><input className="ds-input" type="number" min={1} value={r.partnerPayout || ""} onChange={(e) => set({ partnerPayout: Number(e.target.value) })} /></label>
+        <label className="ds-field"><span>{r.contractType === "Fixed fare" ? "Vendor payout · ₹" : "Vendor rate · ₹ / km"}</span><input className="ds-input" type="number" min={1} value={r.partnerPayout || ""} onChange={(e) => set({ partnerPayout: Number(e.target.value) })} /></label>
         <label className="ds-check"><input type="checkbox" checked={r.active} onChange={(e) => set({ active: e.target.checked })} />Active</label>
         <label className="ds-check"><input type="checkbox" checked={r.peak} onChange={(e) => set({ peak: e.target.checked })} />Apply peak adjustment</label>
         <label className="ds-field" data-span="2"><span>Reason for this contract change</span><input className="ds-input" value={r.reason} onChange={(e) => set({ reason: e.target.value })} /></label>

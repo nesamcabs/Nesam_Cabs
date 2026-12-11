@@ -73,7 +73,7 @@ export default function TripCheckDetails({ booking, driver, vehicle, partner }: 
     <div className="grid gap-3">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-[13px] font-semibold text-ink cursor-pointer">
-        Booking, driver &amp; partner details<Icon name={open ? "chevron-up" : "chevron-down"} size={15} />
+        Booking, driver &amp; vendor details<Icon name={open ? "chevron-up" : "chevron-down"} size={15} />
       </button>
       {open && <div className="grid gap-3 md:grid-cols-3">
       <Column title="Booking" rows={bookingRows}>
@@ -83,8 +83,8 @@ export default function TripCheckDetails({ booking, driver, vehicle, partner }: 
       <Column title="Driver" rows={driverRows}>
         {!driver && <p className="text-[12px] text-muted">Driver record not found.</p>}
       </Column>
-      <Column title="Nesam Partner" rows={partnerRows}>
-        {!partner && <p className="text-[12px] text-muted">{driver?.vendorId ? "Partner record not found." : "No partner: this is a Nesam Driver’s own duty."}</p>}
+      <Column title="Nesam Vendor" rows={partnerRows}>
+        {!partner && <p className="text-[12px] text-muted">{driver?.vendorId ? "Vendor record not found." : "No vendor: this is a Nesam Driver’s own duty."}</p>}
       </Column>
       </div>}
     </div>

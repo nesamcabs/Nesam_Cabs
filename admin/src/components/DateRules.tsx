@@ -87,7 +87,7 @@ export default function DateRules({ rules, allRules, isOwn, fareScope, vehicles,
   const valueCell = (r: ServiceRule) => {
     if (r.kind === "availability") return <span className={`fm-chip fm-chip--${r.availability === "Paused" ? "warn" : r.availability === "Limited" ? "blue" : "ok"}`}>{r.availability ?? "Available"}</span>;
     if (r.kind === "categories") return <span className="fm-rules__cabs">{(r.categories ?? []).join(" · ") || "All cabs"}</span>;
-    if (r.kind === "pricing") return <span>Customer <b>{adjText(r.customer)}</b><br />Partner <b>{adjText(r.partner)}</b>{r.packages?.length ? <><br /><small>{r.packages.length} package{r.packages.length === 1 ? "" : "s"}</small></> : null}</span>;
+    if (r.kind === "pricing") return <span>Customer <b>{adjText(r.customer)}</b><br />Vendor <b>{adjText(r.partner)}</b>{r.packages?.length ? <><br /><small>{r.packages.length} package{r.packages.length === 1 ? "" : "s"}</small></> : null}</span>;
     return <span>{r.limit ? `₹${r.limit.min}–₹${r.limit.max}` : ""}</span>;
   };
   const whenCell = (r: ServiceRule) => r.schedule.mode === "Always"
@@ -212,7 +212,7 @@ function Details({ rule, own, placeText, phase, onClose }: { rule: ServiceRule; 
     ["Place", `${placeText(rule.scope)} · ${rule.scope.side ?? "Pickup or drop"}`],
     ["Service", rule.fareService ? serviceLabel(rule.fareService) : rule.service ? serviceLabel(rule.service) : "All services"],
     ["Brand", rule.brand ? BRAND_LABELS[rule.brand as keyof typeof BRAND_LABELS] ?? rule.brand : "All brands (shared)"],
-    ["Value", rule.kind === "availability" ? rule.availability ?? "Available" : rule.kind === "categories" ? (rule.categories ?? []).join(" · ") : `Customer ${adjText(rule.customer)} · Partner ${adjText(rule.partner)}`],
+    ["Value", rule.kind === "availability" ? rule.availability ?? "Available" : rule.kind === "categories" ? (rule.categories ?? []).join(" · ") : `Customer ${adjText(rule.customer)} · Vendor ${adjText(rule.partner)}`],
     ["When", rule.schedule.mode === "Always" ? "Always" : `${dateText(rule.schedule.from) || "Now"} → ${dateText(rule.schedule.to) || "open end"}`],
     ["State", phase === "Active" ? "Active now" : phase === "Disabled" ? "Switched off" : phase],
     ["Priority", String(rule.priority)],
@@ -315,7 +315,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
     if (!Number.isInteger(priorityN) || priorityN < 1 || priorityN > 100) return "Priority must be a whole number from 1 to 100.";
     if (kind === "categories" && !cats.length) return "Keep at least one cab on. To stop bookings, use Open / pause → Paused.";
     if (kind === "pricing" && (badPct(cust) || badPct(part))) return "A price change must be between −99% and +99%.";
-    if (kind === "pricing" && adjOf(cust).mode === "Normal" && adjOf(part).mode === "Normal") return "Enter a change for the customer fare or the partner pay.";
+    if (kind === "pricing" && adjOf(cust).mode === "Normal" && adjOf(part).mode === "Normal") return "Enter a change for the customer fare or the vendor pay.";
     if (mode === "Range" && !from && !to) return "Set the pickup dates, or choose Always.";
     if (mode === "Range" && from && to && to <= from) return "The end must be after the start.";
     if (conflict) return `This overlaps "${conflict.name}", which has the same place, service and priority. Change the place, dates or priority.`;
@@ -341,7 +341,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
   // What the rule will do, in one sentence.
   const valueText = kind === "availability" ? (availability === "Paused" ? "New bookings are paused" : availability === "Limited" ? "Bookings are limited: the office confirms each one" : "Bookings are open")
     : kind === "categories" ? `Customers see only ${cats.length ? cats.join(", ") : "no cabs"}`
-    : `Customer fare ${adjText(adjOf(cust))}, partner pay ${adjText(adjOf(part))}`;
+    : `Customer fare ${adjText(adjOf(cust))}, vendor pay ${adjText(adjOf(part))}`;
   const whenText = mode === "Always" ? "at all times" : `for pickups ${from ? `from ${dateText(istInputToIso(from))}` : "from now"}${to ? ` until ${dateText(istInputToIso(to))}` : " with no end date"} (India time)`;
   const sideText = scope.side === "Pickup only" ? "starting in" : scope.side === "Drop only" ? "ending in" : "starting or ending in";
   // Unsaved changes: anything different from how the form opened. Leaving the browser tab with unsaved changes asks first.
@@ -384,7 +384,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
           {kind === "pricing" && (
             <div className="fm-form__two">
               <label className="fm-mini"><span>Customer fare %</span><input className={`ds-input text-right ${badPct(cust) ? "ds-input--bad" : ""}`} inputMode="decimal" placeholder="0" value={cust} onChange={(e) => setCust(e.target.value)} /></label>
-              <label className="fm-mini"><span>Partner pay %</span><input className={`ds-input text-right ${badPct(part) ? "ds-input--bad" : ""}`} inputMode="decimal" placeholder="0" value={part} onChange={(e) => setPart(e.target.value)} /></label>
+              <label className="fm-mini"><span>Vendor pay %</span><input className={`ds-input text-right ${badPct(part) ? "ds-input--bad" : ""}`} inputMode="decimal" placeholder="0" value={part} onChange={(e) => setPart(e.target.value)} /></label>
               <p className="fm-hint fm-form__span">Type 10 for +10%, -5 for −5%. Leave 0 for no change.</p>
             </div>
           )}

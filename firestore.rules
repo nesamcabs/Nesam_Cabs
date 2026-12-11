@@ -1030,6 +1030,19 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || (isAdmin() && isLegacyStaff()) || (isSignedIn() && resource.data.get('customerId', '') == uid());
       allow write: if false;
     }
+    // ── Trip chat (functions/src/tripChat.ts) ───────────────────────────────
+    // Between the booking's customer and its CURRENT assigned driver only; the booking is looked at on every read, so a
+    // reassigned driver loses the chat at once. Clients never write: sendTripMessage / markTripChatRead do.
+    match /trip_chats/{bookingId} {
+      allow read: if isSignedIn() && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.get('customerId', '') == uid()
+                                      || get(/databases/$(database)/documents/bookings/$(bookingId)).data.get('assignedDriverId', '') == uid());
+      allow write: if false;
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.get('customerId', '') == uid()
+                                        || get(/databases/$(database)/documents/bookings/$(bookingId)).data.get('assignedDriverId', '') == uid());
+        allow write: if false;
+      }
+    }
     // ── Partner side of a booking's pricing snapshot ───────────────────────
     // The booking is readable by its customer, and rules cannot hide single fields, so the partner rate block and
     // the partner extra-charge rates live here instead (written with the booking by the booking functions, and by the

@@ -26,7 +26,6 @@ import { markNotificationRead } from '../services/driverService';
 import { onPushOpened } from '../services/notificationService';
 import { openNotificationTarget } from './openNotification';
 import { goTab, setAutoOrBikeNav } from './navItems';
-import type { DriverNotification } from '../types/driver';
 import { nx } from '../theme/nx';
 import { POPPINS } from '../theme/fonts';
 import { ShellProvider } from '../components/nx/Shell';
@@ -81,7 +80,6 @@ function WorkspaceOverlays({ requests }: { requests: RideRequests }) {
       <NotificationPopups
         notifications={notifications}
         requests={requests}
-        onOpen={(n: DriverNotification) => openNotificationTarget(n.ctaPage, { tripId: n.bookingId || nextTrip?.id, fleet })}
         onRead={(n) => {
           if (!n.read) markNotificationRead(n.id).catch(() => undefined);
         }}

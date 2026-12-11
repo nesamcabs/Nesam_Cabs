@@ -68,10 +68,10 @@ export default function DeviceRulesCard({ onDirtyChange }: { onDirtyChange?: (di
         </div>
         {number("Phones allowed", form.driver, (driver) => setForm((f) => ({ ...f, driver })))}
       </Lane>
-      <Lane icon="building" title="Nesam Partner ID" fieldsClass="dvr-fields">
+      <Lane icon="building" title="Nesam Vendor ID" fieldsClass="dvr-fields">
         <div className="rb-switches">
-          {toggle("vendor-on", "Limit phones per Nesam Partner ID", form.vendorOn, (vendorOn) => setForm((f) => ({ ...f, vendorOn })))}
-          {toggle("logout", "Nesam Partner may log phones out", form.vendorLogout, (vendorLogout) => setForm((f) => ({ ...f, vendorLogout })))}
+          {toggle("vendor-on", "Limit phones per Nesam Vendor ID", form.vendorOn, (vendorOn) => setForm((f) => ({ ...f, vendorOn })))}
+          {toggle("logout", "Nesam Vendor may log phones out", form.vendorLogout, (vendorLogout) => setForm((f) => ({ ...f, vendorLogout })))}
         </div>
         {number("Phones allowed", form.vendor, (vendor) => setForm((f) => ({ ...f, vendor })))}
       </Lane>

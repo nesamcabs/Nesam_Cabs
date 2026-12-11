@@ -1,4 +1,4 @@
-// The one-line NESAM PARTNER logo for the app header and sidebar (assets/brand/partner-header.webp).
+// The one-line NESAM VENDOR logo for the app header and sidebar (assets/brand/vendor-header.png).
 import React from 'react';
 import { Image, View } from 'react-native';
 
@@ -11,11 +11,11 @@ export function PartnerBanner({ height = 29 }: { height?: number }) {
   return (
     <View style={{ width, maxWidth: '100%', aspectRatio: BANNER_RATIO, flexShrink: 1 }}>
       <Image
-        source={require('../../../assets/brand/partner-header.webp')}
+        source={require('../../../assets/brand/vendor-header.png')}
         style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
         resizeMode="contain"
         accessibilityRole="image"
-        accessibilityLabel="NESAM Partner"
+        accessibilityLabel="NESAM Vendor"
       />
     </View>
   );

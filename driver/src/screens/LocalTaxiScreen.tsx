@@ -271,7 +271,7 @@ function Duty({ shift, trips, upcoming, now, initialTab }: { shift: LocalShift; 
   );
 
   const mapAndList = closed ? null : notInDuty ? (
-    <NxEmpty icon="info" title={`${LOCAL_MODE_LABEL[tab]} is not part of this duty`} message={`Your fleet partner set today’s duty for ${MODES.filter((m) => shift.services.includes(m)).map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}.`} />
+    <NxEmpty icon="info" title={`${LOCAL_MODE_LABEL[tab]} is not part of this duty`} message={`Your fleet vendor set today’s duty for ${MODES.filter((m) => shift.services.includes(m)).map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}.`} />
   ) : (
     <>
       <LiveMap data={mapData} height={phone ? 270 : 400} onSelect={(id) => (id.startsWith('trip:') ? undefined : setSelected(id))} label={`${LOCAL_MODE_LABEL[tab]} map`} />
@@ -869,7 +869,7 @@ function HandBackDialog({ trip, busy, serverError, onClose, onConfirm }: { trip:
         />
       }
     >
-      <Text style={nxText.copy}>Your fleet partner assigns it to another driver. Hand back only before reaching the pickup — at most 3 orders per duty.</Text>
+      <Text style={nxText.copy}>Your fleet vendor assigns it to another driver. Hand back only before reaching the pickup — at most 3 orders per duty.</Text>
       <View style={styles.reasons}>
         {HAND_BACK_REASONS.map((r) => (
           <Pressable key={r} onPress={() => setChoice(r)} style={[styles.reason, choice === r && styles.reasonOn]} accessibilityRole="radio" accessibilityState={{ selected: choice === r }}>

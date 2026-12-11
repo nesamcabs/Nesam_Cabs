@@ -1,0 +1,78 @@
+/* Admin → Connections. White sheet, red accents, no black fills. */
+.cn-page { padding: 20px; }
+.cn-sheet { background: #fff; border: 1px solid #f0d4d7; border-top: 3px solid #d6162a; border-radius: 14px; max-width: 1100px; overflow: hidden; }
+.cn-head { display: flex; align-items: center; gap: 8px; padding: 16px 20px; border-bottom: 1px solid #f0d4d7; }
+.cn-head h3 { margin: 0; font-size: 17px; font-weight: 700; color: #111827; }
+.cn-note { padding: 12px 20px 0; }
+.cn-load { padding: 40px; text-align: center; color: #6b7280; }
+.cn-body { display: grid; grid-template-columns: 280px 1fr; min-height: 380px; }
+.cn-list { background: #fff8f8; border-right: 1px solid #f0d4d7; }
+.cn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid #f0d4d7; border-left: 4px solid transparent; background: transparent; text-align: left; cursor: pointer; font: inherit; color: #111827; }
+.cn-item:hover { background: #fdeff0; }
+.cn-item.is-on { background: #fff; border-left-color: #d6162a; }
+.cn-it { display: flex; flex-direction: column; }
+.cn-it b { font-size: 15px; }
+.cn-it small { color: #6b7280; font-size: 12.5px; }
+.cn-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 19px; flex: none; }
+.cn-facebook { background: #1877f2; }
+.cn-instagram { background: linear-gradient(45deg, #f9a03c, #e1306c, #7b3fe4); }
+.cn-google { background: #fff; border: 1px solid #f0d4d7; color: #4285f4; }
+.cn-detail { padding: 20px 24px; }
+.cn-dh { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.cn-dh b { font-size: 17px; margin-right: 10px; color: #111827; }
+.cn-sync { margin-left: 10px; color: #6b7280; }
+.cn-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.cn-pill { font-size: 12px; font-weight: 700; border-radius: 20px; padding: 3px 10px; }
+.cn-pill.ok { background: #dcfce7; color: #15803d; }
+.cn-pill.off { background: #fde8ea; color: #d6162a; }
+.cn-btn { border: 0; border-radius: 9px; padding: 9px 18px; font-weight: 700; font-size: 14px; cursor: pointer; background: #d6162a; color: #fff; }
+.cn-btn:hover { background: #b30f20; }
+.cn-btn.o { background: #fff; color: #d6162a; border: 1.5px solid #d6162a; }
+.cn-btn:disabled { opacity: .5; cursor: not-allowed; }
+.cn-guide { background: #fde8ea; border-radius: 12px; padding: 14px 18px; margin: 8px 0 14px; color: #111827; font-size: 14px; }
+.cn-guide ol { margin: 8px 0; padding-left: 22px; list-style: decimal; }
+.cn-guide li { padding-left: 4px; margin: 2px 0; }
+.cn-guide p { margin: 6px 0 0; color: #6b7280; font-size: 13px; }
+.cn-sw { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #f0d4d7; }
+.cn-sw:last-child { border-bottom: 0; }
+.cn-sw div { display: flex; flex-direction: column; }
+.cn-sw b { font-size: 15px; color: #111827; }
+.cn-sw small { color: #6b7280; font-size: 13px; }
+.cn-feats.is-off .cn-sw div { opacity: .75; }
+.cn-tg { width: 44px; height: 24px; border-radius: 20px; border: 0; background: #e5d5d7; position: relative; cursor: pointer; flex: none; transition: background .15s; }
+.cn-tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.cn-tg.on { background: #d6162a; }
+.cn-tg.on::after { left: 23px; }
+.cn-tg:disabled { opacity: .5; cursor: not-allowed; }
+.cn-hint { margin: 12px 0 0; color: #6b7280; font-size: 13px; }
+@media (max-width: 760px) { .cn-body { grid-template-columns: 1fr; } .cn-list { border-right: 0; border-bottom: 1px solid #f0d4d7; } }
+
+/* Text inside the sheet reads from the left (the app's base style centres some blocks). */
+.cn-sheet, .cn-sheet div, .cn-sheet small, .cn-sheet p { text-align: left; }
+.cn-link { background: #fde8ea; color: #d6162a; border: 1px solid #f0d4d7; }
+.cn-whatsapp { background: #25d366; }
+.cn-youtube { background: #ff0033; }
+.cn-x { background: #fff; border: 1px solid #f0d4d7; color: #111827; }
+.cn-linkedin { background: #0a66c2; }
+.cn-telegram { background: #229ed9; }
+.cn-add { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 16px; border: 0; background: transparent; color: #d6162a; font: inherit; font-weight: 700; cursor: pointer; }
+.cn-add span { width: 40px; height: 40px; border-radius: 12px; border: 1.5px dashed #d6162a; display: grid; place-items: center; font-size: 22px; }
+.cn-add:hover { background: #fdeff0; }
+.cn-add:disabled { opacity: .5; cursor: not-allowed; }
+.cn-rm { margin-top: 18px; }
+a.cn-btn { display: inline-block; text-decoration: none; }
+.cn-layer { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+.cn-dialog { background: #fff; border-radius: 16px; border-top: 3px solid #d6162a; width: min(520px, 100%); max-height: 90vh; overflow: auto; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+.cn-dlg-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid #f0d4d7; font-size: 17px; color: #111827; }
+.cn-close { border: 0; background: transparent; font-size: 26px; line-height: 1; color: #d6162a; cursor: pointer; }
+.cn-dlg-b { padding: 16px 20px 20px; }
+.cn-sub { font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #d6162a; margin: 6px 0 8px; }
+.cn-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.cn-opt { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #f0d4d7; border-radius: 12px; background: #fff; cursor: pointer; font: inherit; color: #111827; }
+.cn-opt:hover { background: #fff8f8; border-color: #d6162a; }
+.cn-opt:disabled { opacity: .5; cursor: not-allowed; }
+.cn-fld { display: block; font-size: 13px; font-weight: 600; color: #111827; margin-bottom: 10px; }
+.cn-fld input { display: block; width: 100%; margin-top: 4px; padding: 9px 12px; border: 1px solid #f0d4d7; border-radius: 9px; font: inherit; }
+.cn-fld input:focus { outline: 2px solid #d6162a; outline-offset: 0; }
+.cn-err { color: #d6162a; font-size: 13px; margin: 0 0 8px; }
+.cn-dlg-f { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }

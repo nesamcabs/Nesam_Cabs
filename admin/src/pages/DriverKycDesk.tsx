@@ -497,8 +497,8 @@ export default function DriverKycDesk() {
                     <Detail label="Name" value={displayName(d.name)} />
                   )}
                   <Detail label="Mobile" value={d.phone} />
-                  <Detail label="Nesam Partner" value={d.vendorName ? displayName(d.vendorName) : "Nesam Driver (independent)"} />
-                  {fleetOnly && <Detail label="Vehicle" value="Assigned by partner" />}
+                  <Detail label="Nesam Vendor" value={d.vendorName ? displayName(d.vendorName) : "Nesam Driver (independent)"} />
+                  {fleetOnly && <Detail label="Vehicle" value="Assigned by vendor" />}
                   {d.email && <Detail label="Email" value={d.email} />}
                   {d.dob && <Detail label="DOB" value={d.dob} />}
                   {d.address && <Detail label="Address" value={[d.address, d.city, d.pincode].filter(Boolean).join(", ")} />}

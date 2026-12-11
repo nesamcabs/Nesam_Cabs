@@ -124,7 +124,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
   return (
     <>
       {asking ? (
-        <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={() => decline(request)}>
+        <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="slide" statusBarTranslucent onRequestClose={() => decline(request)}>
           <View style={styles.backdrop} accessibilityViewIsModal>
             <RequestSheet
               fleet={!owner}

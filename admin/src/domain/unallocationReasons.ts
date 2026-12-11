@@ -34,7 +34,7 @@ export const DEFAULT_REASONS: UnallocationReason[] = [
   reason("vehicle", "Vehicle breakdown", true, true, true),
   reason("health", "Health issue", true, true, true),
   reason("emergency", "Personal emergency", true, true, true),
-  reason("not_reachable", "Partner not reachable", true, true, false),
+  reason("not_reachable", "Vendor not reachable", true, true, false),
   reason("customer_change", "Customer changed the plan", false, true, false),
   reason("office_correction", "Office correction", false, true, false),
   reason("other", "Other reason", true, true, true),

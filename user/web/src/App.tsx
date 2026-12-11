@@ -40,6 +40,7 @@ const OffersPage = page(() => import('@/pages/OffersPage'), 'OffersPage');
 const SupportPage = page(() => import('@/pages/SupportPage'), 'SupportPage');
 const LegalPage = page(() => import('@/pages/LegalPage'), 'LegalPage');
 const AboutPage = page(() => import('@/pages/AboutPage'), 'AboutPage');
+const PhotoCreditsPage = page(() => import('@/pages/PhotoCreditsPage'), 'PhotoCreditsPage');
 const RouteLandingPage = page(() => import('@/pages/routes/RouteLandingPage'), 'RouteLandingPage');
 const ServiceLandingPage = page(() => import('@/pages/services/ServiceLandingPage'), 'ServiceLandingPage');
 
@@ -149,6 +150,7 @@ export function AppRoutes() {
         <Route path="/support" element={<SupportPage />} />
         <Route path="/legal" element={<LegalPage />} />
         <Route path="/about" element={<AboutPage />} />
+        <Route path="/photo-credits" element={<PhotoCreditsPage />} />
         <Route path="/routes/:routeId" element={<RouteLandingPage />} />
         <Route path="/services/:serviceId" element={<ServiceLandingPage />} />
         <Route path="*" element={<NotFound />} />

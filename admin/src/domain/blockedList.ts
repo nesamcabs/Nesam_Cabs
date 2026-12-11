@@ -6,7 +6,7 @@ import { toDate } from "../utils/time";
 export const BLOCK_STATES = ["Suspended", "Permanent block", "Dispute hold", "Inactive"] as const satisfies readonly Account[];
 export type BlockState = (typeof BLOCK_STATES)[number];
 export type BlockKind = "driver" | "fleet" | "vendor";
-export const KIND_NAME: Record<BlockKind, string> = { driver: "Nesam Driver", fleet: "Fleet Driver", vendor: "Nesam Partner" };
+export const KIND_NAME: Record<BlockKind, string> = { driver: "Nesam Driver", fleet: "Fleet Driver", vendor: "Nesam Vendor" };
 
 export interface BlockedRow {
   key: string; id: string; kind: BlockKind; name: string; phone: string;

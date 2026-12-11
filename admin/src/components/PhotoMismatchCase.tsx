@@ -34,11 +34,11 @@ export function CallButton({ role, person }: { role: "driver" | "partner"; perso
 
 /** Who to phone, with the call button, and the tick that says they were spoken to. */
 function Caller({ role, person, checked, onChange, disabled }: { role: "driver" | "partner"; person: Person; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const name = formatName(String(person?.companyName || person?.name || "")) || (role === "driver" ? "Driver" : "Nesam partner");
+  const name = formatName(String(person?.companyName || person?.name || "")) || (role === "driver" ? "Driver" : "Nesam vendor");
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
       <div className="min-w-0">
-        <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{role === "driver" ? "Driver" : "Nesam partner"}</div>
+        <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{role === "driver" ? "Driver" : "Nesam vendor"}</div>
         <div className="text-[13px] font-semibold text-ink">{name}</div>
         <div className="mt-1"><CallButton role={role} person={person} /></div>
       </div>
@@ -114,7 +114,7 @@ export default function PhotoMismatchCase({ bookingId, item, driver, partner, ca
             <Button size="sm" loading={busy === "none"} disabled={!noted || !!busy} onClick={() => void decide("none")}>No penalty</Button>
             {!mayPenalise && <span className="text-[12px] text-muted">Applying a penalty needs Penalties permission.</span>}
           </div>
-          <p className="text-[12px] text-muted">{item.vendorId ? "The Nesam partner is charged. " : "The driver is charged. "}To apply: tick the call{item.vendorId ? "s" : ""} and write a short note.</p>
+          <p className="text-[12px] text-muted">{item.vendorId ? "The Nesam vendor is charged. " : "The driver is charged. "}To apply: tick the call{item.vendorId ? "s" : ""} and write a short note.</p>
         </>
       )}
     </section>

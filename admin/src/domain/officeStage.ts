@@ -238,7 +238,7 @@ export function bookingSourceLabel(b: Pick<Booking, "source" | "bookingSource" |
   const s = String(b.bookingSource || b.source || "").toLowerCase();
   if (/admin|office|manual|phone/.test(s) || /admin/.test(String(b.createdBy || ""))) return "Office";
   if (/web|site|oneway|people/.test(s) || b.website) return "Website";
-  if (/b2b|partner|corporate|api/.test(s)) return "Partner";
+  if (/b2b|partner|corporate|api/.test(s)) return "Vendor";
   return "App";
 }
 

@@ -143,7 +143,7 @@ export default function AddDriverSheet({ role, onClose, onDone }: { role: "Nesam
     if (f.pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(f.pan)) return "Enter a valid PAN (e.g. ABCDE1234F), or leave it empty.";
     if (!mobileOk) return "Enter a valid 10-digit registered mobile.";
     if (mobileTaken) return "This mobile number already has a Driver ID.";
-    if (f.role === "Fleet Driver" && !f.vendorId) return "Choose the Nesam partner this driver works for.";
+    if (f.role === "Fleet Driver" && !f.vendorId) return "Choose the Nesam vendor this driver works for.";
     if (f.shownNumber && normalizeLicenceNumber(f.shownNumber) !== normalizeLicenceNumber(f.code)) return "The number shown on the DL does not match. Keep the record on Hold.";
     return "";
   };
@@ -239,7 +239,7 @@ export default function AddDriverSheet({ role, onClose, onDone }: { role: "Nesam
           <label className="ds-field avx-plate"><span>Driver’s mobile number</span><input className="ds-input" inputMode="tel" value={f.phone} placeholder="10-digit mobile" onChange={(e) => set({ phone: e.target.value })} /></label>
           {mobileTaken ? <p className="avx-warn" role="alert">This number already has a driver ID{mobileTaken.name ? ` (${displayName(mobileTaken.name)})` : ""}.</p> : null}
           <div className="ds-field"><span>Driver for<InfoTip title="Nesam Driver" what="A Nesam Driver is self-driven. After approving the driver, add the own vehicle from Fleet → Vehicles." /></span><div className="ds-seg">{(["Nesam Driver", "Fleet Driver"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r, vendorId: "" })}>{r}</button>)}</div></div>
-          {f.role === "Fleet Driver" ? <label className="ds-field"><span>Nesam Partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">Choose Nesam partner</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}</option>)}</select></label> : null}
+          {f.role === "Fleet Driver" ? <label className="ds-field"><span>Nesam Vendor</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">Choose Nesam vendor</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}</option>)}</select></label> : null}
         </section>
 
         <section className="avx-card">

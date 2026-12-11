@@ -98,8 +98,8 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
   const allCards = useMemo(() => TARIFF_CLASSES.filter((c) => (vehicles?.length ? vehicles.some((v) => v.cls === c) : !!tariff?.roundTrip?.classes?.[c] || !!dayRates(tariff, c))), [tariff, vehicles]);
   const shownVehicles = fuel === "cng" ? cngColumns(vehicles ?? []) : vehicles;
   const cards = fuel === "cng" && vehicles?.length ? allCards.filter((c) => shownVehicles?.some((v) => v.cls === c)) : allCards;
-  const noBase = "First save this vehicle's Round Trip rates for All brands with Fuel → Diesel / Petrol (price per km, driver allowance, minimum km per day, partner pay per km and allowance).";
-  const noCng = "First save this vehicle's CNG Round Trip rates for All brands in the table above (CNG price per km, driver allowance, partner pay per km and allowance).";
+  const noBase = "First save this vehicle's Round Trip rates for All brands with Fuel → Diesel / Petrol (price per km, driver allowance, minimum km per day, vendor pay per km and allowance).";
+  const noCng = "First save this vehicle's CNG Round Trip rates for All brands in the table above (CNG price per km, driver allowance, vendor pay per km and allowance).";
   const lockedNote = (c: TariffClass) => (!hasBase(c) ? noBase : noCng);
 
   useEffect(() => {
@@ -163,21 +163,21 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
     if (core.some((k) => !((num(d[k]) ?? 0) > 0))) return "Enter all six 5-hour and 8-hour amounts (above zero), or clear every box of this vehicle.";
     const mor = ["morningFare", "morningKm", "morningPartner"] as const;
     const morFilled = mor.filter((k) => d[k].trim() !== "").length;
-    if (morFilled !== 0 && (morFilled !== 3 || mor.some((k) => !((num(d[k]) as number) > 0)))) return "Morning Return needs its fare, kilometres and partner payout together, or none.";
+    if (morFilled !== 0 && (morFilled !== 3 || mor.some((k) => !((num(d[k]) as number) > 0)))) return "Morning Return needs its fare, kilometres and vendor payout together, or none.";
     if (Number(d.fiveFare) >= Number(d.eightFare)) return "The 5-hour fare must be lower than the 8-hour fare.";
     if (Number(d.fiveKm) >= Number(d.eightKm)) return "The 5-hour kilometres must be fewer than the 8-hour kilometres.";
     if ((["fullFare", "fullKm", "fullPartner"] as const).some((k) => d[k].trim() !== "" && !(Number(d[k]) > 0))) return "Full-Day amounts must be above zero, or left empty.";
     if (d.fullFare.trim() !== "" && Number(d.fullFare) <= Number(d.eightFare)) return "The Full-Day fare must be higher than the 8-hour fare.";
     if (d.fullKm.trim() !== "" && Number(d.fullKm) < Number(d.eightKm)) return "The Full-Day kilometres cannot be fewer than the 8-hour kilometres.";
-    if (d.fullFare.trim() !== "" && d.fullPartner.trim() !== "" && Number(d.fullPartner) > Number(d.fullFare)) return "The Full-Day partner payout cannot be above the customer fare.";
+    if (d.fullFare.trim() !== "" && d.fullPartner.trim() !== "" && Number(d.fullPartner) > Number(d.fullFare)) return "The Full-Day vendor payout cannot be above the customer fare.";
     for (const sl of slabs) {
       const a = extra[f][c]?.[sl.key];
       if (!a) continue;
       const vals = [a.fare, a.km, a.partner].map((v) => v.trim());
       const n = vals.filter((v) => v !== "").length;
       if (n === 0) continue;
-      if (n !== 3 || vals.some((v) => !(Number(v) > 0))) return `The ${sl.hours || "?"}-hour slab needs its fare, kilometres and partner payout together (above zero), or none.`;
-      if (Number(a.partner) > Number(a.fare)) return `The ${sl.hours}-hour partner payout cannot be above the customer fare.`;
+      if (n !== 3 || vals.some((v) => !(Number(v) > 0))) return `The ${sl.hours || "?"}-hour slab needs its fare, kilometres and vendor payout together (above zero), or none.`;
+      if (Number(a.partner) > Number(a.fare)) return `The ${sl.hours}-hour vendor payout cannot be above the customer fare.`;
     }
     return "";
   };
@@ -277,12 +277,12 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
     const v = rows[fuel][cls]?.[k] ?? "";
     return { value: v, own: v !== "", placeholder, title, onChange: (next: string) => setField(cls, k, next) };
   };
-  const pkgRows = (key: "five" | "eight" | "morning") => ([["Fare", "Customer fare", "₹"], ["Km", "Included km", "km"], ["Partner", "Partner payout", "₹"]] as const).map(([suffix, label, unit]) => {
+  const pkgRows = (key: "five" | "eight" | "morning") => ([["Fare", "Customer fare", "₹"], ["Km", "Included km", "km"], ["Vendor", "Vendor payout", "₹"]] as const).map(([suffix, label, unit]) => {
     const k = `${key}${suffix}` as Field;
     return { key: k, label, unit, cell: (c: string) => amountCell(c, k) };
   });
   // Grey = worked out from the Round Trip rates; type a value to set the Full Day's own amount.
-  const fullRows = ([["fullFare", "Customer fare", "₹"], ["fullKm", "Included km", "km"], ["fullPartner", "Partner payout", "₹"]] as const).map(([k, label, unit]) => ({
+  const fullRows = ([["fullFare", "Customer fare", "₹"], ["fullKm", "Included km", "km"], ["fullPartner", "Vendor payout", "₹"]] as const).map(([k, label, unit]) => ({
     key: k, label, unit,
     cell: (c: string) => {
       const r = dayRates(tariff, c as TariffClass, fuel);
@@ -290,7 +290,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
       return amountCell(c, k, auto !== undefined ? String(auto) : undefined, "Leave empty to use the value worked out from the Round Trip rates (shown in grey).");
     },
   }));
-  const extraRowsOf = (sl: SlabDraft) => ([["fare", "Customer fare", "₹"], ["km", "Included km", "km"], ["partner", "Partner payout", "₹"]] as const).map(([k, label, unit]) => ({
+  const extraRowsOf = (sl: SlabDraft) => ([["fare", "Customer fare", "₹"], ["km", "Included km", "km"], ["partner", "Vendor payout", "₹"]] as const).map(([k, label, unit]) => ({
     key: `${sl.key}-${k}`, label, unit,
     cell: (c: string) => {
       const cls = c as TariffClass;

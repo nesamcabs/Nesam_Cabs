@@ -1,0 +1,26 @@
+/* Invoices: one white sheet — views and actions on one line, search and filters on the next, then the list. */
+.ds-main .ivc-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+.ds-main .ivc-sheet p.ivc-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 9px 14px; border-bottom: 1px solid #fedf89; background: #fffaeb; color: #93370d; font-size: 12.5px; font-weight: 600; text-align: center; }
+.ds-main .ivc-line svg { flex: none; width: 15px; height: 15px; }
+
+.ds-main .ivc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #eaecf0; }
+.ds-main .ivc-head .ds-stage-bar { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ds-main .ivc-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+
+.ds-main .ivc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #eaecf0; }
+.ds-main .ivc-filters .ds-search { flex: 1 1 260px; min-width: 0; margin: 0; }
+.ds-main .ivc-filters .ivc-pick { flex: 0 0 170px; min-width: 0; }
+.ds-main .ivc-filters :is(input, select, .ivc-pick button) { height: 38px; min-height: 38px; }
+.ds-main .ivc-filters .ds-search input { text-align: left; }
+.ds-main .ivc-filters .ivc-pick select { width: 100%; }
+
+.ds-main .ivc-sheet .ds-table-host { border: 0; border-radius: 0; box-shadow: none; }
+.ds-main .ivc-sheet .ds-empty { gap: 6px; padding: 44px 16px; }
+.ds-main .ivc-sheet .ds-empty > svg { width: 22px; height: 22px; padding: 0; background: none; color: #d0d5dd; }
+.ds-main .ivc-loading { margin: 0; padding: 44px 16px; color: #667085; font-size: 13px; text-align: center; }
+
+@media (max-width: 720px) {
+  .ds-main .ivc-head { justify-content: center; }
+  .ds-main .ivc-filters .ds-search { flex: 0 0 100%; }
+  .ds-main .ivc-filters .ivc-pick { flex: 1 1 30%; }
+}

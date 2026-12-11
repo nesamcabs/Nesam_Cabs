@@ -46,13 +46,13 @@ interface Hit { role: string; status: string; exact: boolean; name: string; reco
 const SCOPES = [
   { id: "all", label: "All records", roles: null },
   { id: "bookings", label: "Bookings & trips", roles: ["Bookings"] },
-  { id: "partners", label: "Drivers & Nesam partners", roles: ["Nesam Partners", "Fleet Drivers", "Nesam Drivers"] },
+  { id: "partners", label: "Drivers & Nesam vendors", roles: ["Nesam Vendors", "Fleet Drivers", "Nesam Drivers"] },
   { id: "customers", label: "Customers", roles: ["Customers"] },
 ] as const;
 type ScopeId = (typeof SCOPES)[number]["id"];
 const SCOPE_ICON: Record<ScopeId, IconName> = { all: "layers-2", bookings: "calendar-clock", partners: "users-round", customers: "user-round" };
 const RESULT_LIMIT = 60;
-const ROLE_ICON: Record<string, IconName> = { Bookings: "calendar-clock", "Nesam Partners": "building-2", "Fleet Drivers": "users-round", "Nesam Drivers": "users-round", Customers: "user-round" };
+const ROLE_ICON: Record<string, IconName> = { Bookings: "calendar-clock", "Nesam Vendors": "building-2", "Fleet Drivers": "users-round", "Nesam Drivers": "users-round", Customers: "user-round" };
 
 export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen: (page: string, bookingId?: string) => void }) {
   const data = useOfficeData();
@@ -68,7 +68,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
     const has = (...v: (string | undefined)[]) => v.some((x) => (x || "").toLowerCase().includes(term)) || (!!d && d.length >= 4 && v.some((x) => digits(x || "").includes(d)));
     const pending = (pred: (b: { assignedVendorId?: string; assignedDriverId?: string; status: string }) => boolean) => (data.bookings ?? []).filter((b) => pred(b) && ["Approved", "Confirmed", "Assigned"].includes(b.status)).length;
     const out: Hit[] = [];
-    for (const v of data.vendors) if (has(v.companyName, v.name, v.phone, v.id)) out.push({ role: "Nesam Partners", status: String(v.status), exact: mobileHit(v.phone), name: v.companyName || v.name, id: v.id, contact: v.phone, assignment: `${pending((b) => b.assignedVendorId === v.id && !b.assignedDriverId)} pending`, page: "vendors", phone: v.phone });
+    for (const v of data.vendors) if (has(v.companyName, v.name, v.phone, v.id)) out.push({ role: "Nesam Vendors", status: String(v.status), exact: mobileHit(v.phone), name: v.companyName || v.name, id: v.id, contact: v.phone, assignment: `${pending((b) => b.assignedVendorId === v.id && !b.assignedDriverId)} pending`, page: "vendors", phone: v.phone });
     for (const dr of data.drivers) if (has(dr.name, dr.phone, dr.id, dr.licenseNumber)) out.push({ role: dr.vendorId ? "Fleet Drivers" : "Nesam Drivers", status: dr.status, exact: mobileHit(dr.phone), name: dr.name, id: dr.id, contact: dr.phone, assignment: `${pending((b) => b.assignedDriverId === dr.id)} assigned`, page: dr.vendorId ? "vendor-drivers" : "drivers", phone: dr.phone });
     for (const c of customers.rows ?? []) if (has(c.name, c.phone, c.id)) out.push({ role: "Customers", status: c.status, exact: mobileHit(c.phone), name: c.name, id: c.id, contact: maskMobile(c.phone || c.phoneMasked), assignment: "—", page: "customers" });
     for (const b of data.bookings ?? []) if (has(b.bookingId, b.id, b.customer, b.phone)) out.push({ role: "Bookings", status: b.status, exact: false, name: `${b.pickup} → ${b.drop}`, id: b.bookingId || b.id, contact: "", assignment: "—", page: "booking-detail", bookingId: b.id });
@@ -84,7 +84,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
   const scopeLabel = SCOPES.find((s) => s.id === scope)?.label.toLowerCase() ?? "records";
 
   return (
-    <Modal title="Search all records" subtitle="Bookings, Nesam drivers, Nesam partners and customers" onClose={onClose} centered size="xl">
+    <Modal title="Search all records" subtitle="Bookings, Nesam drivers, Nesam vendors and customers" onClose={onClose} centered size="xl">
       <form role="search" onSubmit={(e) => { e.preventDefault(); setSubmitted(q); }} className="ds-gsearch-form">
         <div className="ds-search">
           <Icon name="search" />
@@ -105,7 +105,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
       <p id="gsearch-hint" className="ds-gsearch-hint">
         <span><kbd>Enter</kbd> to search</span>
         <span>Mobile works with +91, spaces or 10 digits</span>
-        <span>Exact partner mobile matches appear first</span>
+        <span>Exact vendor mobile matches appear first</span>
         <span><kbd>Esc</kbd> closes</span>
       </p>
 
@@ -143,7 +143,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
                   <div className="ds-gsearch-row__main">
                     <strong className="ds-cell-clip" title={h.name}>{displayName(h.name)}</strong>
                     <span className="ds-gsearch-row__sub">
-                      {h.role} · <span>{h.role === "Bookings" ? shortCode(h.id) : h.role === "Customers" ? customerRef(h.id) : h.role === "Nesam Partners" ? vendorRef(h.id) : data.drivers.find((d) => d.id === h.id)?.licenseNumber || shortCode(h.id)}</span>{h.contact && ` · ${h.contact}`}{h.assignment !== "—" && ` · ${h.assignment}`}
+                      {h.role} · <span>{h.role === "Bookings" ? shortCode(h.id) : h.role === "Customers" ? customerRef(h.id) : h.role === "Nesam Vendors" ? vendorRef(h.id) : data.drivers.find((d) => d.id === h.id)?.licenseNumber || shortCode(h.id)}</span>{h.contact && ` · ${h.contact}`}{h.assignment !== "—" && ` · ${h.assignment}`}
                     </span>
                   </div>
                   <div className="ds-gsearch-row__badges">
@@ -243,7 +243,7 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
                 <tr key={l.id}>
                   <td><strong>{nameOf(l.actorId)}</strong><small>{formatDateTime12(l.at as never)}</small></td>
                   <td><strong>{codeOf(l.bookingId)}</strong><small>{l.role}</small></td>
-                  <td><strong>{l.role === "admin" ? "Master view" : "Partner view"}</strong><small>Mobile</small></td>
+                  <td><strong>{l.role === "admin" ? "Master view" : "Vendor view"}</strong><small>Mobile</small></td>
                   <td>{l.reason || "Operational view"}</td>
                   <td><Badge tone={l.action === "reveal" ? "green" : "red"}>{l.action === "reveal" ? "Allowed" : "Denied"}</Badge></td>
                 </tr>
@@ -429,8 +429,8 @@ export function LockScreen({ email, onUnlock, onSignOut }: { email: string; onUn
 
 type SoundTab = "office" | SoundAudience;
 type AppDraft = Record<SoundAudience, Partial<Record<SoundEvent, AppSound>>>;
-const SOUND_TABS: { id: SoundTab; label: string }[] = [{ id: "office", label: "Office" }, { id: "customer", label: "Customer" }, { id: "driver", label: "Driver" }, { id: "vendor", label: "Nesam Partner" }];
-const AUDIENCE_NAME: Record<SoundAudience, string> = { customer: "Customer", driver: "Driver", vendor: "Nesam Partner" };
+const SOUND_TABS: { id: SoundTab; label: string }[] = [{ id: "office", label: "Office" }, { id: "customer", label: "Customer" }, { id: "driver", label: "Driver" }, { id: "vendor", label: "Nesam Vendor" }];
+const AUDIENCE_NAME: Record<SoundAudience, string> = { customer: "Customer", driver: "Driver", vendor: "Nesam Vendor" };
 const sameOffice = (a: SoundConfig, b: SoundConfig) => ALERT_KINDS.every((k) => a[k].tone === b[k].tone && a[k].volume === b[k].volume && a[k].on === b[k].on && a[k].repeat === b[k].repeat);
 /** Each event's sound: the saved choice, else its default. Events the server does not send are left out. */
 const appDraftOf = (saved: AppSoundChoices | undefined): AppDraft => Object.fromEntries(SOUND_AUDIENCES.map((a) => [a, Object.fromEntries(
@@ -609,7 +609,7 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
         </>
       ) : <Button onClick={close}>Close</Button>}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <div><strong className="text-[15px] text-ink">Notification sounds</strong><InfoTip title="Notification sounds" how={<>Office alerts on every computer, and the tone each notification plays on the customer, driver and Nesam partner apps.</>} /></div>
+        <div><strong className="text-[15px] text-ink">Notification sounds</strong><InfoTip title="Notification sounds" how={<>Office alerts on every computer, and the tone each notification plays on the customer, driver and Nesam vendor apps.</>} /></div>
         <div className="flex items-center gap-3">
           <span className="text-[12px] font-semibold text-ink" title="Only on this computer">{soundOn ? "Sound on" : "Sound off"}</span>
           <button type="button" role="switch" aria-checked={soundOn} aria-label={soundOn ? "Turn sound off on this computer" : "Turn sound on on this computer"} onClick={() => { stopPreview(); setSoundOn(!soundOn); }}

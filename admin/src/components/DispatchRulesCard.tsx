@@ -76,7 +76,7 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
   const digits = (v: string) => v.replace(/[^\d.]/g, "");
 
   const releaseProblem =
-    !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "Nesam Partners open at or after the Nesam driver wave."
+    !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "Nesam Vendors open at or after the Nesam driver wave."
     : !(num(form.topRated) >= 0 && num(form.topRated) <= 5) ? "Top-rated threshold must be 0 to 5."
     : null;
   const restProblem =
@@ -138,10 +138,10 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
     <div className="space-y-6 w-full mt-4 ds-panel ds-panel-pad">
       <section className="space-y-3">
         {heading("Release in waves")}
-        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated Nesam drivers, then others, then Nesam partners)</label>{info("waves")}</div>
+        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated Nesam drivers, then others, then Nesam vendors)</label>{info("waves")}</div>
         <div className="grid sm:grid-cols-3 gap-3">
           {text("Other Nesam drivers after (seconds)", "ownersAll")}
-          {text("Nesam Partners after (seconds)", "vendors")}
+          {text("Nesam Vendors after (seconds)", "vendors")}
           {text("Top-rated at or above", "topRated")}
         </div>
       </section>
@@ -156,8 +156,8 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
   const modes = [["payout", "Pay on the same schedule"], ["wallet", "Keep in the wallet for withdrawal"]] as const;
   if (money) return (
     <div className="rb-sheet">
-      <div className="rb-head"><h3>Partner settlement</h3></div>
-      <Lane icon="wallet" title="Partner settlement">
+      <div className="rb-head"><h3>Vendor settlement</h3></div>
+      <Lane icon="wallet" title="Vendor settlement">
         {tile("Payout due after completion", "hours", "settleHours")}
         {tile("Small amount below", "₹", "settleSmall")}
         <div className="rb-tile rb-choice">

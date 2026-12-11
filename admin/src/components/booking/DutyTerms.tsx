@@ -49,7 +49,7 @@ export default function DutyTerms({ items, onItems, receiptRequired, onReceiptRe
           <span>Receipt required for actual expenses</span>
           <input type="checkbox" role="switch" checked={receiptRequired} onChange={(e) => onReceiptRequired(e.target.checked)} />
         </label>
-        <p className="dtx-note"><Icon name="lock" size={12} />Saved with the duty. These rates and terms are frozen when a partner accepts.</p>
+        <p className="dtx-note"><Icon name="lock" size={12} />Saved with the duty. These rates and terms are frozen when a vendor accepts.</p>
       </div>
     </details>
   );

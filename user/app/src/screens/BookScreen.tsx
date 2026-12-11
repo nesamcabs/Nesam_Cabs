@@ -367,7 +367,7 @@ export function BookScreen() {
               <HeroStories headline={headline} subline={subline} height={storiesHeight} style={[styles.stories, liveRide ? styles.storiesBeforeLive : null]} />
             ) : (
               <View style={styles.hero}>
-                <Image source={NESAM.logo} style={{ width: 300, height: 300 / 4.14 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
+                <Image source={NESAM.logo} style={{ width: 300, maxWidth: '100%', height: 300 / 4.14 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
                 {headline || subline ? (
                   <Text style={[styles.slogan, isMulti && styles.sloganBig]} accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.15}>
                     {headline}

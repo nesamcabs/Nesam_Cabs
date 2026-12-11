@@ -180,7 +180,7 @@ export default function VehicleEditForm({ raw, onClose, onDone }: { raw: Raw; on
             ) : null}
           </div>
           <div className="md:col-span-2">
-            <label className={label} htmlFor="v-driver">Assigned driver<InfoTip title="Assigned driver" what={input.vendorId ? "Approved drivers of this Nesam partner's fleet." : "Approved independent drivers (not attached to a Nesam partner)."} /></label>
+            <label className={label} htmlFor="v-driver">Assigned driver<InfoTip title="Assigned driver" what={input.vendorId ? "Approved drivers of this Nesam vendor's fleet." : "Approved independent drivers (not attached to a Nesam vendor)."} /></label>
             <select id="v-driver" value={input.assignedDriverId} onChange={(e) => set("assignedDriverId", e.target.value)} disabled={!!trip} className={`${cls("assignedDriverId")} bg-white disabled:bg-gray-50`}>
               <option value="">Unassigned</option>
               {currentDriver && !driverOptions.some((d) => d.id === currentDriver.id) && <option value={currentDriver.id}>{displayName(currentDriver.name)} (current)</option>}

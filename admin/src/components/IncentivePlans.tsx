@@ -78,7 +78,7 @@ function PlanLane({ kind, plan: p, disabled, onChange }: { kind: IncentiveKind; 
             {kind === "onTime" || kind === "noCancel" ? <div className="ip-values">{trips}{bonus}</div> : null}
             <Chips title="Who" disabled={disabled} items={[
               { label: "Nesam Drivers", on: p.drivers, toggle: () => set({ drivers: !p.drivers }) },
-              ...(PARTNER_KINDS.includes(kind) ? [{ label: "Nesam Partners", on: p.vendors, toggle: () => set({ vendors: !p.vendors }) }] : []),
+              ...(PARTNER_KINDS.includes(kind) ? [{ label: "Nesam Vendors", on: p.vendors, toggle: () => set({ vendors: !p.vendors }) }] : []),
             ]} />
             {p.drivers ? (
               <>

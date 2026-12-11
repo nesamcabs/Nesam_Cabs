@@ -64,7 +64,7 @@ export function CheckoutModal({ order, description, onSuccess, onClose }: { orde
     [orderId, onSuccess, onClose],
   );
   return (
-    <Modal visible={!!order} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={!!order} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
         <View style={styles.bar}>
           <Text style={styles.barTitle}>Secure payment</Text>

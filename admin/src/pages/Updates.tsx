@@ -368,7 +368,7 @@ function RatingPage() {
 
 const SUPPORT_LANE = {
   nesam: ["contact-round", "NESAM Cabs customers"], people_taxi: ["contact-round", "People Taxi customers"],
-  onewaycarrentals: ["contact-round", "One Way customers"], driver: ["car-front", "Drivers"], vendor: ["building", "Nesam Partners"],
+  onewaycarrentals: ["contact-round", "One Way customers"], driver: ["car-front", "Drivers"], vendor: ["building", "Nesam Vendors"],
 } as const;
 
 function SupportPage() {
@@ -426,7 +426,7 @@ function TdsPage() {
         const on = all[role].on && percent > 0;
         return { on, text: on ? `${TDS_NAMES[role]}: on a ₹1,000 payout, ₹${(1000 - percent * 10).toLocaleString("en-IN")} is transferred` : `${TDS_NAMES[role]}: no TDS` };
       }) : []}
-      help={<InfoTip title="TDS on payouts" what="TDS taken from what is transferred to a partner." how="The whole payout leaves the wallet; the office transfers the amount less TDS and deposits the TDS. It applies to payouts requested or paid after saving." caution="Ask your auditor for the percentage. Partner apps built before this do not show the TDS line." />}>
+      help={<InfoTip title="TDS on payouts" what="TDS taken from what is transferred to a vendor." how="The whole payout leaves the wallet; the office transfers the amount less TDS and deposits the TDS. It applies to payouts requested or paid after saving." caution="Ask your auditor for the percentage. Vendor apps built before this do not show the TDS line." />}>
       <div className="up-pair">
         {TDS_ROLES.map((role) => {
           const row = all?.[role];
@@ -458,13 +458,13 @@ function DepositPage() {
   return (
     <Sheet title="Deposit before a new duty" error={loadError} foot={<Foot form={form} canEdit={canEdit} />}
       now={v ? [
-        { on: v.vendor, text: v.vendor ? "Partners and Fleet Drivers: no new duty until the deposit is paid" : "Partners: deposit not checked here" },
+        { on: v.vendor, text: v.vendor ? "Vendors and Fleet Drivers: no new duty until the deposit is paid" : "Vendors: deposit not checked here" },
         { on: v.driver, text: v.driver ? "Nesam Drivers: no new duty until the deposit is paid" : "Nesam Drivers: deposit not checked here" },
         ...(v.vendor || v.driver ? [{ on: false, text: "Counts only while the deposit is mandatory on the Security Deposit page" }] : []),
       ] : []}
-      help={<InfoTip title="Deposit before a new duty" what="A partner who has not paid the mandatory deposit can see duties but cannot take, bid on or request one." how="The amounts and who must pay are set on the Security Deposit page; it counts only while the deposit is mandatory there. A fleet driver is covered by the Nesam partner's deposit." caution="Duties already taken and the office's own assignments are not affected." />}>
+      help={<InfoTip title="Deposit before a new duty" what="A vendor who has not paid the mandatory deposit can see duties but cannot take, bid on or request one." how="The amounts and who must pay are set on the Security Deposit page; it counts only while the deposit is mandatory there. A fleet driver is covered by the Nesam vendor's deposit." caution="Duties already taken and the office's own assignments are not affected." />}>
       <Lane icon="shield-check" title="No new duty until paid" fieldsClass="up-two">
-        <OnOff label="Nesam Partners (and their Fleet Drivers)" checked={v?.vendor === true} disabled={locked} onChange={(vendor) => v && form.change({ ...v, vendor })} />
+        <OnOff label="Nesam Vendors (and their Fleet Drivers)" checked={v?.vendor === true} disabled={locked} onChange={(vendor) => v && form.change({ ...v, vendor })} />
         <OnOff label="Nesam Drivers" checked={v?.driver === true} disabled={locked} onChange={(driver) => v && form.change({ ...v, driver })} />
       </Lane>
     </Sheet>
@@ -491,17 +491,17 @@ function SharePage() {
     <Sheet title="No-show share" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
       now={v ? (v.on ? [
         { on: Number(v.driver) > 0, text: `Nesam Drivers get ${v.mode === "amount" ? `₹${v.driver || 0}` : `${v.driver || 0}%`} of a paid no-show charge` },
-        { on: Number(v.vendor) > 0, text: `Nesam Partners get ${v.mode === "amount" ? `₹${v.vendor || 0}` : `${v.vendor || 0}%`} of a paid no-show charge` },
+        { on: Number(v.vendor) > 0, text: `Nesam Vendors get ${v.mode === "amount" ? `₹${v.vendor || 0}` : `${v.vendor || 0}%`} of a paid no-show charge` },
         servicesLine(v.skip),
-      ] : [{ on: false, text: "Partners get no share of a no-show charge" }]) : []}
-      help={<InfoTip title="No-show share" what="The partner's part of the charge a customer pays for not turning up." how="Added to the wallet when the trip closes as a customer no-show. Only money the customer has actually paid is shared. A fleet trip pays the Nesam partner." caution="If you later refund the customer, reverse the wallet entry yourself. The charge itself is set under Rules & penalties." />}>
+      ] : [{ on: false, text: "Vendors get no share of a no-show charge" }]) : []}
+      help={<InfoTip title="No-show share" what="The vendor's part of the charge a customer pays for not turning up." how="Added to the wallet when the trip closes as a customer no-show. Only money the customer has actually paid is shared. A fleet trip pays the Nesam vendor." caution="If you later refund the customer, reverse the wallet entry yourself. The charge itself is set under Rules & penalties." />}>
       <Lane icon="wallet" title="Share" fieldsClass="up-two">
-        <OnOff label="Give partners a share" checked={v?.on === true} disabled={locked} onChange={(on) => set({ on })} />
+        <OnOff label="Give vendors a share" checked={v?.on === true} disabled={locked} onChange={(on) => set({ on })} />
         <Choice label="Share as" value={v?.mode} disabled={locked} options={[["percent", "Percentage"], ["amount", "Fixed rupees"]] as const} onChange={(mode) => set({ mode, driver: "", vendor: "" })} />
       </Lane>
       <Lane icon="indian-rupee" title="How much" fieldsClass="up-two">
         <Tile label="Nesam Drivers" unit={unit} info={null} value={v?.driver ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ driver: x.replace(/\D/g, "") })} />
-        <Tile label="Nesam Partners" unit={unit} info={null} value={v?.vendor ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ vendor: x.replace(/\D/g, "") })} />
+        <Tile label="Nesam Vendors" unit={unit} info={null} value={v?.vendor ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ vendor: x.replace(/\D/g, "") })} />
       </Lane>
       <Services skip={v?.skip ?? []} disabled={locked} onChange={(skip) => set({ skip })} />
     </Sheet>
@@ -534,14 +534,14 @@ function PayPage() {
           { on: true, text: `Not paid: the duty goes back to Open Duties${Number(v.penalty) ? ` and ₹${v.penalty} is taken from the wallet` : ", with no penalty"}` },
           servicesLine(v.skip),
         ] : [{ on: false, text: "A cash duty needs the wallet minimum" }]) : []}
-        help={<InfoTip title="Pay to confirm" what="A Nesam driver or partner with a low wallet may still take a cash duty, and pays NESAM's share right after." how="Only the amount their wallet does not cover is asked, by UPI or card. Not paid in time: the duty goes back to Open Duties and the penalty is taken from their wallet. If the customer or the office cancels, the payment is refunded to the same UPI or bank." caution="Online payment keys must be set up. Only apps updated for this can use it; older apps keep the wallet minimum. Immediate Local and Rental rides are not included. A deducted penalty is returned only by a wallet adjustment." />}>
+        help={<InfoTip title="Pay to confirm" what="A Nesam driver or vendor with a low wallet may still take a cash duty, and pays NESAM's share right after." how="Only the amount their wallet does not cover is asked, by UPI or card. Not paid in time: the duty goes back to Open Duties and the penalty is taken from their wallet. If the customer or the office cancels, the payment is refunded to the same UPI or bank." caution="Online payment keys must be set up. Only apps updated for this can use it; older apps keep the wallet minimum. Immediate Local and Rental rides are not included. A deducted penalty is returned only by a wallet adjustment." />}>
         <Lane icon="wallet" title="Cash duties" fieldsClass="up-three">
           <OnOff label="Pay after accepting" checked={v?.on === true} disabled={locked} onChange={(on) => set({ on })} />
           <Tile label="Time to pay" unit="minutes" info={null} value={v?.minutes ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ minutes: x.replace(/\D/g, "") })} />
           <Tile label="Penalty if not paid" unit="₹" info={null} value={v?.penalty ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ penalty: x.replace(/\D/g, "") })} />
         </Lane>
         <Lane icon="car" title="Limit" fieldsClass="up-two">
-          <Tile label="Duties without wallet money" unit="at a time" info={<InfoTip title="Duties without wallet money" what="How many cash duties a Nesam driver or partner may hold while their payment is still waiting." how="When they reach it, the next cash duty is refused until they pay for one or recharge the wallet. 0 means no limit." caution="Duties already taken are not affected." />} value={v?.maxOpen ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ maxOpen: x.replace(/\D/g, "") })} />
+          <Tile label="Duties without wallet money" unit="at a time" info={<InfoTip title="Duties without wallet money" what="How many cash duties a Nesam driver or vendor may hold while their payment is still waiting." how="When they reach it, the next cash duty is refused until they pay for one or recharge the wallet. 0 means no limit." caution="Duties already taken are not affected." />} value={v?.maxOpen ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ maxOpen: x.replace(/\D/g, "") })} />
         </Lane>
         <Services skip={v?.skip ?? []} disabled={locked} onChange={(skip) => set({ skip })} />
       </Sheet>
@@ -561,12 +561,12 @@ function LedgerAppsPage() {
     <Sheet title="Ledger in apps" error={loadError} foot={<Foot form={form} canEdit={canEdit} />}
       now={v ? [
         { on: v.driver, text: v.driver ? "Driver app: ledger download on the Wallet page" : "Driver app: no ledger download" },
-        { on: v.vendor, text: v.vendor ? "Partner app: ledger download on the Wallet page" : "Partner app: no ledger download" },
+        { on: v.vendor, text: v.vendor ? "Vendor app: ledger download on the Wallet page" : "Vendor app: no ledger download" },
       ] : []}
-      help={<InfoTip title="Ledger in apps" what="Shows a Ledger statement download on the Wallet page of the partner apps." how="Switched off, the section is not shown and the server refuses the download. Fleet drivers have no wallet, so they never see it." caution="The office can always download any ledger under Accounts → Statements." />}>
+      help={<InfoTip title="Ledger in apps" what="Shows a Ledger statement download on the Wallet page of the vendor apps." how="Switched off, the section is not shown and the server refuses the download. Fleet drivers have no wallet, so they never see it." caution="The office can always download any ledger under Accounts → Statements." />}>
       <Lane icon="files" title="Download" fieldsClass="up-two">
         <OnOff label="Nesam Driver app" checked={v?.driver === true} disabled={locked} onChange={(driver) => v && form.change({ ...v, driver })} />
-        <OnOff label="Nesam Partner app" checked={v?.vendor === true} disabled={locked} onChange={(vendor) => v && form.change({ ...v, vendor })} />
+        <OnOff label="Nesam Vendor app" checked={v?.vendor === true} disabled={locked} onChange={(vendor) => v && form.change({ ...v, vendor })} />
       </Lane>
     </Sheet>
   );
@@ -586,16 +586,16 @@ function PausePage() {
     <Sheet title="Pause new work" error={loadError} foot={<Foot form={form} canEdit={canEdit} />}
       now={v ? [
         v.customer.on ? { on: true, text: "New bookings are stopped. Customers see:", quote: v.customer.message || PAUSE_DEFAULT_MESSAGE.customer } : { on: false, text: "Customers can book as usual" },
-        v.partner.on ? { on: true, text: "New duties are stopped. Partners see:", quote: v.partner.message || PAUSE_DEFAULT_MESSAGE.partner } : { on: false, text: "Partners can take duties as usual" },
+        v.partner.on ? { on: true, text: "New duties are stopped. Vendors see:", quote: v.partner.message || PAUSE_DEFAULT_MESSAGE.partner } : { on: false, text: "Vendors can take duties as usual" },
       ] : []}
-      help={<InfoTip title="Pause new work" what="Stops customers starting a new booking, or partners taking a new duty, until you switch it back on." how="The server refuses the new request and shows your words. Running trips, wallets, payouts and every office screen keep working. Office staff can still make bookings." caution="Switch it off again when you are done; nothing switches it off by itself." />}>
+      help={<InfoTip title="Pause new work" what="Stops customers starting a new booking, or vendors taking a new duty, until you switch it back on." how="The server refuses the new request and shows your words. Running trips, wallets, payouts and every office screen keep working. Office staff can still make bookings." caution="Switch it off again when you are done; nothing switches it off by itself." />}>
       <Lane icon="users" title="Customers" fieldsClass="up-two">
         <OnOff label="Pause new bookings (all three websites)" checked={v?.customer.on === true} disabled={locked} onChange={(on) => set("customer", { on })} />
         <Field label="Words shown to customers" value={v?.customer.message ?? ""} disabled={locked} placeholder={PAUSE_DEFAULT_MESSAGE.customer} onChange={(message) => set("customer", { message: message.slice(0, PAUSE_MESSAGE_MAX) })} />
       </Lane>
-      <Lane icon="car" title="Partners" fieldsClass="up-two">
+      <Lane icon="car" title="Vendors" fieldsClass="up-two">
         <OnOff label="Pause new duties (take, bid, start local duty)" checked={v?.partner.on === true} disabled={locked} onChange={(on) => set("partner", { on })} />
-        <Field label="Words shown to partners" value={v?.partner.message ?? ""} disabled={locked} placeholder={PAUSE_DEFAULT_MESSAGE.partner} onChange={(message) => set("partner", { message: message.slice(0, PAUSE_MESSAGE_MAX) })} />
+        <Field label="Words shown to vendors" value={v?.partner.message ?? ""} disabled={locked} placeholder={PAUSE_DEFAULT_MESSAGE.partner} onChange={(message) => set("partner", { message: message.slice(0, PAUSE_MESSAGE_MAX) })} />
       </Lane>
     </Sheet>
   );
@@ -653,7 +653,7 @@ function AreaPage() {
 // ── One phone, many IDs ──────────────────────────────────────────────────
 
 type PhonesForm = Record<SharedPhoneWho, SharedPhoneRule>;
-const PHONE_WHO_LABEL: Record<SharedPhoneWho, string> = { driver: "NESAM Driver", fleet: "Fleet Driver", vendor: "NESAM Partner" };
+const PHONE_WHO_LABEL: Record<SharedPhoneWho, string> = { driver: "NESAM Driver", fleet: "Fleet Driver", vendor: "NESAM Vendor" };
 
 function PhonesPage() {
   const { saved, loadError, save, canEdit } = useUpdates();
@@ -667,7 +667,7 @@ function PhonesPage() {
   return (
     <Sheet title="Shared phones" cols="three" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
       now={v ? SHARED_PHONE_WHO.map((w) => ({ on: v[w].on, text: v[w].on ? `${PHONE_WHO_LABEL[w]}: more than ${v[w].maxIds || "…"} IDs on a phone, ${v[w].action === "block" ? "the office is told and the sign-in refused" : "the office is told"}` : `${PHONE_WHO_LABEL[w]}: not watched` })) : []}
-      help={<InfoTip title="Shared phones" what="Watches for one phone being signed in under many IDs. Each kind of ID has its own switch, its own limit and its own action." how="When an ID signs in on a phone that already serves too many other IDs, the office is told. If you choose to refuse, that sign-in is refused and the person sees that the office has blocked the phone. The list of shared phones is in Security & Audit → Shared phones." caution="A family phone or a handed-over phone is normal, so start with 'Tell the office' and a limit of 2 or 3. Only phones running a new app build report themselves. A Fleet Driver is a driver who belongs to a NESAM Partner." />}>
+      help={<InfoTip title="Shared phones" what="Watches for one phone being signed in under many IDs. Each kind of ID has its own switch, its own limit and its own action." how="When an ID signs in on a phone that already serves too many other IDs, the office is told. If you choose to refuse, that sign-in is refused and the person sees that the office has blocked the phone. The list of shared phones is in Security & Audit → Shared phones." caution="A family phone or a handed-over phone is normal, so start with 'Tell the office' and a limit of 2 or 3. Only phones running a new app build report themselves. A Fleet Driver is a driver who belongs to a NESAM Vendor." />}>
       {SHARED_PHONE_WHO.map((w) => (
         <Lane key={w} icon="smartphone" title={PHONE_WHO_LABEL[w]} fieldsClass="up-three">
           <OnOff label="Watch for shared phones" checked={v?.[w].on === true} disabled={locked} onChange={(on) => set(w, { on })} />
@@ -701,7 +701,7 @@ function CommissionPage() {
   const keep = row?.on && validCommissionPercent(row.percent) ? (amount * row.percent) / 100 : 0;
   return (
     <Sheet title="Commission" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
-      help={<InfoTip title="Commission" what="For a duty that has no partner rate, NESAM keeps a percentage of the fare (without GST) and the partner gets the rest." how="Switch a service on and give its percentage. It is used only when the duty has no partner rate in Fare Settings and no older commission applies. A duty that already has a partner rate is never changed, and a duty already agreed keeps its payout." caution="Switched off, a duty with no partner rate still asks for a payout to be entered, exactly as today. The percentage is taken on the fare before GST." />}>
+      help={<InfoTip title="Commission" what="For a duty that has no vendor rate, NESAM keeps a percentage of the fare (without GST) and the vendor gets the rest." how="Switch a service on and give its percentage. It is used only when the duty has no vendor rate in Fare Settings and no older commission applies. A duty that already has a vendor rate is never changed, and a duty already agreed keeps its payout." caution="Switched off, a duty with no vendor rate still asks for a payout to be entered, exactly as today. The percentage is taken on the fare before GST." />}>
       <div className="cm-grid">
         <div>
           {AUTO_PUBLISH_TRIP_TYPES.map((t) => (
@@ -722,10 +722,10 @@ function CommissionPage() {
           <div className="cm-r"><span>Fare before GST ₹</span><input aria-label="Example fare" inputMode="numeric" value={fare} onChange={(e) => setFare(e.target.value.replace(/\D/g, "").slice(0, 7))} /></div>
           <div className="cm-r"><span>Service</span><select aria-label="Example service" value={service} onChange={(e) => setService(e.target.value as AutoPublishTripType)}>{AUTO_PUBLISH_TRIP_TYPES.map((t) => <option key={t} value={t}>{AUTO_PUBLISH_TRIP_LABEL[t]}</option>)}</select></div>
           <div className="cm-r"><span>NESAM keeps</span><span>{row?.on && keep ? `${money0(keep)} (${row.percent}%)` : "Nothing (off)"}</span></div>
-          <div className="cm-r"><span>Partner gets</span><span>{row?.on && keep ? money0(amount - keep) : "The partner rate applies"}</span></div>
+          <div className="cm-r"><span>Vendor gets</span><span>{row?.on && keep ? money0(amount - keep) : "The vendor rate applies"}</span></div>
         </div>
       </div>
-      <p className="cm-note">Used only for duties that have <b>no partner rate</b>. A duty with a partner rate is never changed.</p>
+      <p className="cm-note">Used only for duties that have <b>no vendor rate</b>. A duty with a vendor rate is never changed.</p>
     </Sheet>
   );
 }
@@ -742,7 +742,7 @@ function IncentivePage() {
         ...INCENTIVE_KINDS.map((k) => ({ on: v.plans[k].on, text: `${INCENTIVE_NAMES[k]}: ${v.plans[k].on ? (k === "score" ? "paid every month" : "paid every week") : "off"}` })),
         { on: v.cap > 0, text: v.cap ? `Most in one payout: ₹${v.cap.toLocaleString("en-IN")}` : "No limit on one payout" },
       ] : []} error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={v ? incentiveProblem(v) : ""} />}
-      help={<InfoTip title="Incentives" what="Bonuses paid into the wallet of a Nesam Driver or Nesam Partner. Weekly ones are for Monday to Sunday, India time; the score bonus is for a calendar month." how="Checked once after the week or month ends, with the ratings and records saved by then. Each partner gets each bonus once. One switched on today is paid for the running week or month, never for one already over. On time counts only arrivals the app recorded. Services choose which trips count; the NESAM Score itself covers all trips." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their partner. Start with small amounts and watch the first week." />}>
+      help={<InfoTip title="Incentives" what="Bonuses paid into the wallet of a Nesam Driver or Nesam Vendor. Weekly ones are for Monday to Sunday, India time; the score bonus is for a calendar month." how="Checked once after the week or month ends, with the ratings and records saved by then. Each vendor gets each bonus once. One switched on today is paid for the running week or month, never for one already over. On time counts only arrivals the app recorded. Services choose which trips count; the NESAM Score itself covers all trips." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their vendor. Start with small amounts and watch the first week." />}>
       {v ? <IncentivePlans value={v} disabled={locked} onChange={form.change} /> : null}
       <Lane icon="timer" title="This week" fieldsClass="up-wide up-one">
         <WeekBoard saved={saved} canEdit={canEdit} />

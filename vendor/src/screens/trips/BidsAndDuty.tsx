@@ -74,7 +74,7 @@ export function DutyScreen() {
     return (
       <Page title="Duty details">
         <Empty icon="map-outline" title={booking ? 'This duty is in your bookings' : 'Duty unavailable'}
-          text={booking ? 'It has been allocated to your business.' : 'It may have been taken by another partner or withdrawn by NESAM.'}
+          text={booking ? 'It has been allocated to your business.' : 'It may have been taken by another vendor or withdrawn by NESAM.'}
           action={booking ? <Btn title="Open booking" icon="ticket-outline" onPress={() => navigation.navigate('Booking', { id: booking.id })} /> : <Btn kind="secondary" icon="arrow-back" title="Back to Bookings" onPress={() => goSection('Trips')} />} />
       </Page>
     );
@@ -106,7 +106,7 @@ function DutyDetail({ t, action, setAction }: { t: MarketTrip; action: DutyActio
   const untilMs = pickup ? pickup.getTime() - now : 0;
   const urgent = untilMs > 0 && untilMs < 3 * 3600000;
   const km = t.distanceKm ? `${Math.round(t.distanceKm).toLocaleString('en-IN')} km` : '';
-  const terms = isFixed(t) ? 'Allocated to the first eligible partner who accepts.'
+  const terms = isFixed(t) ? 'Allocated to the first eligible vendor who accepts.'
     : isBidding(t) && bidOpen ? 'Accept the current payout, or submit your quote for NESAM to review.'
     : '';
   const included = [t.addOns?.roofCarrier ? 'Roof carrier' : '', t.addOns?.pets ? 'Pet travel' : ''].filter(Boolean).join(', ');
@@ -121,7 +121,7 @@ function DutyDetail({ t, action, setAction }: { t: MarketTrip; action: DutyActio
 
   return (
     <Page title="Duty details" subtitle={t.bookingId} footer={actions}>
-      {opensAt ? <Notice tone="amber" icon="time-outline" title="Not yet open for acceptance" text={`This duty opens to partners at ${timeText(new Date(opensAt))}.`} style={{ marginBottom: 12 }} /> : null}
+      {opensAt ? <Notice tone="amber" icon="time-outline" title="Not yet open for acceptance" text={`This duty opens to vendors at ${timeText(new Date(opensAt))}.`} style={{ marginBottom: 12 }} /> : null}
       {isBidding(t) && !bidOpen && !opensAt && !actions ? <Notice tone="neutral" title="Bidding closed" text="This duty is no longer accepting bids." style={{ marginBottom: 12 }} /> : null}
 
       <DetailGrid
@@ -259,5 +259,5 @@ const styles = StyleSheet.create({
   chargesText: { fontSize: 13, fontWeight: '600', color: colors.ink, lineHeight: 19, textAlign: 'center', marginTop: 3 },
   chargesNote: { fontSize: 11.5, color: colors.muted, lineHeight: 17, textAlign: 'center', marginTop: 2 },
   actions: { flexDirection: 'row', gap: 10 },
-  actionsSide: { width: 360, alignSelf: 'flex-end' },
+  actionsSide: { width: 360, maxWidth: '100%', alignSelf: 'flex-end' },
 });

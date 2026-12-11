@@ -174,7 +174,7 @@ export function NoAccountScreen({ phone, onRegister, onSignOut }: { phone: strin
       <AuthCard>
         <Hero icon="user" tone="neutral" badge="Not registered" />
         <Text style={styles.title}>No driver account found</Text>
-        <Text style={styles.body}>{phone} is not registered as a NESAM driver partner yet. Register in a few minutes with your licence and vehicle papers.</Text>
+        <Text style={styles.body}>{phone} is not registered as a NESAM driver yet. Register in a few minutes with your licence and vehicle papers.</Text>
         <Actions onSignOut={onSignOut}>
           <NxButton title="Register as a new driver" trailingIcon="arrow" onPress={onRegister} />
         </Actions>

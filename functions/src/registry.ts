@@ -88,6 +88,8 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   voidCommissionInvoice: fns.voidCommissionInvoice,
   // trips
   getCustomerContact: fns.getCustomerContact,
+  sendTripMessage: fns.sendTripMessage,
+  markTripChatRead: fns.markTripChatRead,
   getCustomerDirectory: fns.getCustomerDirectory,
   backfillCustomerCodes: fns.backfillCustomerCodes,
   getCustomerSavedPlaces: fns.getCustomerSavedPlaces,

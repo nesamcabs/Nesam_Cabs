@@ -119,11 +119,11 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
   if (touched) {
     if (!f.origin || !f.dest) problems.push("Choose both the pickup and the drop place.");
     else if (f.origin === f.dest) problems.push("Pickup and drop must be different places.");
-    if (!used.length) problems.push("Type the customer fare and partner payout for at least one cab.");
+    if (!used.length) problems.push("Type the customer fare and vendor payout for at least one cab.");
     for (const c of used) {
       const v = fares[c.key];
       if (!(num(v.fare) > 0)) problems.push(`${c.name}: enter the customer fare (more than zero).`);
-      if (!(num(v.payout) > 0)) problems.push(`${c.name}: enter the partner payout (more than zero).`);
+      if (!(num(v.payout) > 0)) problems.push(`${c.name}: enter the vendor payout (more than zero).`);
     }
     const p = num(f.priority);
     if (!Number.isInteger(p) || p < 1 || p > 99) problems.push("Priority must be a whole number from 1 (highest) to 99.");
@@ -180,7 +180,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
 
   const groups: RateGroup[] = [{ title: "", rows: [
     { key: "fare", label: "Customer fare", unit: "₹", cell: (k) => ({ value: fares[k]?.fare ?? "", onChange: (v) => setFare(k, { fare: v }), own: !!fares[k]?.fare, step: "0.01" }) },
-    { key: "payout", label: "Partner payout", unit: "₹", cell: (k) => ({ value: fares[k]?.payout ?? "", onChange: (v) => setFare(k, { payout: v }), own: !!fares[k]?.payout, step: "0.01" }) },
+    { key: "payout", label: "Vendor payout", unit: "₹", cell: (k) => ({ value: fares[k]?.payout ?? "", onChange: (v) => setFare(k, { payout: v }), own: !!fares[k]?.payout, step: "0.01" }) },
   ] }];
 
   // ── Saved route fares ─────────────────────────────────────────────────────────────────────────────────────────
@@ -384,7 +384,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
               <table className="rf-table">
                 <thead>
                   <tr>
-                    <th className="rf-tick">{canEdit && pickable.length > 0 ? <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(pickable.map((r) => [r.id, true])) : {})} aria-label="Select all shown route fares" /> : null}</th><th>Cab</th><th className="rf-money">Customer fare</th><th className="rf-money">Partner payout</th><th>Tax / peak</th><th>On</th><th aria-label="Actions" />
+                    <th className="rf-tick">{canEdit && pickable.length > 0 ? <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(pickable.map((r) => [r.id, true])) : {})} aria-label="Select all shown route fares" /> : null}</th><th>Cab</th><th className="rf-money">Customer fare</th><th className="rf-money">Vendor payout</th><th>Tax / peak</th><th>On</th><th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>

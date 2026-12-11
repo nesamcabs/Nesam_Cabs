@@ -266,7 +266,7 @@ export function AccountMenu({ variant = 'page', onClose }: { variant?: 'page' | 
       <Notice message={error} style={{ marginBottom: 12 }} />
       {!inDrawer && isDesktop ? (
         <View style={styles.desktop}>
-          <View style={{ width: 360 }}>{side}</View>
+          <View style={{ width: 360, maxWidth: '100%' }}>{side}</View>
           <View style={{ flex: 1, minWidth: 0 }}>{groups}</View>
         </View>
       ) : (
@@ -276,7 +276,7 @@ export function AccountMenu({ variant = 'page', onClose }: { variant?: 'page' | 
         </View>
       )}
 
-      <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)} statusBarTranslucent>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)} statusBarTranslucent>
         <View style={styles.scrim}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setConfirm(false)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={styles.dialog} accessibilityViewIsModal>

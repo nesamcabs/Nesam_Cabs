@@ -35,7 +35,7 @@ export default function SharedPhones() {
             <strong className="text-ink text-[14px]">{g.phone || "Unknown phone"}</strong> <span className="text-[12px] text-muted">· {g.accounts.length} IDs</span>
             <ul className="mt-2 grid gap-1 text-[13px]">
               {g.accounts.map((a) => (
-                <li key={`${a.role}_${a.id}`}>{a.name || "No name"} · {a.role === "vendor" ? "Nesam Partner" : "Driver"}{a.mobile ? ` · ${a.mobile}` : ""}{a.lastAt ? <span className="text-muted"> · last seen {formatDateTime12(new Date(a.lastAt))}</span> : null}</li>
+                <li key={`${a.role}_${a.id}`}>{a.name || "No name"} · {a.role === "vendor" ? "Nesam Vendor" : "Driver"}{a.mobile ? ` · ${a.mobile}` : ""}{a.lastAt ? <span className="text-muted"> · last seen {formatDateTime12(new Date(a.lastAt))}</span> : null}</li>
               ))}
             </ul>
           </li>

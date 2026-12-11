@@ -154,10 +154,10 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
         terms: { items, receiptRequired: receipt },
         note: note.trim(),
       });
-      onDone(r.duplicate ? "This duty is already being offered to priority partners. Nothing was changed."
+      onDone(r.duplicate ? "This duty is already being offered to priority vendors. Nothing was changed."
         : edit ? "Published duty updated."
-        : r.priority ? `Duty published at ${rupee(r.offeredPayout)} with priority: ${r.priority.groupSize} partner${r.priority.groupSize === 1 ? "" : "s"} have it for ${r.priority.firstStageSeconds} s, then every eligible partner.`
-        : `Duty published at ${rupee(r.offeredPayout)}. ${r.partnersNotified} partner${r.partnersNotified === 1 ? "" : "s"} notified.`);
+        : r.priority ? `Duty published at ${rupee(r.offeredPayout)} with priority: ${r.priority.groupSize} vendor${r.priority.groupSize === 1 ? "" : "s"} have it for ${r.priority.firstStageSeconds} s, then every eligible vendor.`
+        : `Duty published at ${rupee(r.offeredPayout)}. ${r.partnersNotified} vendor${r.partnersNotified === 1 ? "" : "s"} notified.`);
     } catch (err) {
       setError(errText(err, "The duty was not published."));
       setBusy(false);
@@ -330,7 +330,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
     <Modal title="Published duty" onClose={onClose} busy={!!busy}>
       <ErrorLine text={error} />
       <DutyCard b={booking} />
-      {offerInfo?.status === "Dispatching" && <p className="ds-note mb-4">Being offered to priority partners. See Booking details → Partner &amp; assignment → Dispatch history.</p>}
+      {offerInfo?.status === "Dispatching" && <p className="ds-note mb-4">Being offered to priority vendors. See Booking details → Vendor &amp; assignment → Dispatch history.</p>}
       <dl className="ds-facts mb-4" data-cols={3}>
         <div><dt>Current payout</dt><dd>{rupee(offer)}</dd></div>
         <div><dt>Maximum</dt><dd>{bidding && max ? rupee(max) : "Fixed"}</dd></div>
@@ -354,8 +354,8 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
             <li key={bid.id} className="ds-panel ds-panel-pad">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <strong className="text-[13px] text-ink">{i + 1}. {displayName(bid.vendorName) || displayName(bid.driverName) || "Partner"}</strong>
-                  <div className="text-[11px] text-faint">{bid.fleetVendorId ? `Fleet Driver of ${bid.fleetVendorName || "a Nesam Partner"}` : bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.bidderType === "driver" ? partyRef("driver", bid.driverId || bid.vendorId) : vendorRef(bid.vendorId)}</div>
+                  <strong className="text-[13px] text-ink">{i + 1}. {displayName(bid.vendorName) || displayName(bid.driverName) || "Vendor"}</strong>
+                  <div className="text-[11px] text-faint">{bid.fleetVendorId ? `Fleet Driver of ${bid.fleetVendorName || "a Nesam Vendor"}` : bid.bidderType === "driver" ? "Driver" : "Nesam Vendor"} · {bid.bidderType === "driver" ? partyRef("driver", bid.driverId || bid.vendorId) : vendorRef(bid.vendorId)}</div>
                 </div>
                 <div className="text-right">
                   <strong className="text-[15px] text-ink">{rupee(Number(bid.vendorCounterRate ?? bid.amount) || 0)}</strong>
@@ -437,8 +437,8 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
     e.preventDefault();
     setError(null);
     if (step === 1) {
-      if (!vendorId || !driverId) return setError("Choose Nesam partner and driver.");
-      const why = driver ? driverBlock(driver) : "Choose Nesam partner and driver.";
+      if (!vendorId || !driverId) return setError("Choose Nesam vendor and driver.");
+      const why = driver ? driverBlock(driver) : "Choose Nesam vendor and driver.";
       if (why) return setError(why);
       return setStep(2);
     }
@@ -448,7 +448,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
       if (why) return setError(why);
       return setStep(3);
     }
-    if (reference.trim().length < 3) return setError("Record the Nesam partner request / call reference.");
+    if (reference.trim().length < 3) return setError("Record the Nesam vendor request / call reference.");
     if (!checked) return setError("Review the payout details and tick the confirmation.");
     setBusy(true);
     try {
@@ -490,12 +490,12 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 1 && (
           <>
             {vendorFixed ? (
-              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted Nesam partner</span><strong>{displayName(vendor?.companyName) || displayName(vendor?.name) || displayName(booking.assignedVendorName)} · {vendorFixed.slice(0, 12)}</strong></div>
+              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted Nesam vendor</span><strong>{displayName(vendor?.companyName) || displayName(vendor?.name) || displayName(booking.assignedVendorName)} · {vendorFixed.slice(0, 12)}</strong></div>
             ) : (
               <label className="ds-field mb-4">
-                <span>Nesam Partner</span>
+                <span>Nesam Vendor</span>
                 <select className="ds-select" value={vendorId} onChange={(e) => { setVendorId(e.target.value); setDriverId(""); setVehicleId(""); }}>
-                  <option value="">Choose Nesam partner</option>
+                  <option value="">Choose Nesam vendor</option>
                   {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)} · {vendorRef(v.id)}</option>)}
                 </select>
               </label>
@@ -527,7 +527,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 3 && (
           <>
             <dl className="ds-facts mb-4" data-cols={2}>
-              <div><dt>Nesam Partner</dt><dd>{displayName(vendor?.companyName) || displayName(vendor?.name)} · {vendorRef(vendorId)}</dd></div>
+              <div><dt>Nesam Vendor</dt><dd>{displayName(vendor?.companyName) || displayName(vendor?.name)} · {vendorRef(vendorId)}</dd></div>
               <div><dt>Driver</dt><dd>{displayName(driver?.name)} · {licence(driver)}</dd></div>
               <div><dt>Vehicle</dt><dd>{vehicle?.vehicleNumber || vehicle?.number} · {vehicle?.model || vehicle?.category}</dd></div>
               <div><dt>Agreed payout</dt><dd>{rupee(agreedPayout)}</dd></div>
@@ -538,7 +538,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
               Toll, parking and state tax are extra at actuals unless the duty terms say otherwise. Only this confirmed driver and vehicle can operate the duty.
             </div>
             <label className="ds-field mb-3">
-              <span>Nesam Partner request / call reference</span>
+              <span>Nesam Vendor request / call reference</span>
               <input className="ds-input" maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} />
             </label>
             <label className="ds-check">

@@ -1,0 +1,46 @@
+/* Administration → Staff & Access: one white sheet. Figures and buttons on one line, then tabs, filters and rows. */
+.ds-main .stf { width: 100%; }
+.ds-main .stf-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+
+.ds-main .stf-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stf-figures { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 22px; color: #667085; font-size: 12.5px; }
+.ds-main .stf-figures b { margin-right: 6px; color: #101828; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ds-main .stf-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ds-main .stf-buttons button { height: 36px; }
+
+.ds-main .stf-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stf-tabs [role='tab'] { display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 12px 14px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #475467; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-main .stf-tabs [role='tab']:hover { color: #101828; }
+.ds-main .stf-tabs [role='tab'][aria-selected='true'] { border-bottom-color: #d6162a; color: #d6162a; font-weight: 700; }
+
+.ds-main .stf-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ds-main .stf-search { position: relative; flex: 0 1 300px; min-width: 220px; }
+
+.ds-main .stf table { width: 100%; min-width: 820px; border-collapse: collapse; }
+.ds-main .stf table thead th { padding: 8px 16px; background: #f9fafb; }
+.ds-main .stf table tbody td { padding: 12px 16px; vertical-align: middle; }
+.ds-main .stf table tbody tr + tr { border-top: 1px solid #f0f1f4; }
+.ds-main .stf table :is(th, td).stf-who { text-align: left; }
+.ds-main .stf-person { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 12px; }
+.ds-main .stf-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fdecee; color: #b30f20; font-size: 12px; font-weight: 700; }
+.ds-main .stf table td :is(strong, small) { display: block; }
+.ds-main .stf table td strong { color: #101828; font-size: 13px; font-weight: 600; }
+.ds-main .stf table td small { color: #667085; font-size: 11.5px; line-height: 1.6; }
+.ds-main .stf-login { display: flex; align-items: center; gap: 2px; }
+.ds-main .stf table :is(th, td).stf-who .stf-login { justify-content: flex-start; }
+.ds-main .stf-status { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #f2f4f7; color: #475467; font-size: 11.5px; font-weight: 600; }
+.ds-main .stf-status.is-online { background: #ecfdf3; color: #067647; }
+.ds-main .stf-status.is-suspended { background: #fef3f2; color: #b42318; }
+.ds-main .stf-rowbuttons { display: inline-flex; gap: 6px; }
+
+.ds-main .stf-logbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; }
+.ds-main .stf-devlink { padding: 0 6px; border: 0; background: transparent; color: #98a2b3; font-size: 11.5px; text-decoration: underline; cursor: pointer; }
+.ds-main .stf-band { margin: 0; padding: 9px 16px; border-block: 1px solid #eaecf0; background: #fff7f8; color: #101828; font-size: 13px; font-weight: 700; text-align: center; }
+.ds-main .stf table td.stf-reason { max-width: 320px; overflow-wrap: anywhere; }
+.ds-main .stf table td.stf-empty { padding: 24px 16px; color: #667085; text-align: center; }
+
+@media (max-width: 720px) {
+  .ds-main .stf-top { justify-content: center; }
+  .ds-main .stf-search { flex: 1 1 100%; }
+}

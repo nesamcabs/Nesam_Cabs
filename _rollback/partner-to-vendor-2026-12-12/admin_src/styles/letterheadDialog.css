@@ -1,0 +1,20 @@
+/* Staff Letters → Letterhead: a compact popup. `.lhd` marks it, so no other popup is touched. */
+html body .ds-overlay .ds-dialog:has(.lhd) { max-width: 540px !important; border-radius: 20px; }
+html body .ds-overlay .ds-dialog:has(.lhd) .ds-dialog-foot { gap: 8px; justify-content: center; border-top: 0; padding: 4px 24px 18px; }
+html body .ds-overlay .ds-dialog:has(.lhd) .ds-dialog-foot .ds-btn { min-height: 40px; padding-inline: 30px; border-radius: 999px; font-weight: 700; }
+
+html body .ds-overlay .lhd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+html body .ds-overlay .lhd > .lhd-how { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 600; color: var(--color-muted); }
+html body .ds-overlay .lhd > .lhd-wide { grid-column: 1 / -1; }
+html body .ds-overlay .lhd .ds-field { min-width: 0; margin: 0; }
+html body .ds-overlay .lhd .ds-field > span { text-align: center; }
+html body .ds-overlay .lhd .ds-input { width: 100%; min-width: 0; }
+html body .ds-overlay .lhd :is(input, button).ds-input { height: 40px; min-height: 40px; }
+/* A letter is written from the left. */
+html body .ds-overlay .lhd textarea.ds-input { text-align: left; line-height: 1.55; padding-block: 9px; }
+html body .ds-overlay .lhd textarea.lhd-to { resize: none; }
+html body .ds-overlay .lhd textarea.lhd-message { resize: vertical; }
+
+@media (max-width: 480px) {
+  html body .ds-overlay .lhd { grid-template-columns: 1fr; }
+}

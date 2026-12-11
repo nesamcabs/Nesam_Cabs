@@ -439,7 +439,7 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={bare ? 11 : compact || pill ? 13 : 15} color={bare ? colors.muted : active ? colors.primary : '#4B5563'} />
       </Pressable>
       {open && menu ? (
-        <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+        <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close list" />
           <View style={[s.dropMenu, menu]} accessibilityRole="menu">
             <ScrollView showsVerticalScrollIndicator={options.length * ROW + 12 > menu.height} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 6 }}>

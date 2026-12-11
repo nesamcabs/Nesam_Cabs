@@ -112,10 +112,10 @@ export function LegalGate({ role, children }: { role: 'driver' | 'vendor' | 'cus
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   root: { flex: 1, backgroundColor: colors.bg },
-  head: { padding: space.lg, gap: space.xs, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.card },
-  body: { padding: space.lg, gap: space.md },
+  head: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: space.lg, gap: space.xs, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.card },
+  body: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: space.lg, gap: space.md },
   doc: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md },
   docTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
   docBody: { marginTop: space.sm, fontSize: 13, lineHeight: 19, color: colors.text },
-  foot: { padding: space.lg, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.card },
+  foot: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: space.lg, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.card },
 });

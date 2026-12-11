@@ -197,7 +197,7 @@ export default function SecurityDeposit() {
         updatedBy: auth.currentUser?.uid ?? "",
       }, { merge: true });
       setDirty(false);
-      show(`Saved. Nesam Partners: ${required ? rupee(value) : "not mandatory"} · Nesam Drivers: ${driverRequired ? rupee(driverValue) : "not set"} · Agents: ${agentRequired ? rupee(agentValue) : "not mandatory"}.`);
+      show(`Saved. Nesam Vendors: ${required ? rupee(value) : "not mandatory"} · Nesam Drivers: ${driverRequired ? rupee(driverValue) : "not set"} · Agents: ${agentRequired ? rupee(agentValue) : "not mandatory"}.`);
     } catch (e) {
       setFormError(describeDataError(e));
     } finally {
@@ -214,9 +214,9 @@ export default function SecurityDeposit() {
       <section id="secdep">
         <dl className="sd-band">
           {[
-            { label: "Required per Nesam partner", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "" : "!text-muted" },
-            { label: "Nesam Partners complete", value: `${completeCount} / ${vendorRows.length}`, tone: "!text-ok" },
-            { label: "Nesam Partners with deposit due", value: dueCount, tone: dueCount ? "!text-amber-700" : "" },
+            { label: "Required per Nesam vendor", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "" : "!text-muted" },
+            { label: "Nesam Vendors complete", value: `${completeCount} / ${vendorRows.length}`, tone: "!text-ok" },
+            { label: "Nesam Vendors with deposit due", value: dueCount, tone: dueCount ? "!text-amber-700" : "" },
             { label: "Deposits held", value: rupee(held), tone: "" },
           ].map((c) => (
             <div key={c.label}>
@@ -236,7 +236,7 @@ export default function SecurityDeposit() {
           <div className="sd-parties">
             <div className="sd-party">
               <div className="sd-party__top">
-                <h3>Nesam Partner</h3>
+                <h3>Nesam Vendor</h3>
                 <PowerSwitch checked={required} label="Security deposit is mandatory" onChange={(on) => { setRequired(on); setDirty(true); setFormError(""); }} />
               </div>
               <div className="sd-amount">
@@ -283,11 +283,11 @@ export default function SecurityDeposit() {
             </label>
           </div>
           {priorityOn && (gate.driver || gate.vendor) && (
-            <div className="sd-notice !mb-3"><Notice tone="error">Updates → Deposit Rule is on for {gate.driver && gate.vendor ? "drivers and partners" : gate.driver ? "drivers" : "partners"}: unpaid ones cannot take any duty. Switch it off there to let them take duties after the wait.</Notice></div>
+            <div className="sd-notice !mb-3"><Notice tone="error">Updates → Deposit Rule is on for {gate.driver && gate.vendor ? "drivers and vendors" : gate.driver ? "drivers" : "vendors"}: unpaid ones cannot take any duty. Switch it off there to let them take duties after the wait.</Notice></div>
           )}
 
           <label className="sd-note">
-            <span>Note shown to Nesam partners (optional)</span>
+            <span>Note shown to Nesam vendors (optional)</span>
             <textarea className={inputCls} rows={2} maxLength={240} value={message} placeholder="Why it is needed or how to pay" onChange={(e) => { setMessage(e.target.value); setDirty(true); }} />
             <small>{message.length} / 240</small>
           </label>
@@ -304,26 +304,26 @@ export default function SecurityDeposit() {
 
       <div id="secdep-list">
         <div className="sd-bar">
-          <h2>Partner deposits</h2>
-          <input className={`${inputCls} !w-56`} placeholder="Search partner or driver" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
+          <h2>Vendor deposits</h2>
+          <input className={`${inputCls} !w-56`} placeholder="Search vendor or driver" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
           <select className={`${inputCls} !w-44`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter deposits">
-            <option value="all">All partners</option>
+            <option value="all">All vendors</option>
             <option value="due">Deposit due</option>
             <option value="complete">Complete</option>
             <option value="refund">Refund requested</option>
           </select>
           {canFinance && <button className={primaryBtn} onClick={() => setDepositFor({ partyType: "vendor", partyId: "", amount: 0, status: "Active", reference: "" })}>Record a deposit</button>}
         </div>
-        {shown.length === 0 ? <div className="py-12 text-center text-sm text-muted">No partners match.</div> : (
+        {shown.length === 0 ? <div className="py-12 text-center text-sm text-muted">No vendors match.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
-                <tr><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Required</th><th className="px-4 py-2.5">Paid</th><th className="px-4 py-2.5">Due</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Reference</th><th className="px-4 py-2.5">Updated</th><th className="px-4 py-2.5" /></tr>
+                <tr><th className="px-4 py-2.5">Vendor</th><th className="px-4 py-2.5">Required</th><th className="px-4 py-2.5">Paid</th><th className="px-4 py-2.5">Due</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Reference</th><th className="px-4 py-2.5">Updated</th><th className="px-4 py-2.5" /></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-surface-2">
-                    <td className="px-4 py-3"><div className="font-semibold text-ink">{displayName(r.name)}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : r.partyType === "agent" ? "Agent" : "Nesam Driver"}</div></td>
+                    <td className="px-4 py-3"><div className="font-semibold text-ink">{displayName(r.name)}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Vendor" : r.partyType === "agent" ? "Agent" : "Nesam Driver"}</div></td>
                     <td className="px-4 py-3 text-body">{r.required ? rupee(r.required) : "—"}{r.deposit?.requiredAmount ? <div className="text-xs font-semibold text-brand">Own amount</div> : null}</td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.paid)}</td>
                     <td className={`px-4 py-3 ${r.due > 0 ? "font-semibold text-amber-700" : "text-muted"}`}>{r.due > 0 ? rupee(r.due) : "—"}</td>
@@ -426,7 +426,7 @@ function DepositSheet({ initial, vendors, drivers, agents, onClose, onDone }: { 
   const save = async () => {
     setError("");
     const value = Number(amount);
-    if (!partyId) { setError("Choose the partner."); return; }
+    if (!partyId) { setError("Choose the vendor."); return; }
     if (!Number.isSafeInteger(value) || value < 0 || value > MAX_AMOUNT) { setError("Enter the deposit in whole rupees."); return; }
     setBusy(true);
     try {
@@ -454,18 +454,18 @@ function DepositSheet({ initial, vendors, drivers, agents, onClose, onDone }: { 
       footer={<div className="flex gap-2 justify-end"><button className={secondaryBtn} onClick={onClose} disabled={busy}>Cancel</button><button className={primaryBtn} onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</button></div>}>
       <div className="space-y-3">
         {!editing && (
-          <Field label="Partner type">
+          <Field label="Vendor type">
             <select className={inputCls} value={partyType} onChange={(e) => { setPartyType(e.target.value as "vendor" | "driver" | "agent"); setPartyId(""); }}>
-              <option value="vendor">Nesam Partner</option>
+              <option value="vendor">Nesam Vendor</option>
               <option value="driver">Nesam Driver</option>
               <option value="agent">Agent</option>
             </select>
           </Field>
         )}
         {!editing && partyType === "vendor" ? (
-          <Field label="Nesam Partner" required>
+          <Field label="Nesam Vendor" required>
             <select className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-              <option value="">Select a Nesam partner</option>
+              <option value="">Select a Nesam vendor</option>
               {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name) || v.id}</option>)}
             </select>
           </Field>
@@ -484,7 +484,7 @@ function DepositSheet({ initial, vendors, drivers, agents, onClose, onDone }: { 
             </select>
           </Field>
         ) : null}
-        <Field label="Amount held (₹)" required hint="The total deposit held for this partner, not the amount being added."><input className={inputCls} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></Field>
+        <Field label="Amount held (₹)" required hint="The total deposit held for this vendor, not the amount being added."><input className={inputCls} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></Field>
         {partyType !== "agent" && (
           <Field label="Status">
             <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>{DEPOSIT_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>

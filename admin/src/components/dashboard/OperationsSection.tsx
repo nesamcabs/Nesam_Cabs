@@ -36,7 +36,7 @@ function TripCard({ b, now, thresholds, onOpen }: { b: Booking; now: Date; thres
         <div className="text-sm text-body truncate">{displayName(b.pickup)} → {displayName(b.drop)}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
           <span>{b.vehicleCategory || b.vehicle}</span>
-          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{displayName(b.assignedDriverName) || displayName(b.driver) || (b.assignedVendorName ? `Nesam Partner: ${displayName(b.assignedVendorName)}` : "No driver assigned")}</span>
+          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{displayName(b.assignedDriverName) || displayName(b.driver) || (b.assignedVendorName ? `Nesam Vendor: ${displayName(b.assignedVendorName)}` : "No driver assigned")}</span>
           {p && b.status !== "Completed" && <span>{relativeFromNow(p, now)}</span>}
         </div>
         {sev !== "none" && sev !== "normal" && <div className="mt-1"><AlertBadge severity={sev} /></div>}

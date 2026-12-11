@@ -22,7 +22,7 @@ import { displayLabel, displayName } from "../utils/displayFormat";
 /** "2026-12-24" inside a line reads as "24 Dec 2026". */
 const niceDates = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatDate(d) || d);
 
-interface Item {
+export interface Item {
   kind: PartnerKind;
   id: string;
   name: string;
@@ -34,8 +34,8 @@ interface Item {
 }
 
 type Filter = "all" | "driver" | "vendor" | "vehicle";
-const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "Nesam Partners"], ["vehicle", "Vehicles"]];
-const KIND_LABEL: Record<PartnerKind, string> = { driver: "Nesam Driver", "vendor-driver": "Fleet Driver", vendor: "Nesam Partner", vehicle: "Vehicle" };
+const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "Nesam Vendors"], ["vehicle", "Vehicles"]];
+const KIND_LABEL: Record<PartnerKind, string> = { driver: "Nesam Driver", "vendor-driver": "Fleet Driver", vendor: "Nesam Vendor", vehicle: "Vehicle" };
 const matches = (f: Filter, k: PartnerKind) => f === "all" || k === f || (f === "driver" && k === "vendor-driver");
 
 const soon = (d?: string) => !!d && Date.parse(d) < Date.now() + 30 * 86400000;
@@ -51,7 +51,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "Nesam Partner" : "Self registration");
+    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "Nesam Vendor" : "Self registration");
     for (const d of data.drivers as unknown as (Driver & Raw)[]) {
       const kind: PartnerKind = d.vendorId ? "vendor-driver" : "driver";
       const a = approvalOf(kind, d);
@@ -70,7 +70,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
       const a = approvalOf("vendor", v);
       if (a === "Approved") continue;
       const business = str(bag(v.business).businessName);
-      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "Nesam Partner", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
+      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "Nesam Vendor", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
     }
     // New applications first; renewals of working accounts after them.
     return out.sort((x, y) => Number(x.status === "Renewal") - Number(y.status === "Renewal") || x.name.localeCompare(y.name));
@@ -177,7 +177,7 @@ function writeChoices(key: string, choices: Choices) {
   }
 }
 
-function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClose: () => void; onDone: (t: string) => void; onEdited: (t: string) => void }) {
+export function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClose: () => void; onDone: (t: string) => void; onEdited: (t: string) => void }) {
   const driver = it.kind === "driver" || it.kind === "vendor-driver";
   const vendor = it.kind === "vendor";
   const [busy, setBusy] = useState<Action | null>(null);
@@ -351,7 +351,7 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
 
       {rejected.length > 0 && (
         <section className="vrf-sent mt-5">
-          <h4>The partner will be told</h4>
+          <h4>The vendor will be told</h4>
           <ul>{rejected.map((line) => <li key={line}>{line}</li>)}</ul>
         </section>
       )}

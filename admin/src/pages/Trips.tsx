@@ -4,7 +4,7 @@ import { Toast, useToast } from "../components/Feedback";
 import { Badge, Button, DataTable, EmptyState, PageHeader, TableSkeleton } from "../components/ui";
 import { ListCaption, Pager, StageBar, usePaging } from "../components/ui/ListKit";
 import MenuButton from "../components/ui/MenuButton";
-import { AcceptedByCell, AssignmentCell, BookingExpand, DateCell, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
+import { AcceptedByCell, AssignmentCell, BookingExpand, BookingIdCell, DateCell, PayoutCell, RouteCell, SourceCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
 import { AssignOnBehalfDrawer } from "../components/booking/DutyDrawers";
 import { AssignDriverModal } from "../components/booking/BookingActions";
 import { AlertsDialog } from "../components/shell/AlertDialogs";
@@ -120,19 +120,19 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
           <EmptyState icon={TAB_ICONS[tab]} title={find ? "Nothing matches your search" : "No bookings in this view"} hint={find ? "If another tab above shows a count, the trip is there." : "Check your filters or return when a new booking arrives."} action={date !== "All" ? <Button size="sm" onClick={() => setDate("All")}>Clear filters</Button> : undefined} />
         </div>
       ) : (
-        <DataTable label="Trips table; scroll horizontally for more columns" minWidth={1290} fixed hasActions>
-          <colgroup><col style={{ width: 120 }} /><col style={{ width: 230 }} /><col style={{ width: 100 }} /><col style={{ width: 96 }} /><col style={{ width: 126 }} /><col style={{ width: 200 }} /><col style={{ width: 190 }} /><col style={{ width: 228 }} /></colgroup>
-          <thead><tr><th>PICKUP DATE / TIME</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th className="ds-num">VENDOR PAYOUT</th><th>ACCEPTED BY / TIME</th><th>ASSIGNMENT / DEADLINE</th><th className="ds-actions">ACTIONS</th></tr></thead>
+        <DataTable label="Trips table; scroll horizontally for more columns" minWidth={1270} fixed hasActions>
+          <colgroup><col style={{ width: 104 }} /><col style={{ width: 104 }} /><col style={{ width: 100 }} /><col style={{ width: 170 }} /><col style={{ width: 92 }} /><col style={{ width: 96 }} /><col style={{ width: 108 }} /><col style={{ width: 144 }} /><col style={{ width: 124 }} /><col style={{ width: 228 }} /></colgroup>
+          <thead><tr><th>BOOKING ID</th><th>SOURCE</th><th>PICKUP</th><th>ROUTE</th><th>TRIP TYPE</th><th>VEHICLE</th><th className="ds-num">PAYOUT</th><th>ACCEPTED BY</th><th>ASSIGNMENT</th><th className="ds-actions">ACTIONS</th></tr></thead>
           <tbody>
             {paging.slice.map((b) => (
               <Fragment key={b.id}>
                 <tr className="ds-row-stripe" data-tone={tab === "Deadline missed" ? "red" : tab === "Unassigned" ? "amber" : tab === "On trip" ? "blue" : tab === "Assigned" ? "green" : undefined}>
-                  <td><DateCell b={b} /></td><td><RouteCell b={b} /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
+                  <td><BookingIdCell b={b} /></td><td><SourceCell b={b} /></td><td><DateCell b={b} /></td><td><RouteCell b={b} split /></td><td><TripTypeCell b={b} /></td><td><VehicleCell b={b} data={data} /></td>
                   <td><PayoutCell b={b} stage="Accepted" /></td><td><AcceptedByCell b={b} data={data} /></td>
                   <td>{tab === "On trip" ? <Badge tone="blue">On trip</Badge> : tab === "Completed" ? <Badge tone="green">Completed</Badge> : tab === "Cancelled" ? <Badge tone="red">Cancelled</Badge> : <AssignmentCell b={b} data={data} deadlineHours={ops.warningHours} now={now} />}</td>
                   <td className="ds-actions">{actions(b)}</td>
                 </tr>
-                {expanded === b.id && <tr className="ds-expand-row"><td colSpan={8}><BookingExpand b={b} data={data} onOpen={() => onOpenBooking(b.id)} /></td></tr>}
+                {expanded === b.id && <tr className="ds-expand-row"><td colSpan={10}><BookingExpand b={b} data={data} onOpen={() => onOpenBooking(b.id)} /></td></tr>}
               </Fragment>
             ))}
           </tbody>

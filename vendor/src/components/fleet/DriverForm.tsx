@@ -216,7 +216,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
       <View>
         {invited ? (
           <>
-            <Notice tone="green" title="Driver added" text={`${formatPhone(mobile)} can now sign in to the NESAM Driver app with a mobile OTP and goes straight in. As the Nesam partner, you are responsible for this driver.`} />
+            <Notice tone="green" title="Driver added" text={`${formatPhone(mobile)} can now sign in to the NESAM Driver app with a mobile OTP and goes straight in. As the Nesam vendor, you are responsible for this driver.`} />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <Btn kind="secondary" icon="people-outline" title="View drivers" onPress={() => { onClose(); goSection('Fleet', { tab: 'Drivers' }); }} style={{ flex: 1 }} />
               <Btn kind="secondary" icon="add" title="Add another" onPress={reset} style={{ flex: 1 }} />

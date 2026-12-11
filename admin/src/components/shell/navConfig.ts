@@ -44,7 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Marketplace",
     items: [
       { id: "marketplace", label: "Open Marketplace", icon: "radio-tower" },
-      { id: "vendor-bids", label: "Nesam Partner Bids", icon: "badge-indian-rupee" },
+      { id: "vendor-bids", label: "Nesam Vendor Bids", icon: "badge-indian-rupee" },
     ],
   },
   {
@@ -68,17 +68,18 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Partners & Drivers",
+    label: "Vendors & Drivers",
     items: [
-      { id: "vendors", label: "Nesam Partners", icon: "building" },
-      { id: "drivers", label: "Nesam Drivers", icon: "user-round-check" },
+      { id: "vendors", label: "Nesam Vendors", icon: "building" },
+      // 12 Dec: Nesam Drivers, Fleet Drivers and Verification are all inside Fleet now; each row stays only for an admin without that page.
+      { id: "drivers", label: "Nesam Drivers", icon: "user-round-check", unlessAccess: "vehicles" },
       // 4 Dec: now the Fleet Drivers tab of Fleet; the menu row stays only for an admin without that page.
       { id: "vendor-drivers", label: "Fleet Drivers", icon: "users-round", unlessAccess: "vehicles" },
       { id: "vehicles", label: "Fleet", icon: "car-front" },
-      { id: "partner-requests", label: "Partner Requests", icon: "user-plus" },
-      { id: "partner-links", label: "Partner Links", icon: "link" },
+      { id: "partner-requests", label: "Vendor Requests", icon: "user-plus" },
+      { id: "partner-links", label: "Vendor Links", icon: "link" },
       { id: "blocked-list", label: "Blocked List", icon: "shield-check" },
-      { id: "verification", label: "Verification", icon: "file-check-2" },
+      { id: "verification", label: "Verification", icon: "file-check-2", unlessAccess: "vehicles" },
       { id: "driver-ratings", label: "Driver Ratings", icon: "award" },
       { id: "hub-own-fleet", label: "NESAM Own Fleet", icon: "building-2" },
     ],
@@ -91,7 +92,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "invoices", label: "Invoices", icon: "files" },
       { id: "accounts", label: "Accounts", icon: "wallet-cards" },
       { id: "earnings", label: "Driver Earnings", icon: "wallet" },
-      { id: "vendor-finance", label: "Nesam Partner Finance", icon: "landmark" },
+      { id: "vendor-finance", label: "Nesam Vendor Finance", icon: "landmark" },
       { id: "penalties", label: "Penalties", icon: "shield-alert" },
       { id: "full-final", label: "Full & Final", icon: "clipboard-check" },
       // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.

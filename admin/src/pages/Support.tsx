@@ -145,8 +145,8 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
         kind: "partner",
         ref: `NSM-PL-${s(l.id).slice(0, 6).toUpperCase()}`,
         trip: s(l.subjectLabel),
-        type: `Partner request · ${l.kind === "vehicle" ? "Vehicle transfer" : "Driver link"}`,
-        reason: s(l.blockedReason) || s(l.rejectedReason) || "The partner asked the office for help.",
+        type: `Vendor request · ${l.kind === "vehicle" ? "Vehicle transfer" : "Driver link"}`,
+        reason: s(l.blockedReason) || s(l.rejectedReason) || "The vendor asked the office for help.",
         status: st === "Office review" ? "Pending" : st,
         open: st === "Office review" || st === "Awaiting OTP",
         at: ms(l.updatedAt) || ms(l.createdAt),
@@ -177,7 +177,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
             <span className="sup-head__badge" aria-hidden="true"><Icon name="headset" size={17} /></span>
             <strong>24/7 office helpdesk</strong>
             <span className="sup-head__phone">{phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "Add the office phone in Settings › Company"}</span>
-            <InfoTip title="Help & support" what="AI chat leads from People Taxi, One Way Car Rentals and NESAM Cabs, plus customer and partner help requests, will appear here." />
+            <InfoTip title="Help & support" what="AI chat leads from People Taxi, One Way Car Rentals and NESAM Cabs, plus customer and vendor help requests, will appear here." />
           </div>
           <div className="sup-head__actions">
             {phone ? <a className="ds-btn ds-btn-primary ds-btn-sm" href={`tel:${phone.startsWith("+") ? phone : `+91${phone}`}`}><Icon name="phone" size={14} />Call office</a> : <Button size="sm" icon="phone" disabled disabledReason="Add the office phone in Settings">Call office</Button>}
@@ -252,7 +252,7 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
                         <div className="sup-actions">
                           {q.open && <Button size="sm" variant="primary" onClick={() => setOpen(q)}>Open request</Button>}
                           {q.kind === "partner"
-                            ? <Button size="sm" onClick={() => onNavigate("partner-links")}>View partner link</Button>
+                            ? <Button size="sm" onClick={() => onNavigate("partner-links")}>View vendor link</Button>
                             : bid && <Button size="sm" onClick={() => onOpenBooking(bid)}>View booking</Button>}
                         </div>
                       </td>

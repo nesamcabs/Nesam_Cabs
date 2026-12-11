@@ -22,7 +22,7 @@ export function UpdateGate() {
   const url = Platform.OS === 'web' ? '' : updateLink(settings, 'driver', Application.nativeApplicationVersion);
   if (!url || !bookingsLoaded || !!bookingsError || rideRunning(bookings)) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => undefined}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible transparent animationType="fade" onRequestClose={() => undefined}>
       <SafeAreaView style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title} accessibilityRole="header">Update the app</Text>

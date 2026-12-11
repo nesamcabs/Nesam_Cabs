@@ -1,4 +1,4 @@
-import { BookingLink, DriverLink, VehicleLink } from "../components/peek/BookingLink";
+import { DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Icon from "../components/ui/Icon";
@@ -18,11 +18,13 @@ import {
   Cell,
 } from "recharts";
 import type { Booking, Driver, Vehicle, Customer, PenaltyRecord, MarketplaceTrip } from "../types";
-import { StatusBadge, PaymentBadge, BookingSourceBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
+import { StatusBadge, PaymentBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
 import { BrandLogo } from "../components/booking/BrandLogo";
 import { BRAND_LOOK } from "../domain/brandLook";
 import OperationsSection from "../components/dashboard/OperationsSection";
 import ScheduleCards from "../components/dashboard/ScheduleCards";
+import QueueCards from "../components/dashboard/QueueCards";
+import { BookingIdCell, SourceCell } from "../components/booking/OfficeCells";
 import OfficeDashboard from "../components/dashboard/OfficeDashboard";
 import StaffDashboard from "../components/dashboard/StaffDashboard";
 import { useAccess } from "../components/AccessContext";
@@ -261,7 +263,7 @@ function MasterDashboard({
                 <span className="dsh-stage__icon" aria-hidden="true"><Icon name="send" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.publish)}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Ready for partner pool</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Ready for vendor pool</p>
             </button>
 
             <button
@@ -274,7 +276,7 @@ function MasterDashboard({
                 <span className="dsh-stage__icon" aria-hidden="true"><Icon name="radio-tower" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.published)}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Open Nesam partner bidding</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Open Nesam vendor bidding</p>
             </button>
 
             <button
@@ -317,136 +319,22 @@ function MasterDashboard({
             </button>
           </section>
 
-          {/* B · Action-First 2-Column Workbench */}
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Left: New Bookings Queue */}
-            <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="dcl-head">
-                <div className="dcl-leaf dcl-leaf--count">
-                  <span>Waiting</span>
-                  <b>{shown(stageC.new)}</b>
-                </div>
-                <div className="dcl-title">
-                  <h2>New bookings</h2>
-                  <p>Review &amp; approve</p>
-                </div>
-                <button type="button" className="dcl-btn" onClick={() => handleStageCardClick("new")}>
-                  View all
-                </button>
-              </div>
-              <div className="p-4 space-y-2.5 flex-1">
-                {scopedRows.filter((r) => r.stage === "new").length === 0 ? (
-                  <div className="dcl-empty h-full" role={listNotice ? "status" : undefined}>
-                    <span className="dcl-empty__icon" aria-hidden="true"><Icon name="inbox" size={24} /></span>
-                    <p className="dcl-empty__title">{listNotice ?? "No new bookings awaiting review"}</p>
-                    {!listNotice && <p className="dcl-empty__sub">New bookings appear here immediately for office review.</p>}
-                  </div>
-                ) : (
-                  scopedRows.filter((r) => r.stage === "new").slice(0, 5).map((r) => (
-                    <div
-                      key={r.b.id}
-                      className="dsh-row dsh-row--new p-3 rounded-xl border border-slate-200/90 hover:bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-[#D6162A]">{bookingRef(r.b)}</span>
-                          <BookingSourceBadge booking={r.b} size="sm" />
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                            {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-900 mt-1 truncate">
-                          {displayName(r.b.pickup)} → {displayName(r.b.drop)}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {displayName(r.b.customer) || displayName(r.b.customerName)} • {r.b.date} ({r.b.time}) • {rupee(fareOf(r.b))}
-                          <ReportingTime b={r.b} />
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={approvingId === r.b.id}
-                          onClick={() => handleApproveDuty(r.b.id)}
-                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors disabled:opacity-50"
-                        >
-                          {approvingId === r.b.id ? "Approving..." : "Approve duty"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSelectBooking(r.b.id)}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
-                        >
-                          View
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+          {/* B · The two work queues and today's / tomorrow's pickups: one under the other, same table as Bookings */}
+          <QueueCards
+            newRows={scopedRows.filter((r) => r.stage === "new")}
+            assignRows={scopedRows.filter((r) => r.stage === "assign")}
+            newCount={shown(stageC.new)}
+            assignCount={shown(stageC.assign)}
+            listNotice={listNotice}
+            approvingId={approvingId}
+            now={now}
+            warningHours={ops.warningHours}
+            onApprove={handleApproveDuty}
+            onViewAll={() => handleStageCardClick("new")}
+            onOpenQueue={() => handleStageCardClick("assign")}
+            onSelect={onSelectBooking}
+          />
 
-            {/* Right: Assignment Priority Queue */}
-            <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="dcl-head">
-                <div className="dcl-leaf dcl-leaf--count">
-                  <span>Waiting</span>
-                  <b>{shown(stageC.assign)}</b>
-                </div>
-                <div className="dcl-title">
-                  <h2>Assignment priority</h2>
-                  <p>Own cab / Nesam Partner</p>
-                </div>
-                <button type="button" className="dcl-btn" onClick={() => handleStageCardClick("assign")}>
-                  Open queue
-                </button>
-              </div>
-              <div className="p-4 space-y-2.5 flex-1">
-                {scopedRows.filter((r) => r.stage === "assign").length === 0 ? (
-                  <div className="dcl-empty h-full" role={listNotice ? "status" : undefined}>
-                    <span className="dcl-empty__icon" aria-hidden="true"><Icon name="user-round-check" size={24} /></span>
-                    <p className="dcl-empty__title">{listNotice ?? "All accepted duties are allocated"}</p>
-                    {!listNotice && <p className="dcl-empty__sub">Duties needing cab &amp; driver assignment appear here.</p>}
-                  </div>
-                ) : (
-                  scopedRows.filter((r) => r.stage === "assign").slice(0, 5).map((r) => (
-                    <div
-                      key={r.b.id}
-                      className="dsh-row dsh-row--assign p-3 rounded-xl border border-crimson-100 bg-crimson-50/20 hover:bg-crimson-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-[#D6162A]">{bookingRef(r.b)}</span>
-                          <BookingSourceBadge booking={r.b} size="sm" />
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                            Needs allocation
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-900 mt-1 truncate">
-                          {displayName(r.b.pickup)} → {displayName(r.b.drop)}
-                        </p>
-                        <p className="text-[11px] text-slate-600">
-                          Pickup: <strong>{r.b.date} {r.b.time}</strong> • Fare: {rupee(fareOf(r.b))}
-                          <ReportingTime b={r.b} />
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onSelectBooking(r.b.id)}
-                          className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors"
-                        >
-                          Assign driver / cab
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* C · Today's & Tomorrow's pickups, right under the two operational cards */}
           <ScheduleCards
             today={todayTrips}
             tomorrow={tomorrowTrips}
@@ -620,12 +508,13 @@ function MasterDashboard({
               <table className="dsh-table w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <th className="py-3 px-5">Booking ID &amp; source</th>
+                    <th className="py-3 px-5">Booking ID</th>
+                    <th className="py-3 px-4">Source</th>
                     <th className="py-3 px-4">Customer</th>
                     <th className="py-3 px-4">Service</th>
                     <th className="py-3 px-4">Route</th>
                     <th className="py-3 px-4">Pickup</th>
-                    <th className="py-3 px-4">Driver / Nesam Partner</th>
+                    <th className="py-3 px-4">Driver / Nesam Vendor</th>
                     <th className="py-3 px-4">Fare</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-5 text-right">Actions</th>
@@ -634,7 +523,7 @@ function MasterDashboard({
                 <tbody className="divide-y divide-slate-100">
                   {scopedRows.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-slate-400" role={listNotice ? "status" : undefined}>
+                      <td colSpan={10} className="py-12 text-center text-slate-400" role={listNotice ? "status" : undefined}>
                         {listNotice ?? "No bookings yet for this source."}
                       </td>
                     </tr>
@@ -643,12 +532,8 @@ function MasterDashboard({
                     const as = assigneeOf(namesShown(r));
                     return (
                       <tr key={r.b.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-[#D6162A]"><BookingLink id={r.b.id}>{r.b.bookingId || r.b.id}</BookingLink></span>
-                            <BookingSourceBadge booking={r.b} size="sm" />
-                          </div>
-                        </td>
+                        <td className="py-3 px-5"><BookingIdCell b={r.b} /></td>
+                        <td className="py-3 px-4"><SourceCell b={r.b} /></td>
                         <td className="py-3 px-4 font-medium text-slate-900">
                           {displayName(r.b.customer) || displayName(r.b.customerName) || "Customer"}
                         </td>

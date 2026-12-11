@@ -17,7 +17,7 @@ export const OLD_RULE_KEYS = ["freeWaitingMinutes", "waitingRoundingMinutes", "w
 
 export const PKG_FIELDS = [
   { key: "customerFare", label: "Customer fare", unit: "₹" },
-  { key: "partnerPayout", label: "Partner payout", unit: "₹" },
+  { key: "partnerPayout", label: "Vendor payout", unit: "₹" },
   { key: "includedKm", label: "Km included", unit: "km" },
   { key: "extraKmRate", label: "Extra km", unit: "₹/km" },
   { key: "extraHourRate", label: "Extra hour", unit: "₹/hr" },

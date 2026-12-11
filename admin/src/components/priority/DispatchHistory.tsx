@@ -16,10 +16,10 @@ interface Dispatch {
 interface Event { id: string; type: string; at?: unknown; cycle: number; driverName?: string; actorName?: string; reason?: string; offered?: number; names?: string[]; stage?: number; source?: string }
 
 const EVENT_LABEL: Record<string, string> = {
-  published: "Published to the first group", declined: "Declined", timeout: "No answer in time", opened_to_all: "Opened to all eligible partners", offered_more: "Offered to newly eligible partners",
+  published: "Published to the first group", declined: "Declined", timeout: "No answer in time", opened_to_all: "Opened to all eligible vendors", offered_more: "Offered to newly eligible vendors",
   accepted: "Accepted", manual_assigned: "Assigned by the office", cancelled: "Booking cancelled / rejected", unassigned: "Unassigned · acceptance cutoff passed", closed: "Offer closed", duplicate_publish: "Publish repeated (ignored)",
 };
-const OPEN_REASON: Record<string, string> = { timeout: "first stage time ended", all_declined: "every first-group partner declined", empty_group: "the first group was empty", refresh: "" };
+const OPEN_REASON: Record<string, string> = { timeout: "first stage time ended", all_declined: "every first-group vendor declined", empty_group: "the first group was empty", refresh: "" };
 const ms = (v: unknown) => toDate(v as never)?.getTime() ?? null;
 
 /** Booking Details → Partner & assignment: who was in the first group with what score, and every step of the dispatch. */
@@ -67,11 +67,11 @@ export default function DispatchHistory({ bookingId }: { bookingId: string }) {
       </dl>
       <div>
         <h3 className="text-[13px] font-bold text-ink mb-2">First group · scores when published</h3>
-        {group.length === 0 ? <p className="text-[12px] text-muted">The first group was empty, so the duty opened to every eligible partner at once.</p> : (
+        {group.length === 0 ? <p className="text-[12px] text-muted">The first group was empty, so the duty opened to every eligible vendor at once.</p> : (
           <DataTable label="First group" minWidth={640} hideTools>
-            <thead><tr><th>#</th><th>PARTNER</th><th>TRIPS</th><th>HOURS</th><th>RATING</th><th className="ds-num">SCORE</th></tr></thead>
+            <thead><tr><th>#</th><th>VENDOR</th><th>TRIPS</th><th>HOURS</th><th>RATING</th><th className="ds-num">SCORE</th></tr></thead>
             <tbody>{group.map((r) => (r.kind === "vendor" ? (
-              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{displayName(r.name)}</strong><small>Nesam Partner</small></td><td colSpan={3}>Duty completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
+              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{displayName(r.name)}</strong><small>Nesam Vendor</small></td><td colSpan={3}>Duty completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             ) : (
               <tr key={r.driverId}><td>{r.rank}</td><td><strong><DriverLink id={r.driverId}>{displayName(r.name)}</DriverLink></strong><small><VehicleLink id={r.vehicleNumber} />{r.vendorId ? " · fleet driver" : " · Nesam driver"}</small></td><td>{r.trips} · {r.tripPoints.toFixed(2)}</td><td>{r.hours.toFixed(1)}h · {r.hourPoints.toFixed(2)}</td><td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`} · {r.ratingPoints.toFixed(2)}</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             )))}</tbody>
@@ -84,7 +84,7 @@ export default function DispatchHistory({ bookingId }: { bookingId: string }) {
           {[...events].sort((a, b) => (ms(b.at) ?? 0) - (ms(a.at) ?? 0)).map((e) => (
             <li key={e.id}>
               <strong>{EVENT_LABEL[e.type] ?? e.type}{e.driverName ? ` · ${displayName(e.driverName)}` : ""}</strong>
-              <span>{[e.names?.length ? e.names.join(", ") : "", e.offered !== undefined ? `${e.offered} partner${e.offered === 1 ? "" : "s"} offered` : "", e.stage ? `stage ${e.stage}` : "", e.reason ?? "", e.actorName ?? ""].filter(Boolean).join(" · ")}</span>
+              <span>{[e.names?.length ? e.names.join(", ") : "", e.offered !== undefined ? `${e.offered} vendor${e.offered === 1 ? "" : "s"} offered` : "", e.stage ? `stage ${e.stage}` : "", e.reason ?? "", e.actorName ?? ""].filter(Boolean).join(" · ")}</span>
               <small>Cycle {e.cycle} · {refDateTime(e.at as never)}</small>
             </li>
           ))}

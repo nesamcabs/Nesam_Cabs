@@ -4,7 +4,7 @@
  * (their utils/dutyVisibility.ts). Change the four together. Pure.
  */
 export const PANELS = [
-  { id: "partner", label: "NESAM Partner" },
+  { id: "partner", label: "NESAM Vendor" },
   { id: "owner", label: "NESAM Driver" },
   { id: "fleet", label: "Fleet Driver" },
 ] as const;

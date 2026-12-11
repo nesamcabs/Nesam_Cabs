@@ -37,28 +37,28 @@ export default function PostingOptions({ value, onChange }: { value: PostingOpti
   return (
     <div className="pbo text-sm">
       <fieldset>
-        <legend className="font-semibold text-ink">How partners take this duty</legend>
+        <legend className="font-semibold text-ink">How vendors take this duty</legend>
         <div className="pbo-modes">
           <label className="pbo-card">
             <input type="radio" name="posting-mode" checked={value.mode === "accept_offer"} onChange={() => set({ mode: "accept_offer" })} className="accent-brand" />
-            <span><strong>Accept the current offer</strong><small>First eligible partner to accept gets it. No bids.</small></span>
+            <span><strong>Accept the current offer</strong><small>First eligible vendor to accept gets it. No bids.</small></span>
           </label>
           <label className="pbo-card">
             <input type="radio" name="posting-mode" checked={value.mode === "bid_review"} onChange={() => set({ mode: "bid_review" })} className="accent-brand" />
-            <span><strong>Bids reviewed by NESAM</strong><small>Partners send a counter amount. You choose a bid and assign.</small></span>
+            <span><strong>Bids reviewed by NESAM</strong><small>Vendors send a counter amount. You choose a bid and assign.</small></span>
           </label>
         </div>
       </fieldset>
       <label className="pbo-check font-semibold text-body">
         <input type="checkbox" checked={value.escalate} onChange={(e) => set({ escalate: e.target.checked })} className="w-4 h-4 accent-brand" />
-        Raise the offer 5% every hour until a partner takes it
+        Raise the offer 5% every hour until a vendor takes it
       </label>
       {value.escalate && (
         <Field className="pbo-extra" label="Ceiling (₹)" hint="The offer never exceeds this or the customer fare. The customer fare stays fixed.">
           <input value={value.ceiling} onChange={(e) => set({ ceiling: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" className={inputCls} />
         </Field>
       )}
-      <Field className="pbo-extra" label="Stop offering before pickup (minutes, optional)" hint="If no partner takes it by then, the offer closes and you are alerted.">
+      <Field className="pbo-extra" label="Stop offering before pickup (minutes, optional)" hint="If no vendor takes it by then, the offer closes and you are alerted.">
         <input value={value.cutoffMinutes} onChange={(e) => set({ cutoffMinutes: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="No cut-off" className={inputCls} />
       </Field>
     </div>

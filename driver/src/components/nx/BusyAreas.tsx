@@ -78,7 +78,7 @@ export function BusyAreas({ active, here }: { active: boolean; here: LatLng | nu
         <Text style={styles.buttonText}>Busy areas · {areas.length}</Text>
         <Text style={styles.buttonView}>View ›</Text>
       </Pressable>
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal supportedOrientations={['portrait', 'landscape']} visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaProvider>
           <SafeAreaView style={styles.page}>
             <View style={styles.header}>

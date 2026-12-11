@@ -60,7 +60,7 @@ export function VehicleScreen() {
   const [renewing, setRenewing] = useState<'insurance' | 'permit' | 'fitness'>('insurance');
   const v = d.vehicles.find((x) => x.id === params.id);
   if (!v) {
-    return <Page title="Vehicle details"><Empty icon="car-sport-outline" title="Vehicle not found" text="It may have been removed from your fleet or moved to another partner." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet')} />} /></Page>;
+    return <Page title="Vehicle details"><Empty icon="car-sport-outline" title="Vehicle not found" text="It may have been removed from your fleet or moved to another vendor." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet')} />} /></Page>;
   }
   const doc = vehicleDocState(v);
   const upcoming = d.bookings.find((b) => b.vehicleId === v.id && ['Assigned', 'Ongoing'].includes(b.status));
@@ -144,7 +144,7 @@ export function DriverScreen() {
   const [phones, setPhones] = useState(false);
   const x = d.drivers.find((y) => y.id === params.id);
   if (!x) {
-    return <Page title="Driver details"><Empty icon="person-outline" title="Driver not found" text="The driver may have moved to another partner." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet', { tab: 'Drivers' })} />} /></Page>;
+    return <Page title="Driver details"><Empty icon="person-outline" title="Driver not found" text="The driver may have moved to another vendor." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet', { tab: 'Drivers' })} />} /></Page>;
   }
   const doc = driverDocState(x);
   const suspended = x.fleetStatus === 'Suspended';

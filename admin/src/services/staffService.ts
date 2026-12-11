@@ -490,7 +490,7 @@ export async function fetchRevealDetails(rows: ContactAccessLogRecord[]): Promis
       const driver = await read("drivers", id);
       const found = driver ?? (await read("vendors", id));
       const name = str(found?.name) || str(found?.fullName) || str(found?.ownerName);
-      if (name) out.people[id] = { name, kind: !driver ? "NESAM Partner" : driver.vendorId ? "Fleet Driver" : "NESAM Driver" };
+      if (name) out.people[id] = { name, kind: !driver ? "NESAM Vendor" : driver.vendorId ? "Fleet Driver" : "NESAM Driver" };
     }),
   ]);
   return out;

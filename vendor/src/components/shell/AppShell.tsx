@@ -106,10 +106,10 @@ function Sidebar({ current, width, rail }: { current: string; width: number; rai
   const { profile } = useVendorData();
   const badges = useBadges();
   const compact = width < 200;
-  const name = profile.companyName || 'Fleet partner';
+  const name = profile.companyName || 'Fleet vendor';
   return (
     <View style={[styles.sidebar, { width, paddingTop: 30 + insets.top, paddingBottom: 22 + insets.bottom, paddingHorizontal: rail ? 12 : compact ? 14 : 20 }]} accessibilityRole="menu" accessibilityLabel="Main navigation">
-      <Pressable onPress={() => goSection(HOME)} accessibilityRole="button" accessibilityLabel="NESAM Partner — Bookings" style={rail ? styles.brandRail : [styles.brand, compact && { marginLeft: 4 }]}>
+      <Pressable onPress={() => goSection(HOME)} accessibilityRole="button" accessibilityLabel="NESAM Vendor — Bookings" style={rail ? styles.brandRail : [styles.brand, compact && { marginLeft: 4 }]}>
         {rail ? <Image source={require('../../../assets/icon.png')} style={styles.brandIcon} accessibilityIgnoresInvertColors /> : <PartnerBanner height={compact ? 22 : 26} />}
       </Pressable>
       {rail ? null : <Text style={styles.caption}>YOUR WORKSPACE</Text>}
@@ -154,7 +154,7 @@ function Sidebar({ current, width, rail }: { current: string; width: number; rai
             <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
             <View style={styles.verified}>
               <Ionicons name="shield-checkmark" size={11} color={colors.success} />
-              <Text style={styles.verifiedText} numberOfLines={1}>Verified partner</Text>
+              <Text style={styles.verifiedText} numberOfLines={1}>Verified vendor</Text>
             </View>
           </View>
         )}

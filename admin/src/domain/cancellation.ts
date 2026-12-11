@@ -13,22 +13,22 @@ const AUTO_LABEL: Record<string, string> = {
   not_published: "Auto · Approved, not published",
   not_accepted: "Auto · Approved, nobody accepted",
   bid_not_awarded: "Auto · Bids not awarded",
-  vendor_assignment_missed: "Auto · Nesam Partner missed assignment deadline",
+  vendor_assignment_missed: "Auto · Nesam Vendor missed assignment deadline",
   driver_no_show: "Auto · Driver no-show",
-  partner_cancelled: "Partner cancelled",
+  partner_cancelled: "Vendor cancelled",
   customer_no_show: "Auto · Customer no-show",
 };
 
 export const FAULT_LABEL: Record<CancelFault, string> = {
   customer: "Customer did not come",
-  driver: "Driver / partner mistake",
+  driver: "Driver / vendor mistake",
   other: "Other reason",
 };
 
 /** The reason text offered for each choice; the office may edit it. The customer and the driver see it. */
 export const FAULT_REASON: Record<CancelFault, string> = {
   customer: "Customer did not come to the pickup (checked by NESAM office).",
-  driver: "Driver / partner did not complete the pickup (checked by NESAM office).",
+  driver: "Driver / vendor did not complete the pickup (checked by NESAM office).",
   other: "",
 };
 

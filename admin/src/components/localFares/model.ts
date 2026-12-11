@@ -155,7 +155,7 @@ export function faresProblem(fares: BrandFares, names: { district: string; zone:
       for (const party of ["customer", "partner"] as const) {
         const rule = level[party]?.[cls];
         const problem = rule ? ruleProblem(rule) : "";
-        if (problem) return `${where} · ${names.vehicle(cls)} · ${party === "customer" ? "Customer fare" : "Partner payout"}: ${problem}.`;
+        if (problem) return `${where} · ${names.vehicle(cls)} · ${party === "customer" ? "Customer fare" : "Vendor payout"}: ${problem}.`;
       }
       for (const h of LOCAL_HOURS) {
         const row = level.rental?.[cls]?.[String(h)];

@@ -108,7 +108,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
 
   useEffect(() => {
     setLoadError("");
-    const fail = () => setLoadError("Partner requests could not be loaded. Check your access and connection.");
+    const fail = () => setLoadError("Vendor requests could not be loaded. Check your access and connection.");
     const unsubs = [
       onSnapshot(partnerRequestsQuery(access), (snap) => {
         // Newest first (a staff member without the bank-details right reads an unordered query).
@@ -161,7 +161,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
       <div>
-        <h1 className="text-xl font-bold text-ink">Partner requests<InfoTip title="Partner requests" how={<>Duty cancellations, bank changes and document renewals sent from the Driver and Partner apps. A duty stays with the partner until you approve its cancellation;
+        <h1 className="text-xl font-bold text-ink">Vendor requests<InfoTip title="Vendor requests" how={<>Duty cancellations, bank changes and document renewals sent from the Driver and Vendor apps. A duty stays with the vendor until you approve its cancellation;
           the charge shown is the one quoted when the request was submitted — you can apply or waive it.</>} /></h1>
       </div>
 
@@ -190,7 +190,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
         ))}
       </div>
 
-      <div className="find-row"><FindBox value={find} onChange={setFind} placeholder={tab === "recharges" ? "Partner, payment ID or amount" : "Booking ID or partner"} /></div>
+      <div className="find-row"><FindBox value={find} onChange={setFind} placeholder={tab === "recharges" ? "Vendor, payment ID or amount" : "Booking ID or vendor"} /></div>
 
       {tab !== "recharges" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
@@ -200,7 +200,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
-                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
+                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">Vendor</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {list.map((r) => (
@@ -209,7 +209,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
                         <div className="font-semibold text-ink">{TYPE_LABEL[r.type]}</div>
                         <div className="text-xs text-muted">{r.type === "cancellation" ? <BookingLink id={r.bookingId}>{r.bookingCode}</BookingLink> : r.type === "document_renewal" ? `${r.documentLabel} · ${displayName(r.entityName)}` : `Account ending ${r.accountLast4}`}</div>
                       </td>
-                      <td className="px-4 py-3 text-body">{displayName(r.partyName) || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
+                      <td className="px-4 py-3 text-body">{displayName(r.partyName) || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Vendor" : "Nesam Driver"}</div></td>
                       <td className="px-4 py-3 text-body max-w-[22rem]">
                         {r.type === "cancellation" ? <>{r.reasonLabel} · potential charge {rupee(r.quotedPenalty)}<div className="text-xs text-muted">{r.ruleLabel}</div></>
                           : r.type === "document_renewal" ? <>New expiry {r.expiry}{r.previousExpiry ? <span className="text-muted"> (was {r.previousExpiry.slice(0, 10)})</span> : null}</>
@@ -229,9 +229,9 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
 
       {tab === "recharges" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          {shownPayments.length === 0 ? <div className="py-12 text-center text-sm text-muted">{find ? "Nothing matches your search." : "No partner payments yet."}</div> : (
+          {shownPayments.length === 0 ? <div className="py-12 text-center text-sm text-muted">{find ? "Nothing matches your search." : "No vendor payments yet."}</div> : (
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2"><tr><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Amount</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Payment</th><th className="px-4 py-2.5">Started</th></tr></thead>
+              <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2"><tr><th className="px-4 py-2.5">Vendor</th><th className="px-4 py-2.5">Amount</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Payment</th><th className="px-4 py-2.5">Started</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {shownPayments.map((r) => (
                   <tr key={r.kind + r.id}>
@@ -282,7 +282,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
 
   const decide = async (decision: "approve" | "decline") => {
     setError("");
-    if (reason.trim().length < 5) { setError("Give a short reason (at least 5 characters). The partner sees it."); return; }
+    if (reason.trim().length < 5) { setError("Give a short reason (at least 5 characters). The vendor sees it."); return; }
     setBusy(true);
     try {
       await callFunction("decidePartnerRequest", { requestId: r.id, decision, reason: reason.trim(), ...(r.type === "cancellation" && decision === "approve" ? { penalty } : {}) });
@@ -297,7 +297,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
   };
 
   return (
-    <Modal title={TYPE_LABEL[r.type]} subtitle={`${r.partyName} · ${r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}`} onClose={onClose} busy={busy} size="lg"
+    <Modal title={TYPE_LABEL[r.type]} subtitle={`${r.partyName} · ${r.partyType === "vendor" ? "Nesam Vendor" : "Nesam Driver"}`} onClose={onClose} busy={busy} size="lg"
       footer={pending ? (
         <div className="flex flex-wrap gap-2 justify-end">
           <button className={secondaryBtn} disabled={busy} onClick={() => decide("decline")}>Decline</button>
@@ -323,7 +323,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
                 {r.quotedPenalty > 0 && (
                   <fieldset className="space-y-2">
                     <legend className="text-[12px] font-medium text-muted mb-1">Cancellation charge</legend>
-                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="penalty" checked={penalty === "apply"} onChange={() => setPenalty("apply")} /> Apply {rupee(r.quotedPenalty)} — debited from the partner wallet</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="penalty" checked={penalty === "apply"} onChange={() => setPenalty("apply")} /> Apply {rupee(r.quotedPenalty)} — debited from the vendor wallet</label>
                     <label className="flex items-center gap-2 text-sm"><input type="radio" name="penalty" checked={penalty === "waive"} onChange={() => setPenalty("waive")} /> Waive — valid reason accepted</label>
                   </fieldset>
                 )}
@@ -361,7 +361,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
           </div>
         )}
         {pending && (
-          <Field label="Reason (shown to the partner)" required error={error || null}>
+          <Field label="Reason (shown to the vendor)" required error={error || null}>
             <textarea className={inputCls} rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: Breakdown confirmed with photos; charge waived." />
           </Field>
         )}

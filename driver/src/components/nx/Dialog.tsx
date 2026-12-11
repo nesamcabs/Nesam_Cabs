@@ -30,7 +30,7 @@ export function NxDialog({ visible, onClose, eyebrow, title, children, footer, l
     if (!locked) onClose();
   };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={styles.backdrop} />
       {/* The app is edge-to-edge, so Android does not resize the window for the keyboard: KeyboardAvoid lifts the card above it
           (and above the navigation bar); the body scrolls inside whatever height is left, keeping the footer on screen. */}

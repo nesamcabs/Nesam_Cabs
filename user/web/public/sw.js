@@ -30,7 +30,7 @@ const MAX_TILES = 300;
 const PAGE_TIMEOUT_MS = 3000;
 const STORAGE_HOSTS = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
 const TILE_HOST = /^[a-c]?\.?tile\.openstreetmap\.org$/;
-const OWN_IMAGE_DIRS = /^\/(?:vehicles|art|brand|website-images|icons|nesam)\//;
+const OWN_IMAGE_DIRS = /^\/(?:vehicles|art|brand|website-images|icons|nesam|stories)\//;
 
 self.addEventListener('install', (event) => {
   // The shell is saved up front so even the very first offline visit has something to show.

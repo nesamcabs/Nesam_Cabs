@@ -72,13 +72,13 @@ function usePeople() {
     }
     for (const v of vendors.rows ?? []) {
       const raw = v as unknown as Raw;
-      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "Nesam Partner", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
+      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "Nesam Vendor", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
     }
     return rows;
   }, [customers.rows, drivers.rows, vendors.rows]);
 }
 type Person = ReturnType<typeof usePeople>[number];
-const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "Nesam Driver", Vendors: "Nesam Partner", "Vendor Drivers": "Fleet Driver" };
+const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "Nesam Driver", Vendors: "Nesam Vendor", "Vendor Drivers": "Fleet Driver" };
 
 /** Merges people who share a mobile number (or email) into one recipient with every linked account. */
 function mergeRecipients(people: Person[]): Recipient[] {
@@ -113,7 +113,7 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
       {/* One white sheet: the actions, the notifications by status, then the account notices. */}
       <div className="com-sheet">
         <header className="com-head">
-          <h2>Send a notification<InfoTip title="Send a notification" how={<>Choose Customers, Nesam Drivers, Nesam Partners and Fleet Drivers independently. Personal warnings go to one profile.</>} /></h2>
+          <h2>Send a notification<InfoTip title="Send a notification" how={<>Choose Customers, Nesam Drivers, Nesam Vendors and Fleet Drivers independently. Personal warnings go to one profile.</>} /></h2>
           <div className="com-head__acts">
             <Button size="sm" icon="mail" onClick={() => setSheet({ kind: "duty" })}>Duty email history</Button>
             <Button size="sm" icon="list-checks" onClick={() => setSheet({ kind: "deliveries" })}>Open delivery log</Button>
@@ -292,7 +292,7 @@ function CreateSheet({ editing, onClose, onSaved }: { editing?: Campaign; onClos
           )}
           {customersIn && (
             <div className="cn-block">
-              <span className="cn-label">Customer brand<InfoTip title="Customer brand" how={<>One brand sends only to customers who have booked on it, and shows the notice on that site only. A customer who has never booked is included only in All. Drivers and NESAM Partners have no brand: they still get it when their group is chosen.</>} /></span>
+              <span className="cn-label">Customer brand<InfoTip title="Customer brand" how={<>One brand sends only to customers who have booked on it, and shows the notice on that site only. A customer who has never booked is included only in All. Drivers and NESAM Vendors have no brand: they still get it when their group is chosen.</>} /></span>
               <div className="cn-segment cn-segment--four" role="group" aria-label="Customer brand">
                 {[{ id: "all", label: "All brands" }, ...BRANDS].map((b) => (
                   <button key={b.id} type="button" aria-pressed={brand === b.id} title={b.label} onClick={() => setBrand(b.id)}>{SHORT_BRAND[b.id] ?? "All"}</button>
@@ -541,7 +541,7 @@ function AccountNoticeSheet({ n, code, onClose, onDone }: { n: AccountNotice; co
   const [error, setError] = useState<string | null>(null);
   const prepare = async () => {
     if (!n.to) return setError("Update the registered profile email before sending this notice.");
-    if (n.entityKind === "vehicle") return setError("Vehicles have no email address. Notify the linked partner instead.");
+    if (n.entityKind === "vehicle") return setError("Vehicles have no email address. Notify the linked vendor instead.");
     setBusy(true);
     setError(null);
     try {
@@ -577,7 +577,7 @@ function AccountNoticeSheet({ n, code, onClose, onDone }: { n: AccountNotice; co
 
 interface Delivery { id: string; title?: string; message?: string; recipientId?: string; recipientType?: string; recipientName?: string; channel?: string; status?: string; attempts?: number; bookingId?: string; error?: string; sentAt?: unknown; campaignId?: string; category?: string }
 const CHANNEL_LABEL: Record<string, string> = { in_app: "In-app", push: "Push", whatsapp: "WhatsApp", sms: "SMS", email: "Email" };
-const RECIPIENT_LABEL: Record<string, string> = { customer: "Customer", driver: "Driver", vendor: "Nesam Partner", admin: "Admin" };
+const RECIPIENT_LABEL: Record<string, string> = { customer: "Customer", driver: "Driver", vendor: "Nesam Vendor", admin: "Admin" };
 const deliveryTone = (st?: string) =>(st === "failed" ? "red" : st === "sent" || st === "delivered" || st === "read" ? "green" : "amber");
 const word = (st?: string) => (st ?? "queued").replace("_", " ").replace(/^\w/, (c) => c.toUpperCase());
 

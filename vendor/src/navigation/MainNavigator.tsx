@@ -55,7 +55,6 @@ function WorkspaceOverlays() {
     <>
       <NotificationPopups
         notifications={notifications}
-        onOpen={(n) => openPage(n.ctaPage, n.bookingId || undefined)}
         onRead={(n) => { if (!n.read) markNotificationRead(n.id).catch(() => undefined); }}
       />
       {pending ? <PenaltyAckModal key={pending.id} penalty={pending} onDone={() => setDoneIds((ids) => [...ids, pending.id])} /> : null}
@@ -71,7 +70,7 @@ export function MainNavigator({ onSignOut, locked = null }: { onSignOut: () => v
           initialRouteName={HOME}
           screenOptions={({ route }) => ({
             headerShown: false,
-            title: `${TITLES[route.name]} · NESAM Partner`,
+            title: `${TITLES[route.name]} · NESAM Vendor`,
             contentStyle: { backgroundColor: colors.bg },
             animation: Platform.OS === 'web' ? 'none' : ['Trips', 'Bookings', 'Fleet', 'Earnings', 'Account'].includes(route.name) ? 'fade' : 'slide_from_right',
           })}

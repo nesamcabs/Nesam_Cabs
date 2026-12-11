@@ -190,7 +190,7 @@ export function LegalDocumentsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  page: { paddingHorizontal: 14, paddingTop: space.sm, gap: 14 },
+  page: { paddingHorizontal: 14, paddingTop: space.sm, gap: 14, width: '100%', maxWidth: 780, alignSelf: 'center' },
   card: { padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 6, backgroundColor: colors.white },
   h2: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 25, color: colors.ink },
   h3: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 18 },

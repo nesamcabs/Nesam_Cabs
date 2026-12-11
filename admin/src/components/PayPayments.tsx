@@ -52,7 +52,7 @@ export default function PayPayments() {
       {error ? <div className="rb-note"><Notice tone="error">{error}</Notice></div> : null}
       {msg ? <div className="rb-note"><Notice tone={msg.ok ? "ok" : "error"}>{msg.text}</Notice></div> : null}
       {rows === null && !error ? <p className="up-empty">Loading…</p> : null}
-      {rows?.length ? <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID or partner" /></div> : null}
+      {rows?.length ? <div className="find-row"><FindBox value={find} onChange={setFind} placeholder="Booking ID or vendor" /></div> : null}
       {rows && !shown.length ? <p className="up-empty">{find ? "Nothing matches your search." : "No payments yet."}</p> : null}
       {shown.length ? (
         <DataTable label="Duty payments" minWidth={720} hideTools>
@@ -62,7 +62,7 @@ export default function PayPayments() {
               <tr key={r.id}>
                 <td>{at(r) ? formatDateTime12(at(r)!) : "—"}</td>
                 <td><BookingLink id={r.bookingId}>{r.bookingCode}</BookingLink></td>
-                <td><strong>{displayName(r.partyName)}</strong><small>{r.party === "vendor" ? "Nesam Partner" : "Nesam Driver"}</small></td>
+                <td><strong>{displayName(r.partyName)}</strong><small>{r.party === "vendor" ? "Nesam Vendor" : "Nesam Driver"}</small></td>
                 <td className="ds-num">{money(r.amount)}{r.refundAmount && r.refundAmount !== r.amount ? <small>Refund {money(r.refundAmount)}</small> : null}</td>
                 <td>{STATE[r.status] ?? r.status}{r.error || r.note ? <small>{r.error || r.note}</small> : null}</td>
                 <td>{r.status === "refund_failed" || r.status === "refund_due" ? <Button size="sm" disabledReason={busy ? "Working…" : undefined} onClick={() => void retry(r.id)}>{busy === r.id ? "Sending…" : "Refund now"}</Button> : null}</td>

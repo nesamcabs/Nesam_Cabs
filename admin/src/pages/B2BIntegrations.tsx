@@ -34,8 +34,8 @@ export default function B2BIntegrations() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-ink">Corporate & B2B partners</h1>
-        <p className="text-xs text-muted">Corporate clients and travel partners that book through NESAM.</p>
+        <h1 className="text-xl font-bold text-ink">Corporate & B2B vendors</h1>
+        <p className="text-xs text-muted">Corporate clients and travel vendors that book through NESAM.</p>
       </div>
 
       {error && (
@@ -46,11 +46,11 @@ export default function B2BIntegrations() {
 
       {loading ? (
         <div className="bg-white rounded-xl border border-line p-12 text-center text-[13px] text-faint">
-          Loading partners…
+          Loading vendors…
         </div>
       ) : partners.length === 0 ? (
         <div className="bg-white rounded-xl border border-line p-12 text-center">
-          <p className="text-[14px] font-bold text-ink">No B2B partners found.</p>
+          <p className="text-[14px] font-bold text-ink">No B2B vendors found.</p>
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-line shadow-sm divide-y divide-hover">

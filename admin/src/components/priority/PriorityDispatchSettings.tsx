@@ -215,7 +215,7 @@ export default function PriorityDispatchSettings() {
         <section className="dp-card">
           <CardHead icon="clock" title="Timing" />
           <div className="dp-row">
-            <NumberField label="First group size" unit="partners" info={PRIORITY_HELP.groupSize} current={saved.groupSize} value={form.groupSize} onChange={set("groupSize")} disabled={off} />
+            <NumberField label="First group size" unit="vendors" info={PRIORITY_HELP.groupSize} current={saved.groupSize} value={form.groupSize} onChange={set("groupSize")} disabled={off} />
             <NumberField label="First stage time" unit="sec" info={PRIORITY_HELP.firstStageSeconds} current={saved.firstStageSeconds} value={form.firstStageSeconds} onChange={set("firstStageSeconds")} disabled={off} />
             <NumberField label="Online-now window" unit="min" info={PRIORITY_HELP.onlineWithinMinutes} current={saved.onlineWithinMinutes} value={form.onlineWithinMinutes} onChange={set("onlineWithinMinutes")} disabled={off} />
             <NumberField label="Stale session after" unit="sec" info={PRIORITY_HELP.staleSeconds} current={saved.staleSeconds} value={form.staleSeconds} onChange={set("staleSeconds")} disabled={off} />
@@ -275,7 +275,7 @@ export default function PriorityDispatchSettings() {
         </CardHead>
         <div className="dp-preview">
           <select className="ds-select" aria-label="Publish to" value={previewAudience} onChange={(e) => { setPreviewAudience(e.target.value === "drivers" ? "drivers" : "all"); setPreview(null); }}>
-            <option value="all">All eligible partners</option>
+            <option value="all">All eligible vendors</option>
             <option value="drivers">Drivers only</option>
           </select>
           <input className={inputCls} placeholder="Booking code or ID" value={booking} onChange={(e) => setBooking(e.target.value)} />
@@ -289,13 +289,13 @@ export default function PriorityDispatchSettings() {
               <strong><BookingCode id={preview.bookingCode} /></strong> · {preview.serviceLabel} · priority {preview.enabled ? "on" : "off"} · first group {preview.group.length} of {preview.eligible.length} eligible · {preview.firstStageSeconds} s
               {preview.requireOnline ? " · pickup soon: drivers must be online" : ""}
             </p>
-            {preview.eligible.length === 0 ? <EmptyState title="No eligible partner" hint="See the reasons below." /> : (
+            {preview.eligible.length === 0 ? <EmptyState title="No eligible vendor" hint="See the reasons below." /> : (
               <DataTable label="Priority ranking" minWidth={860} hideTools>
-                <thead><tr><th>#</th><th>PARTNER</th><th>TRIPS</th><th>ACTIVE DUTY HOURS</th><th>RATING</th><th className="ds-num">SCORE / 100</th></tr></thead>
+                <thead><tr><th>#</th><th>VENDOR</th><th>TRIPS</th><th>ACTIVE DUTY HOURS</th><th>RATING</th><th className="ds-num">SCORE / 100</th></tr></thead>
                 <tbody>{preview.eligible.map((r) => (r.kind === "vendor" ? (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{displayName(r.name)}</strong><small>Nesam Partner</small></td>
+                    <td><strong>{displayName(r.name)}</strong><small>Nesam Vendor</small></td>
                     <td colSpan={3}>Duty completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
                     <td className="ds-num"><strong>{r.display}</strong></td>
                   </tr>

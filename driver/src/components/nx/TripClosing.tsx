@@ -111,6 +111,35 @@ export function BillCard({ bill, tolls, paid, due }: { bill: CustomerBill; tolls
   );
 }
 
+/**
+ * What the driver sees when he closes a One Way, Round Trip, Multicity or Airport trip: the kilometre limit and the kilometres
+ * run, and only when the limit was passed, the extra km amount with the GST on it. The fare build-up (distance charge,
+ * allowances, platform fee) is the customer's and is not shown. The GST on the extra km is the bill's GST rate applied to it.
+ */
+export function DriverBillSlip({ bill, totalKm, coveredKm, extraKm, tolls, paid, plain = false }: { bill: CustomerBill; totalKm: number; coveredKm: number; extraKm: number; tolls: number; paid: number; /** Rows only, without the dashed box. */ plain?: boolean }) {
+  const paise = (n: number) => Math.round(n * 100) / 100;
+  const extra = extraKm > 0 ? bill.lines.find((l) => l.key === 'extraKm') : undefined;
+  const gst = bill.tax.reduce((sum, t) => sum + t.amount, 0);
+  const taxable = bill.total - gst;
+  const extraGst = extra && taxable > 0 ? paise((extra.amount * gst) / taxable) : 0;
+  const row = (key: string, label: string, value: string, tone?: string) => (
+    <View key={key} style={styles.slipRow}>
+      <Text style={styles.slipLabel}>{label}</Text>
+      <Text style={[styles.slipValue, tone ? { color: tone } : null]}>{value}</Text>
+    </View>
+  );
+  return (
+    <View style={plain ? styles.slipPlain : styles.slip}>
+      {coveredKm > 0 ? row('limit', 'Km Limit', `${coveredKm} km`) : null}
+      {row('run', 'Km Run', `${totalKm} km`)}
+      {extra ? row('extra', `Extra Km (${extraKm} km)`, formatINR(extra.amount), nx.red) : null}
+      {extra && extraGst > 0 ? row('gst', 'GST on Extra Km', formatINR(extraGst), nx.red) : null}
+      {tolls > 0 ? row('tolls', 'Toll & parking', formatINR(tolls)) : null}
+      {paid > 0 ? row('paid', 'Already paid', `− ${formatINR(paid)}`, nx.green) : null}
+    </View>
+  );
+}
+
 /** The two-button question of a popup: go back, or go on. */
 export function AskButtons({ back, go, onBack, onGo }: { back: string; go: string; onBack: () => void; onGo: () => void }) {
   return (
@@ -133,6 +162,11 @@ const styles = StyleSheet.create({
   collectLabel: { fontSize: 11.5, fontWeight: '700', color: nx.redDark },
   collectValue: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: nx.redDark },
   ask: { flexDirection: 'row', gap: 10 },
+  slip: { marginTop: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: '#F3B9BE', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 4 },
+  slipPlain: { marginTop: 4 },
+  slipRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#ECEEF0' },
+  slipLabel: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: '400', color: nx.tripInk },
+  slipValue: { fontSize: 16, lineHeight: 22, fontWeight: '800', color: nx.tripInk },
   bill: { marginTop: 12, paddingVertical: 4 },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingVertical: 5 },
   billName: { flex: 1 },

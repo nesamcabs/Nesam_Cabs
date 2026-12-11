@@ -67,7 +67,7 @@ export default function CouponsPanel({ canEdit, canSeeUsage, includeLegacy = fal
       <PageHeader title="Offers & Coupons" />
       <section className="cpn-sheet">
       <header className="cpn-head">
-        <h2>Coupons<InfoTip title="About coupons" how={<>NESAM-funded discounts · Partner payout stays unchanged · One coupon per booking</>} /></h2>
+        <h2>Coupons<InfoTip title="About coupons" how={<>NESAM-funded discounts · Vendor payout stays unchanged · One coupon per booking</>} /></h2>
         <div className="cpn-head__acts">
           {canSeeUsage && <Button icon="history" onClick={() => setSheet({ kind: "history" })}>Usage history</Button>}
           {canEdit && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Create coupon</Button>}
@@ -210,7 +210,7 @@ function CouponSheet({ editing, coupons, cats, cities, onClose, onDone }: { edit
       <form id="coupon-form" onSubmit={save} className="cpf" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <section className="cpf-card">
-          {title(1, "Code & discount", <InfoTip title="How the discount is applied" how={<>Discount is rounded to whole rupees and applies to eligible base fare. Toll, parking, other actual extras and agreed partner payout are retained.</>} />)}
+          {title(1, "Code & discount", <InfoTip title="How the discount is applied" how={<>Discount is rounded to whole rupees and applies to eligible base fare. Toll, parking, other actual extras and agreed vendor payout are retained.</>} />)}
           <div className="cpf-two">
             <div className="ds-field">
               <label htmlFor="cp-code">Coupon code</label>
@@ -354,9 +354,9 @@ function TestSheet({ c, cats, onClose }: { c: Coupon; cats: VehicleCategory[]; o
                 <div className="ds-kpi"><span className="ds-kpi-label">Original estimate</span><strong>{rupee(result.quote.quote.total)}</strong></div>
                 <div className="ds-kpi"><span className="ds-kpi-label">Coupon discount</span><strong>−{rupee(result.check.amount)}</strong></div>
                 <div className="ds-kpi"><span className="ds-kpi-label">New customer total</span><strong>{rupee(result.check.total)}</strong></div>
-                {payout != null && <div className="ds-kpi"><span className="ds-kpi-label">Partner payout</span><strong>{rupee(payout)}</strong></div>}
+                {payout != null && <div className="ds-kpi"><span className="ds-kpi-label">Vendor payout</span><strong>{rupee(payout)}</strong></div>}
               </div>
-              <small className="text-[11px] text-muted">Same km coverage · Partner payout unchanged</small>
+              <small className="text-[11px] text-muted">Same km coverage · Vendor payout unchanged</small>
             </>
           )}
         </section>
@@ -375,7 +375,7 @@ function UsageSheet({ coupons, onClose }: { coupons: Coupon[]; onClose: () => vo
     <Modal title="Coupon usage history" onClose={onClose} size="xl">
       <div className="inf-line inf-line--note mb-4"><span>How this works</span><InfoTip title="What is counted" how={<>Only confirmed bookings count. Disabling an offer does not rewrite existing booking fares.</>} /></div>
       <DataTable label="Coupon usage" minWidth={860}>
-          <thead><tr><th>DATE / TIME</th><th>COUPON</th><th>BOOKING / CUSTOMER ID</th><th>DISCOUNT</th><th>CUSTOMER TOTAL</th><th>PARTNER PAYOUT</th></tr></thead>
+          <thead><tr><th>DATE / TIME</th><th>COUPON</th><th>BOOKING / CUSTOMER ID</th><th>DISCOUNT</th><th>CUSTOMER TOTAL</th><th>VENDOR PAYOUT</th></tr></thead>
           <tbody>
             {rows.map((b) => (
               <tr key={b.id}>

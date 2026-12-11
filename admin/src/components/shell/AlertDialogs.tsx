@@ -62,7 +62,7 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
                 <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small><ReportingTime b={r.b} /></td>
                 <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{displayName(r.b.pickup)} → {displayName(r.b.drop)}</strong></button><small>{bookingRef(r.b)}</small></td>
                 <td><strong>{serviceLabel(tripTypeOf(r.b))}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
-                <td>{r.accepted ? <><strong>{displayName(r.b.assignedVendorName) || displayName(vendor?.companyName) || displayName(vendor?.name)}</strong><small>Nesam Partner</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
+                <td>{r.accepted ? <><strong>{displayName(r.b.assignedVendorName) || displayName(vendor?.companyName) || displayName(vendor?.name)}</strong><small>Nesam Vendor</small></> : <><strong>Not accepted</strong><small>Vendor allocation pending</small></>}</td>
                 <td>
                   <Badge tone={r.missed ? "red" : r.status === "New booking" ? "blue" : "amber"}>{r.missed ? "Deadline missed" : r.status}</Badge>
                   <small>{r.accepted && r.deadline ? remainingLabel(r.deadline, now) : `Pickup ${remainingLabel(r.pickup, now)}`}</small>
@@ -71,11 +71,11 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
                   <div style={{ flexDirection: "column", alignItems: "flex-start" }}>
                     {r.accepted ? (
                       <>
-                        {vendor?.phone ? <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(vendor.phone)}><Icon name="phone" size={13} />Call Nesam Partner</a> : <Button size="sm" icon="phone" onClick={() => setCall(r.b)}>Call Nesam Partner</Button>}
+                        {vendor?.phone ? <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(vendor.phone)}><Icon name="phone" size={13} />Call Nesam Vendor</a> : <Button size="sm" icon="phone" onClick={() => setCall(r.b)}>Call Nesam Vendor</Button>}
                         <Button size="sm" variant="ghost" icon="user-round-check" onClick={() => setAssign(r.b)}>Assign on behalf</Button>
                       </>
                     ) : (
-                      <Button size="sm" icon="user-round-plus" onClick={() => setCall(r.b)}>Allocate partner</Button>
+                      <Button size="sm" icon="user-round-plus" onClick={() => setCall(r.b)}>Allocate vendor</Button>
                     )}
                     {o ? <small className="text-ok">Handled by {o.handlerName}</small> : <Button size="sm" variant="ghost" icon="user-round" onClick={() => setOwning(r.b)}>Take ownership</Button>}
                   </div>
@@ -107,7 +107,7 @@ export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onCl
   const data = useOfficeData();
   const partners = useMemo(() => [
     ...data.drivers.filter((d) => !d.vendorId && /approved/i.test(d.status)).map((d) => ({ key: `driver:${d.id}`, label: `Nesam Driver · ${d.name}`, phone: d.phone, name: d.name, type: "driver" as const, id: d.id })),
-    ...data.vendors.filter((v) => /approved|active/i.test(String(v.status))).map((v) => ({ key: `vendor:${v.id}`, label: `Nesam Partner · ${v.companyName || v.name}`, phone: v.phone, name: v.companyName || v.name, type: "vendor" as const, id: v.id })),
+    ...data.vendors.filter((v) => /approved|active/i.test(String(v.status))).map((v) => ({ key: `vendor:${v.id}`, label: `Nesam Vendor · ${v.companyName || v.name}`, phone: v.phone, name: v.companyName || v.name, type: "vendor" as const, id: v.id })),
   ], [data.drivers, data.vendors]);
   const [key, setKey] = useState(booking.assignedVendorId ? `vendor:${booking.assignedVendorId}` : "");
   const [outcome, setOutcome] = useState<string>(CALL_OUTCOMES[0]);
@@ -118,7 +118,7 @@ export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onCl
   const p = partners.find((x) => x.key === key);
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!p) return setError("Choose the partner you called.");
+    if (!p) return setError("Choose the vendor you called.");
     if (note.trim().length < 3) return setError("Record the call note / action taken.");
     if (outcome === "Call back" && !due) return setError("Choose the callback date / time.");
     setBusy(true);
@@ -131,18 +131,18 @@ export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onCl
     }
   };
   return (
-    <Modal title="Partner call & follow-up" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="partner-call" loading={busy}>Save call outcome</Button>}>
+    <Modal title="Vendor call & follow-up" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="partner-call" loading={busy}>Save call outcome</Button>}>
       <form id="partner-call" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
           <span>{refDateTime(bookingPickup(booking))}</span>
           <ReportingTime b={booking} />
           <strong>{displayName(booking.pickup)} → {displayName(booking.drop)}</strong>
-          <small>{bookingRef(booking)} · Partner · {p ? displayName(p.name) : "Not selected"}</small>
+          <small>{bookingRef(booking)} · Vendor · {p ? displayName(p.name) : "Not selected"}</small>
         </div>
-        <label className="ds-field"><span>Partner to contact</span>
+        <label className="ds-field"><span>Vendor to contact</span>
           <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
-            <option value="">Choose partner</option>
+            <option value="">Choose vendor</option>
             {partners.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
         </label>

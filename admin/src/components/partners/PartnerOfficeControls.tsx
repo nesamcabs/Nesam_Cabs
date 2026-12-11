@@ -142,7 +142,7 @@ function HoldSheet({ role, raw, name, held, onClose, onDone }: SheetProps & { he
   return (
     <Frame title={held ? "Release payouts" : "Hold payouts"} name={name} busy={busy} error={error} action={held ? "Release" : "Hold payouts"} onSave={save} onClose={onClose}>
       <label className="ds-field"><span>Reason</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
-      <div className="ds-note">{held ? "The partner can request a payout again. They are told." : "The partner keeps earning and sees the balance, but cannot request a payout. A request already made is not changed. They are told, with your reason."}</div>
+      <div className="ds-note">{held ? "The vendor can request a payout again. They are told." : "The vendor keeps earning and sees the balance, but cannot request a payout. A request already made is not changed. They are told, with your reason."}</div>
     </Frame>
   );
 }
@@ -162,7 +162,7 @@ function RulesSheet({ role, raw, name, minPayout, holdHours, onClose, onDone }: 
       <label className="ds-field"><span>Minimum payout (₹) · empty = the common rule</span><input className="ds-input" inputMode="numeric" value={min} maxLength={6} onChange={(e) => setMin(whole(e.target.value))} /></label>
       <label className="ds-field"><span>Hours a trip&apos;s money waits (0 to 720) · empty = the common rule</span><input className="ds-input" inputMode="numeric" value={hours} maxLength={3} onChange={(e) => setHours(whole(e.target.value))} /></label>
       <label className="ds-field"><span>Reason</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
-      <div className="ds-note">These two numbers replace the Master Settings → Partner money ones for this partner only. Clear a box to go back to the common rule. A payout already requested is not changed.</div>
+      <div className="ds-note">These two numbers replace the Master Settings → Vendor money ones for this vendor only. Clear a box to go back to the common rule. A payout already requested is not changed.</div>
     </Frame>
   );
 }

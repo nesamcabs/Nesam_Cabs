@@ -1,0 +1,107 @@
+/*
+ * ONE type scale for the whole admin panel. Type only: no colours, spacing, layout or behaviour.
+ * Imported after the page style files in main.tsx, so the same kind of text looks the same on every page, popup and drawer.
+ * New pages get it automatically by using the shared pieces (.ds-table, .ds-badge, .ds-btn, .ds-field, .ds-input, .ds-kpi,
+ * or a plain <table>). For anything else use the tokens below, never a new size. Names and money: utils/displayFormat.ts.
+ * !important is deliberate here: the page style files use very long selectors, and the standard must win over them.
+ *
+ *   Page / popup title  17px 700        Table heading      11px 700 capitals    Field label    12px 600
+ *   Section heading     15px 700        Main line in row   13px 600             Typed text     13px 400
+ *   Body, table text    13px 400        Second line        11.5px 400           Button         12px 600 (small 11.5px)
+ *   Status chip         11px 600        Figure in a card   24px 700             Card name      12px 600
+ *
+ * Left alone: the printed invoice, the customer-site booking form (.nsm-form, set in each site's own type),
+ * code boxes, and charts.
+ */
+:root {
+  --type-font: var(--font-sans);
+  --type-title: 17px;
+  --type-section: 15px;
+  --type-body: 13px;
+  --type-secondary: 11.5px;
+  --type-th: 11px;
+  --type-chip: 11px;
+  --type-label: 12px;
+  --type-btn: 12px;
+  --type-btn-sm: 11.5px;
+  --type-figure: 24px;
+  --type-regular: 400;
+  --type-medium: 600;
+  --type-bold: 700;
+  --type-leading: 1.45;
+  --type-th-spacing: .05em;
+}
+
+/* Tamil letters are shorter than Latin ones at the same size, so the small sizes go up a step. */
+html[lang='ta'] { --type-chip: 12px; --type-secondary: 12px; --type-btn-sm: 12px; }
+
+/* The Dashboard used its own two fonts; it now uses the panel's one font (Tamil falls back as everywhere). */
+html body .dsh, html[lang='ta'] body .dsh { --dsh-font-body: var(--font-sans); --dsh-font-display: var(--font-sans); --dsh-font-mono: var(--font-sans); }
+
+@media screen {
+  /* Stray sizes written in pages sit on the nearest step. (10px, 11px and 12px utilities are set in index.css.) */
+  .text-\[9px\] { font-size: 10px; }
+  .text-\[10\.5px\] { font-size: 11.5px; }
+  .text-\[12\.5px\] { font-size: 13px; }
+  .text-\[13\.5px\] { font-size: 13px; }
+
+  /* The Customers directory used Inter. */
+  html body :is(.cd-root, .cd-layer, .cd-toast) { font-family: var(--type-font); }
+
+  /* ── Tables ─────────────────────────────────────────────────────────── */
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table) thead th,
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table) thead th :is(span, button, a) {
+    font-family: var(--type-font) !important; font-size: var(--type-th) !important; font-weight: var(--type-bold) !important;
+    line-height: 1.35 !important; letter-spacing: var(--type-th-spacing) !important; text-transform: uppercase;
+  }
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table):not(.fm-table, .fm-rules) tbody td {
+    font-family: var(--type-font) !important; font-size: var(--type-body) !important; line-height: var(--type-leading) !important;
+    letter-spacing: 0 !important; font-variant-numeric: tabular-nums;
+  }
+  /* The main line of a cell (name, ID, amount) and the line under it. */
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table):not(.fm-table, .fm-rules) tbody td :is(strong, b, .ds-strong, .font-bold, .font-semibold, .font-extrabold, .font-black) {
+    font-size: var(--type-body) !important; font-weight: var(--type-medium) !important; line-height: var(--type-leading) !important; letter-spacing: 0 !important;
+  }
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table):not(.fm-table, .fm-rules) tbody td :is(small, .ds-sub, p[class*='text-[1'], span[class*='text-[1']) {
+    font-size: var(--type-secondary) !important; font-weight: var(--type-regular) !important; line-height: var(--type-leading) !important;
+  }
+  /* Booking IDs, registration numbers and codes: the same face as the rest, figures one width each. */
+  html body :is(.ds-main, .ds-overlay, .cd-layer) table:not(#printable-invoice table) .font-mono { font-family: var(--type-font) !important; font-variant-numeric: tabular-nums; }
+
+  /* ── Status chips ───────────────────────────────────────────────────── */
+  html body :is(.ds-main, .ds-overlay, .cd-layer) :is(.ds-badge, .cd-chip, .cd-brand, .dsh-badge) {
+    font-family: var(--type-font) !important; font-size: var(--type-chip) !important; font-weight: var(--type-medium) !important;
+    line-height: 1.5 !important; letter-spacing: 0 !important; text-transform: none !important;
+  }
+
+  /* ── Buttons ────────────────────────────────────────────────────────── */
+  html body :is(.ds-main, .ds-overlay, .cd-layer) :is(.ds-btn, .cd-act, .dsh-btn) {
+    font-family: var(--type-font) !important; font-size: var(--type-btn) !important; font-weight: var(--type-medium) !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+  html body :is(.ds-main, .ds-overlay, .cd-layer) :is(.ds-btn-sm, .cd-act, table .ds-btn) { font-size: var(--type-btn-sm) !important; }
+
+  /* ── Forms ──────────────────────────────────────────────────────────── */
+  html body :is(.ds-main, .ds-overlay) .ds-field > :is(span, label) {
+    font-size: var(--type-label) !important; font-weight: var(--type-medium) !important; line-height: 1.4 !important; letter-spacing: 0 !important; text-transform: none !important;
+  }
+  html body :is(.ds-main, .ds-overlay) :is(input.ds-input, select.ds-select, textarea.ds-input) { font-size: var(--type-body) !important; font-weight: var(--type-regular) !important; }
+
+  /* ── Titles ─────────────────────────────────────────────────────────── */
+  html body .ds-overlay .ds-dialog-head h2 { font-size: var(--type-title) !important; font-weight: var(--type-bold) !important; line-height: 1.35 !important; letter-spacing: 0 !important; }
+  html body :is(.ds-main, .ds-overlay) .ds-section-head h2 { font-size: var(--type-section) !important; font-weight: var(--type-bold) !important; letter-spacing: 0 !important; }
+
+  /* ── Figure cards ───────────────────────────────────────────────────── */
+  html body .ds-main :is(.ds-kpi-label, .cd-kpi__label) {
+    font-size: var(--type-label) !important; font-weight: var(--type-medium) !important; letter-spacing: 0 !important; text-transform: none !important; line-height: 1.4 !important;
+  }
+  html body .ds-main :is(.ds-kpi-value, .cd-kpi__value) { font-family: var(--type-font) !important; font-size: var(--type-figure) !important; font-weight: var(--type-bold) !important; line-height: 1.3 !important; letter-spacing: 0 !important; }
+  html body .ds-main :is(.ds-kpi-note, .cd-kpi__sub) { font-size: var(--type-secondary) !important; font-weight: var(--type-regular) !important; }
+}
+
+/* On narrow screens the register tables keep their own tighter sizes so nothing is cut off. */
+@media screen and (max-width: 1280px) {
+  html body .ds-main .prg table :is(thead th, thead th span, thead th button) { font-size: 10px !important; letter-spacing: .02em !important; }
+  html body .ds-main .prg table tbody td, html body .ds-main .prg table tbody td :is(strong, p) { font-size: 12px !important; }
+  html body .ds-main .prg table tbody td small { font-size: 10.5px !important; }
+}

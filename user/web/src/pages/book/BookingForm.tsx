@@ -15,6 +15,7 @@ import type { PickerConfig } from '@/components/LocationPicker';
 import { PlaceField } from '@/components/PlaceField';
 import { TimePicker, formatTime12 } from '@/components/TimePicker';
 import { DatePicker, opensDatePicker } from '@/components/DatePicker';
+import { DaysPicker } from '@/components/DaysPicker';
 import { useBooking } from '@/state/Booking';
 import { stopLimit, useStopRules } from '@/lib/stopLimits';
 import { UNAVAILABLE_TEXT, useServiceAvailability, type ServiceKey } from '@/lib/serviceAvailability';
@@ -125,6 +126,7 @@ export function BookingForm({
 
   const [addingStop, setAddingStop] = useState(false);
   const [timeFor, setTimeFor] = useState<'pickup' | null>(null);
+  const [daysOpen, setDaysOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [direction, setDirection] = useState<AirportDirection>(() => directionOf(pickup, drop));
@@ -609,23 +611,16 @@ export function BookingForm({
                 </label>
                 <div className="bf-duration-stepper" role="group" aria-label={t('Trip duration')}>
                   <button type="button" aria-label={t('Decrease trip days')} disabled={days <= minDays} onClick={() => { setAutoOvernight(false); setDays((n) => Math.max(minDays, n - 1)); setErrors((x) => ({ ...x, retDate: '' })); }}>−</button>
-                <select
+                <button
+                  type="button"
                   id="bf-days"
                   className="bf-days__input"
-                  value={days}
+                  aria-haspopup="dialog"
                   aria-invalid={!!errors.retDate || undefined}
-                  onChange={(e) => {
-                    setAutoOvernight(false);
-                    setDays(Math.max(minDays, Number(e.target.value)));
-                    setErrors((x) => ({ ...x, retDate: '' }));
-                  }}
+                  onClick={() => setDaysOpen(true)}
                 >
-                  {Array.from({ length: RT_MAX_DAYS - minDays + 1 }, (_, i) => i + minDays).map((n) => (
-                    <option key={n} value={n}>
-                      {n === 1 ? t('1 day') : t('{n} days', { n })}
-                    </option>
-                  ))}
-                </select>
+                  {days === 1 ? t('1 day') : t('{n} days', { n: days })}
+                </button>
                   <button type="button" aria-label={t('Increase trip days')} disabled={days >= RT_MAX_DAYS} onClick={() => { setAutoOvernight(false); setDays((n) => Math.min(RT_MAX_DAYS, n + 1)); setErrors((x) => ({ ...x, retDate: '' })); }}>+</button>
                 </div>
                 <span className="bf-days__end">{date ? (days === 1 ? t('Same day') : t('Last day {day}', { day: dayHint(addDaysISO(date, days - 1)) })) : t('Pick a date')}</span>
@@ -663,6 +658,21 @@ export function BookingForm({
       ) : null}
       {askOutstation && cityKm > CITY_LIMIT_KM && pickup && drop ? (
         <OutstationDialog from={pickup.name} to={drop.name} km={Math.round(cityKm)} onStay={() => setAskOutstation(false)} onSwitch={goOutstation} />
+      ) : null}
+      {daysOpen ? (
+        <DaysPicker
+          value={days}
+          min={minDays}
+          max={RT_MAX_DAYS}
+          date={date}
+          onClose={() => setDaysOpen(false)}
+          onConfirm={(n) => {
+            setAutoOvernight(false);
+            setDays(Math.max(minDays, n));
+            setErrors((x) => ({ ...x, retDate: '' }));
+            setDaysOpen(false);
+          }}
+        />
       ) : null}
       {timeFor ? (
         <TimePicker

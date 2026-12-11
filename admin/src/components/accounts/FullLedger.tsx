@@ -19,7 +19,7 @@ interface Report { name: string; opening: number; closing: number; rows: Row[] }
 
 const HEADERS = ["Date", "Entry", "Booking ID", "Trip date", "Trip type", "Customer", "Route", "Driver", "Car", "Customer fare", "Trip amount", "Cash collected", "Penalty", "Paid in", "Paid out", "TDS", "Adjustment", "Balance", "Remarks"];
 const day = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" }) : d || "—");
-const side = (n: number) => (n > 0 ? "NESAM holds for the partner" : n < 0 ? "Partner owes NESAM" : "Settled");
+const side = (n: number) => (n > 0 ? "NESAM holds for the vendor" : n < 0 ? "Vendor owes NESAM" : "Settled");
 const cell = (n: number) => (n ? money(n) : "—");
 
 export default function FullLedger({ role, partnerId }: { role: "driver" | "vendor"; partnerId: string }) {

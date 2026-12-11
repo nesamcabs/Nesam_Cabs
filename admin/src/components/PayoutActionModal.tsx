@@ -21,14 +21,14 @@ const rupees = (n: number) => money(n);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const name = payout.driverName || payout.vendorName || "the partner";
+  const name = payout.driverName || payout.vendorName || "the vendor";
   const amount = rupees(parseAmount(payout.amount));
   // With TDS, only the amount after it is transferred.
   const transfer = payout.tdsAmount ? rupees(payout.payableAmount ?? 0) : amount;
   const copy = {
     pay: { title: `Mark ${transfer} as paid`, label: "Bank / UPI transfer reference (UTR) *", button: "Mark Paid", done: `Payout of ${transfer} to ${name} marked paid.` },
-    reject: { title: `Reject ${amount} request`, label: "Reason shown to the partner *", button: "Reject Request", done: `Payout request from ${name} rejected; the amount is released back to their balance.` },
-    defer: { title: `Defer ${amount} request`, label: "Note for the partner *", button: "Defer", done: `Payout request from ${name} deferred.` },
+    reject: { title: `Reject ${amount} request`, label: "Reason shown to the vendor *", button: "Reject Request", done: `Payout request from ${name} rejected; the amount is released back to their balance.` },
+    defer: { title: `Defer ${amount} request`, label: "Note for the vendor *", button: "Defer", done: `Payout request from ${name} deferred.` },
   }[kind];
 
   const submit = async () => {
@@ -65,7 +65,7 @@ const rupees = (n: number) => money(n);
     >
       <div className="space-y-3 text-[12px]">
         {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">{error}</div>}
-        {kind === "pay" && <p className="text-gray-600">Record the transfer only after the money has been sent from the company account. The partner sees the reference in their app.</p>}
+        {kind === "pay" && <p className="text-gray-600">Record the transfer only after the money has been sent from the company account. The vendor sees the reference in their app.</p>}
         {kind === "pay" && payout.tdsAmount ? <p className="font-bold text-brand">Send {transfer}. Payout {amount} less TDS {payout.tdsPercent}% ({rupees(payout.tdsAmount)}).</p> : null}
         <label className="block">
           <span className="text-[11px] font-bold text-gray-800">{copy.label}</span>

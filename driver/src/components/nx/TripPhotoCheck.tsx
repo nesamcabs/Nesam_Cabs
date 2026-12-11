@@ -22,7 +22,7 @@ import { nx } from '../../theme/nx';
 const expired = (s: CaptureSession) => s.expiresAtMs <= Date.now();
 const message = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : describeError(e, fallback));
 
-type StepKey = Slot | 'confirm';
+type StepKey = Slot;
 const LOOK: Record<Slot, { short: string; title: string; about: string; icon: NxIconName; button: string }> = {
   // No heading over the selfie box.
   selfie: { short: 'Selfie', title: '', about: '', icon: 'user', button: 'Take Selfie Photo' },
@@ -102,9 +102,8 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Go to Pickup', onPhotoSt
 
   // The odometer step is always there: the reading is typed even when the check asks for no odometer photo.
   const odometerPhoto = steps.some((s) => s.slot === 'odometer');
-  const keys: StepKey[] = [...steps.map((s) => s.slot).filter((k) => k !== 'odometer'), 'odometer', 'confirm'];
+  const keys: StepKey[] = [...steps.map((s) => s.slot).filter((k) => k !== 'odometer'), 'odometer'];
   const done = (k: StepKey) => {
-    if (k === 'confirm') return false;
     if (k === 'odometer') return (!odometerPhoto || !!photos.odometer || testAccount) && readingNum > 0;
     return !!photos[k] || testAccount;
   };
@@ -192,7 +191,7 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Go to Pickup', onPhotoSt
   const slotOf = (k: Slot) => SLOTS.find((x) => x.slot === k)!;
   const takeLabel = (k: Slot) => `${photos[k] ? 'Retake' : 'Take'} ${slotOf(k).label} photo`;
   const nextKey = keys[index + 1];
-  const nextTitle = nextKey === 'confirm' ? 'Submit' : nextKey ? 'Next' : '';
+  const nextTitle = nextKey ? 'Next' : '';
   // Once a selfie or vehicle photo is taken, only Retake and Next are offered.
   const shot = (current === 'selfie' || current === 'front') && !!photos[current];
 
@@ -278,33 +277,6 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Go to Pickup', onPhotoSt
         </>
       ) : null}
 
-      {current === 'confirm' ? (
-        <>
-          <View style={styles.tiles}>
-            {keys.map((k) =>
-              k === 'confirm' || (k === 'odometer' && !odometerPhoto) ? null : (
-                <Pressable key={k} style={styles.tile} disabled={busy} onPress={() => goTo(k)} accessibilityRole="button" accessibilityLabel={`Edit ${slotOf(k).label}`}>
-                  <View style={styles.tilePhoto}>
-                    {photos[k] ? <Image source={{ uri: photos[k] }} style={styles.previewImage} resizeMode="cover" /> : <NxIcon name={LOOK[k].icon} size={20} color={nx.red} />}
-                  </View>
-                  <Text style={styles.tileName}>{LOOK[k].short}</Text>
-                  <Text style={styles.tileEdit}>Edit</Text>
-                </Pressable>
-              ),
-            )}
-          </View>
-          <View style={styles.kmRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.kmLabel}>Starting odometer</Text>
-              <Text style={styles.kmValue}>{`${readingNum.toLocaleString('en-IN')} km`}</Text>
-            </View>
-            <Pressable style={styles.change} disabled={busy} onPress={() => goTo('odometer')} accessibilityRole="button" accessibilityLabel="Change the starting odometer reading">
-              <Text style={styles.changeText}>Change</Text>
-            </Pressable>
-          </View>
-        </>
-      ) : null}
-
       <View style={styles.foot}>
         <NxFormError message={error} />
         <View style={styles.actions}>
@@ -323,13 +295,12 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Go to Pickup', onPhotoSt
               <NxButton title={opening === current ? 'Opening…' : LOOK[current].button} accessibilityLabel={takeLabel(current)} large icon="camera" disabled={busy || !!opening} onPress={() => void take(current)} style={styles.grow} />
             )
           ) : null}
-          {current === 'odometer' ? <NxButton title="Submit" trailingIcon="chevron" disabled={!done('odometer')} onPress={() => goTo('confirm')} style={styles.grow} /> : null}
-          {current === 'confirm' ? <NxButton title={busy ? 'Submitting…' : submitLabel} trailingIcon="arrow" loading={busy} disabled={!allTaken || !(readingNum > 0)} onPress={() => void submit()} style={styles.grow} /> : null}
+          {current === 'odometer' ? <NxButton title={busy ? 'Submitting…' : submitLabel} trailingIcon="arrow" loading={busy} disabled={!done('odometer') || !allTaken} onPress={() => void submit()} style={styles.grow} /> : null}
         </View>
         {testAccount && (current === 'selfie' || current === 'front') && !photos[current] ? (
           <NxButton compact title="Test mode · Skip photo" variant="ghost" onPress={() => goTo(nextKey!)} style={{ marginTop: 6 }} />
         ) : null}
-        {testAccount && (current === 'odometer' || current === 'confirm') ? (
+        {testAccount && current === 'odometer' ? (
           <NxButton title="Test mode · Submit without photos" variant="secondary" disabled={busy || !(readingNum > 0)} onPress={() => void submitTest()} style={{ marginTop: 8 }} />
         ) : null}
       </View>

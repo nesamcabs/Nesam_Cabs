@@ -201,7 +201,7 @@ export default function ReportsAnalytics() {
     } else if (activeTab === "revenue") {
       downloadCsv(`nesam_revenue_trend_${period}.csv`, ["Month", "Completed Trips", "Completed Trip Revenue", "Collected"], revenueTrend.map((r) => [r.month, r.trips, r.completed, r.collected]));
     } else if (activeTab === "vendors") {
-      downloadCsv(`nesam_vendor_report_${period}.csv`, ["Nesam Partner", "Status", "Completed Trips", "Gross Fares", "Nesam Partner Earnings", "Platform Share"], vendorRows.map((r) => [vendorName(r.v), VENDOR_STATUS_META[r.status].label, r.s.completedTrips, r.s.grossFares, r.s.earnings, r.s.platformShare]));
+      downloadCsv(`nesam_vendor_report_${period}.csv`, ["Nesam Vendor", "Status", "Completed Trips", "Gross Fares", "Nesam Vendor Earnings", "Platform Share"], vendorRows.map((r) => [vendorName(r.v), VENDOR_STATUS_META[r.status].label, r.s.completedTrips, r.s.grossFares, r.s.earnings, r.s.platformShare]));
     } else if (activeTab === "cancellations") {
       downloadCsv(`nesam_cancellations_${period}.csv`, ["Cancellation Reason", "Bookings", "Share"], cancellationReasons.map((c) => [c.reason, c.count, c.pct]));
     } else {
@@ -222,7 +222,7 @@ export default function ReportsAnalytics() {
           ))}
         </select>
         <Button size="sm" icon="download" onClick={handleExportReport}>Export active view (CSV)</Button>
-        <InfoTip title="Reports & business analytics" how={<>All figures are calculated from live bookings, Nesam partners and the partner ledger.</>} />
+        <InfoTip title="Reports & business analytics" how={<>All figures are calculated from live bookings, Nesam vendors and the vendor ledger.</>} />
       </div>
 
       <div className="rpt-figures">
@@ -247,7 +247,7 @@ export default function ReportsAnalytics() {
           tabs={[
             { id: "bookings" as const, label: "Bookings" },
             { id: "revenue" as const, label: "Revenue" },
-            { id: "vendors" as const, label: "Nesam Partner reports" },
+            { id: "vendors" as const, label: "Nesam Vendor reports" },
             { id: "cancellations" as const, label: "Cancellations" },
             { id: "gst" as const, label: "GST summary" },
           ]}
@@ -323,12 +323,12 @@ export default function ReportsAnalytics() {
 
       {activeTab === "vendors" && (
         <div>
-          <h3 className="rpt-title">Nesam Partner performance — {periodLabel} ({vendorRows.length})</h3>
+          <h3 className="rpt-title">Nesam Vendor performance — {periodLabel} ({vendorRows.length})</h3>
           <div className="rpt-scroll">
             {vendorRows.length > 0 && <table className="rpt-table min-w-[800px]">
               <thead>
                 <tr>
-                  {["Nesam Partner", "Status", "Completed Trips", "Gross Fares", "Nesam Partner Earnings", "Platform Share"].map((h) => (
+                  {["Nesam Vendor", "Status", "Completed Trips", "Gross Fares", "Nesam Vendor Earnings", "Platform Share"].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
@@ -348,7 +348,7 @@ export default function ReportsAnalytics() {
                 ))}
               </tbody>
             </table>}
-            {vendorRows.length === 0 && <Empty text="No approved Nesam partners or Nesam partner trips yet." />}
+            {vendorRows.length === 0 && <Empty text="No approved Nesam vendors or Nesam vendor trips yet." />}
           </div>
         </div>
       )}

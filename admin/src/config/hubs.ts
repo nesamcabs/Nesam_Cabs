@@ -21,7 +21,7 @@ export const HUBS: HubDef[] = [
         parts: [{ id: "dispatch-visibility", label: "Who sees which duty" }, { id: "dispatch-priority", label: "Driver priority" }, { id: "dispatch-rules", label: "Dispatch rules" }],
       },
       {
-        id: "topic-money", label: "Partner money", icon: "wallet-cards",
+        id: "topic-money", label: "Vendor money", icon: "wallet-cards",
         parts: [{ id: "money-rules", label: "Money rules" }, { id: "updates-tds", label: "TDS" }, { id: "updates-ledger", label: "Ledger in Apps" }, { id: "updates-commission", label: "Commission" }, { id: "updates-pay", label: "Pay to Confirm" }, { id: "updates-bulk", label: "Bulk Wallet" }],
       },
       { id: "topic-deposit", label: "Security Deposit", icon: "shield-check", parts: [{ id: "security-deposit", label: "Security Deposit" }, { id: "updates-deposit", label: "Deposit Rule" }] },
@@ -52,7 +52,7 @@ export const HUBS: HubDef[] = [
     ],
   },
   {
-    id: "hub-own-fleet", label: "NESAM Own Fleet", icon: "building-2", section: "Partners & Drivers",
+    id: "hub-own-fleet", label: "NESAM Own Fleet", icon: "building-2", section: "Vendors & Drivers",
     tabs: [{ id: "updates-ownfleet", label: "Own Fleet" }, { id: "updates-ownpay", label: "Own Payroll" }, { id: "updates-ownatt", label: "Own Attendance" }, { id: "updates-owncash", label: "Cash Handover" }, { id: "updates-owncost", label: "Vehicle Cost" }],
   },
 ];

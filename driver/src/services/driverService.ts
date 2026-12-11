@@ -242,7 +242,7 @@ export function mapDriverDoc(uid: string, data: DocumentData): DriverAccount {
     rating: typeof data.rating === 'number' && typeof data.ratingCount === 'number' && data.ratingCount > 0 ? data.rating : null,
     ratingCount: typeof data.ratingCount === 'number' ? data.ratingCount : 0,
     lowRatingCount: typeof data.lowRatingCount === 'number' ? data.lowRatingCount : 0,
-    joiningDate: created ? created.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : str(data.joiningDate) || 'New Partner',
+    joiningDate: created ? created.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : str(data.joiningDate) || 'New Driver',
     vendorId: data.vendorId || undefined,
     vendorName: data.vendorName || undefined,
     photoCheckTest: data.photoCheckTest === true ? true : undefined,
@@ -1051,6 +1051,8 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     boardingVerified: !!data.boardingVerifiedAt || (!!data.startedAt && !data.tripStartedAt),
     balanceDue: typeof data.paymentSummary?.balanceDue === "number" ? data.paymentSummary.balanceDue : undefined,
     totalPaid: typeof data.paymentSummary?.totalPaid === "number" ? data.paymentSummary.totalPaid : undefined,
+    paidOnline: typeof data.paymentSummary?.companyCollected === "number" ? data.paymentSummary.companyCollected : undefined,
+    paidCash: typeof data.paymentSummary?.partnerCashHeld === "number" ? data.paymentSummary.partnerCashHeld : undefined,
     // Not shown once NESAM has corrected that cash record (the customer paid another way).
     cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" && data.cashAutoRecorded.reversed !== true ? data.cashAutoRecorded.amount : undefined,
     cashAtTripEndMethod: data.cashAutoRecorded?.method === "UPI" ? "UPI" : undefined,

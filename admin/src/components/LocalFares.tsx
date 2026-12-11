@@ -159,7 +159,7 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
 
       {ready && tab === "Rental packages" && (
         <section aria-labelledby="rental-h">
-          <h3 id="rental-h" className="text-[15px] font-bold text-ink">Rental packages<InfoTip title="Rental packages" how={<>Customer fare, partner payout, covered kilometres and extra usage for each package. A package shorter than the category minimum cannot be quoted.</>} /></h3>
+          <h3 id="rental-h" className="text-[15px] font-bold text-ink">Rental packages<InfoTip title="Rental packages" how={<>Customer fare, vendor payout, covered kilometres and extra usage for each package. A package shorter than the category minimum cannot be quoted.</>} /></h3>
           <DataTable label="Rental packages by vehicle category and hours" minWidth={1020} hideTools>
             <thead><tr><th>VEHICLE CATEGORY</th>{RENTAL_HOURS.map((h) => <th key={h}>{h} HOURS</th>)}</tr></thead>
             <tbody>{TARIFF_CLASSES.map((cls) => {
@@ -178,7 +178,7 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
                     return (
                       <td key={h}>
                         <strong>{inr(pkg.customerFare)}</strong>
-                        <small>Partner {inr(pkg.partnerPayout)} · {pkg.includedKm} km</small>
+                        <small>Vendor {inr(pkg.partnerPayout)} · {pkg.includedKm} km</small>
                         <small>{pkg.gstMode === "included" ? "GST included" : "GST added"} · {inr(pkg.extraKmRate)}/km · {inr(pkg.extraHourRate)}/hour extra</small>
                         <Badge tone={toneForStatus(pkg.enabled ? "Enabled" : "Disabled")}>{pkg.enabled ? "Enabled" : "Disabled"}</Badge>
                         {canEdit && <Button size="sm" onClick={() => setEdit({ kind: "package", cls, hours: h })}>Edit</Button>}
@@ -291,7 +291,7 @@ function PackageEditor({ cls, hours, existing, version, onClose, onSaved }: { cl
   const touch = () => { ed.setDirty(); ed.setError(null); };
   const set = (p: Partial<typeof f>) => { setF((x) => ({ ...x, ...p })); touch(); };
   const setText = (k: "fare" | "payout" | "km" | "exKm" | "exHr", v: string) => { setF((x) => ({ ...x, [k]: v })); touch(); };
-  const fields: ["fare" | "payout" | "km" | "exKm" | "exHr", string][] = [["fare", "Customer fare"], ["payout", "Partner payout"], ["km", "Covered kilometres"], ["exKm", "Extra kilometre charge"], ["exHr", "Extra hour charge"]];
+  const fields: ["fare" | "payout" | "km" | "exKm" | "exHr", string][] = [["fare", "Customer fare"], ["payout", "Vendor payout"], ["km", "Covered kilometres"], ["exKm", "Extra kilometre charge"], ["exHr", "Extra hour charge"]];
   const problem = (() => {
     for (const [k, label] of fields) if (!(num(f[k]) > 0)) return `Enter ${label.toLowerCase()} (more than zero).`;
     if (f.gst !== "included" && f.gst !== "excluded") return "Choose whether the fare includes GST or GST is added on top.";
@@ -334,7 +334,7 @@ const PD_FIELDS: { key: PdKey; label: string; unit: string; zeroOk?: boolean }[]
   { key: "rate", label: "Price per km", unit: "₹/km" },
   { key: "exKm", label: "Extra km price", unit: "₹/km" },
   { key: "wait", label: "Waiting", unit: "₹/hour", zeroOk: true },
-  { key: "partner", label: "Partner pay per km", unit: "₹/km" },
+  { key: "partner", label: "Vendor pay per km", unit: "₹/km" },
 ];
 const pdOf = (f?: Partial<LocalFare>): PdDraft => ({ minKm: text(f?.minKm), rate: text(f?.customerRate), exKm: text(f?.extraKmRate), wait: text(f?.waitingPerHour), partner: text(f?.partnerRate), enabled: f?.enabled ?? false });
 
@@ -423,7 +423,7 @@ function PickupDropMatrix({ place, cityName, cityFares, vehicles, canEdit, onToa
         })()}
         groups={[
           { title: "Customer pays", rows: PD_FIELDS.filter((f) => f.key !== "partner").map((f) => ({ key: f.key, label: f.label, unit: f.unit, required: true, cell: (c: string) => { const v = draftOf(c as TariffClass)[f.key]; return { value: v, own: v !== "", placeholder: isZone ? cityText(c as TariffClass, f.key) || "—" : undefined, onChange: (next: string) => set(c as TariffClass, { [f.key]: next } as Partial<PdDraft>) }; } })) },
-          { title: "Partner gets", rows: PD_FIELDS.filter((f) => f.key === "partner").map((f) => ({ key: f.key, label: f.label, unit: f.unit, required: true, cell: (c: string) => { const v = draftOf(c as TariffClass)[f.key]; return { value: v, own: v !== "", placeholder: isZone ? cityText(c as TariffClass, f.key) || "—" : undefined, onChange: (next: string) => set(c as TariffClass, { [f.key]: next } as Partial<PdDraft>) }; } })) },
+          { title: "Vendor gets", rows: PD_FIELDS.filter((f) => f.key === "partner").map((f) => ({ key: f.key, label: f.label, unit: f.unit, required: true, cell: (c: string) => { const v = draftOf(c as TariffClass)[f.key]; return { value: v, own: v !== "", placeholder: isZone ? cityText(c as TariffClass, f.key) || "—" : undefined, onChange: (next: string) => set(c as TariffClass, { [f.key]: next } as Partial<PdDraft>) }; } })) },
           { title: "Availability", rows: [{ key: "enabled", label: isZone ? "Use zone rates" : "Quote to customers", cell: (c: string) => ({ checked: draftOf(c as TariffClass).enabled, onToggle: (on: boolean) => set(c as TariffClass, { enabled: on }), title: draftOf(c as TariffClass).enabled ? "On" : "Off" }) }] },
         ]} />
       <Problems items={problems} />
