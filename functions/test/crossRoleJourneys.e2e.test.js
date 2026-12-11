@@ -323,8 +323,12 @@ test('CJ1: Complete 12-step booking-to-completion journey with vendor dispatch a
     ratedAt: TS.now(),
   });
   const { syncRating } = require('../lib/ratings');
+  // On the emulators the onBookingRated trigger may count the rating first (on Vercel the reconcile does it): either way it
+  // is counted exactly once (Phase 0 TEST-01, 11 Dec 2026: this was a race, not a product fault).
   const ratingSynced = await syncRating(bookingId);
-  assert.equal(ratingSynced, true);
+  const counted = (await db.doc(`bookings/${bookingId}`).get()).data().ratingCounted === true;
+  assert.ok(ratingSynced === true || counted, 'the rating is counted');
+  assert.equal(await syncRating(bookingId), false, 'and never twice');
 
   // Check driver rating updated
   const drvData = (await db.doc(`drivers/${U.driverFleet}`).get()).data();
