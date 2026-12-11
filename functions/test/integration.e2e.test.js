@@ -363,14 +363,15 @@ test('X2. trip execution gates, final fare and settlement due', async () => {
   near(b.fare, 2350 + 30 * 15, 'quoted 2,350 + 30 extra km × 15 = 2,800, GST included');
   near(b.fareBreakdown.taxableAmount, (2350 + 30 * 15) / 1.05, 'taxable value');
   assert.equal(b.driverPayout, 2460, '160 km × 13.50 + 300 bata');
-  // The company collects the whole invoice → settlement is due 4h after completion.
+  // The company collects the whole invoice → settlement is due after the office's payout hours (default 5 h since the
+  // policy changed; this test said 4 h: updated 11 Dec 2026, Phase 0 TEST-01).
   const pay = await companyReceived(id, { asker: U.admin, approver: U.staffChecker, method: 'Cash', amount: b.fare });
   assert.equal(pay.ok, true, JSON.stringify(pay));
   const due = await until(async () => (await db.doc(`settlement_dues/${id}`).get()).data(), { what: 'settlement due' });
   assert.equal(due.amount, 2460);
   assert.equal(due.status, 'Due');
   const hours = (due.dueAt.toMillis() - due.completedAt.toMillis()) / 3600000;
-  assert.equal(hours, 4);
+  assert.equal(hours, require('../lib/settlement').SETTLEMENT_PAYOUT_HOURS);
   // Finance moves it through Processing → Paid (needs a reference and a beneficiary).
   assert.equal((await call(U.admin, 'updateSettlement', { bookingId: id, action: 'processing' })).ok, true);
   const noRef = await call(U.admin, 'updateSettlement', { bookingId: id, action: 'paid' });
