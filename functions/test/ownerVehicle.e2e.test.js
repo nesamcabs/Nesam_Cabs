@@ -107,7 +107,7 @@ test('a number registered to another partner is never taken over', async () => {
 
   // A second, free record with the same number does not get round the vendor's one, whichever is read first.
   await H.db.doc('vehicles/aaFreeDuplicate').set({ vehicleNumber: 'TN 03 EF 9012', vendorId: '', assignedDriverId: '', docStatus: 'Pending', status: 'Active' });
-  assert.match(await P.attachRegisteredVehicle(await driverRecord('ovThird')), /vendor Kongu Travels/);
+  assert.match(await P.attachRegisteredVehicle(await driverRecord('ovThird')), /Nesam partner Kongu Travels/);
   assert.equal((await H.db.doc('vehicles/aaFreeDuplicate').get()).data().assignedDriverId, '');
 });
 
