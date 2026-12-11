@@ -36,7 +36,7 @@ test.before(async () => {
   for (const [uid, code, phone] of [[AGENT, 'NAG-0001', '+919000000100'], [OTHER, 'NAG-0002', '+919000000101']]) {
     await db.doc(`agents/${uid}`).set({ uid, status: 'APPROVED', code, name: 'Agent One', business: 'AG Travels', phone, upi: 'agent@upi' });
   }
-  await db.doc(`drivers/${DRIVER}`).set({ status: 'Approved', vendorId: '', name: 'AG Driver', phone: '+919000000200', presenceStatus: 'Online', assignedVehicleId: 'agCar', vehicleCategory: 'Sedan' });
+  await db.doc(`drivers/${DRIVER}`).set({ status: 'Approved', vendorId: '', name: 'AG Driver', phone: '+919000000200', presenceStatus: 'Online', assignedVehicleId: 'agCar', vehicleCategory: 'Sedan', photoCheckTest: true });
   await db.doc('vehicles/agCar').set({ vendorId: '', driverId: DRIVER, status: 'Active', docStatus: 'Approved', vehicleNumber: 'TN 60 AG 1000', category: 'Sedan', vehicleClass: 'sedan', seatingCapacity: 4, fuelType: 'Diesel' });
 });
 test.after(async () => { if (routing) await new Promise((resolve) => routing.close(resolve)); });
@@ -109,7 +109,7 @@ test('a cash duty needs a wallet that covers what is taken after the trip; the a
 
 test('ending the cash trip charges the driver wallet and pays the agent the share of the margin', async () => {
   await db.doc(`bookings/${first.id}`).update({ status: 'Ongoing', tripSubStatus: 'Trip Started', tripStartedAt: TS.fromMillis(Date.now() - 3600000), updatedAt: TS.now() });
-  ok(await call(DRIVER, 'advanceTrip', { bookingId: first.id, to: 'Trip Ended', totalKm: 80, tolls: [], requestId: rid('agend') }));
+  ok(await call(DRIVER, 'advanceTrip', { bookingId: first.id, to: 'Trip Ended', flow: 2, kmConfirmed: true, totalKm: 80, tolls: [], requestId: rid('agend') }));
   const share = await until(async () => { const e = await get(`agent_ledger/share_${first.id}`); return e?.status === 'available' ? e : null; }, { what: 'agent share', timeout: 90000 });
   const b = await get(`bookings/${first.id}`);
   const margin = Math.round((Math.min(quote.taxable, b.finance.taxableAmount) - first.payout) * 100) / 100;
